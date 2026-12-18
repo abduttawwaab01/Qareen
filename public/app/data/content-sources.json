@@ -1,0 +1,100 @@
+{
+  "quranText": {
+    "name": "Uthmani Hafs text",
+    "provider": "Tanzil.net",
+    "via": "AlQuran.cloud API",
+    "license": "Tanzil Quran Text (tanzil.net) — terms: https://tanzil.net/download ; verification: 6,236 ayat, 114 surahs",
+    "script": "Uthmani Hafs",
+    "modifications": "none — canonical text packaged as-is"
+  },
+  "translations": {
+    "via": "AlQuran.cloud API (https://alquran.cloud/api)",
+    "included": [
+      "en.sahih",
+      "ur.jalandhry",
+      "fr.hamidullah",
+      "id.indonesian",
+      "tr.diyanet",
+      "bn.bengali",
+      "hi.hindi",
+      "ru.kuliev",
+      "es.cortes",
+      "de.aburida",
+      "ms.basmeih",
+      "sw.barwani",
+      "ha.gumi",
+      "zh.jian",
+      "sq.ahmeti",
+      "bs.korkut",
+      "ta.tamil",
+      "am.sadiq",
+      "so.abduh",
+      "fa.fooladvand",
+      "it.piccardo",
+      "nl.keyzer",
+      "az.mammadaliyev",
+      "ps.abdalwaly",
+      "en.transliteration"
+    ],
+    "note": "Each translation remains the work of its cited translator; shipped unmodified."
+  },
+  "tafsir": {
+    "via": "AlQuran.cloud API + Quran.com API v4",
+    "included": [
+      "en.ibnkathir",
+      "ar.muyassar",
+      "ar.jalalayn"
+    ],
+    "ibnKathirEnglish": {
+      "name": "Tafsir Ibn Kathir (Abridged) — Dar-us-Salam English edition",
+      "provider": "Quran.com API v4 (tafsir resource 169)",
+      "coverage": "6231 of 6236 ayat; surah 105 not published by the source — the reader shows the Arabic tafsir there",
+      "note": "HTML stripped to plain text; ayat discussed in one group share the group text. Shipped unmodified otherwise.",
+      "fetchedAt": "2026-12-12"
+    },
+    "note": "Arabic tafsirs via AlQuran.cloud API, shipped unmodified."
+  },
+  "audio": [
+    {
+      "name": "EveryAyah",
+      "url": "https://everyayah.com",
+      "level": "ayah-by-ayah",
+      "usage": "streamed / cached on download; folder list from official recitations.js; 78/79 folders HEAD-verified"
+    },
+    {
+      "name": "QuranCentral",
+      "url": "https://qurancentral.com",
+      "level": "full-surah",
+      "usage": "streamed / cached on download; reciter list from official data.qurancentral.com/reciters.json (701 reciters); incl. Abdullahi (Gwani) Abba Zaria — Hafs (114 surahs) & Khalaf 'an Hamzah (107 surahs), files browser-verified 200 audio/mpeg"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "Amiri Quran / Amiri",
+      "license": "SIL Open Font License 1.1"
+    },
+    {
+      "name": "Scheherazade New",
+      "license": "SIL Open Font License 1.1"
+    }
+  ],
+  "integrity": {
+    "ayahCount": 6236,
+    "surahCount": 114,
+    "checks": "per-edition: every global ayah 1..6236 present, none missing, none invented"
+  },
+  "wordByWord": {
+    "name": "Word-by-word glosses + transliteration (77,430 words)",
+    "provider": "Quran.com API v4 (qdc word-by-word resource)",
+    "via": "https://api.qurancdn.com/api/qdc/verses/by_chapter (words=true, word_fields=translation.text,transliteration.text)",
+    "license": "Word-by-word glosses shipped unmodified, courtesy of quran.com (https://quran.com)",
+    "files": [
+      "wbw/en.sahih.json (meaning + word audio positions)",
+      "wbw/en.transliteration.json"
+    ],
+    "words": 77430,
+    "alignment": "Each gloss array is indexed exactly like the reader tokenization (space-split Uthmani text, bismillah prefix stripped); Quranic pause marks map to null. Mushaf-joined 37:130 (إل ياسين) shares the Elijah gloss.",
+    "wordAudio": "Per-word clips stream from https://verses.quran.com/wbw/SSS_AAA_PPP.mp3 (position baked into the data)",
+    "fetchedAt": "2026-12-15"
+  }
+}
