@@ -1,0 +1,782 @@
+EA	OK	206/206	ea:English/Sahih_Intnl_Ibrahim_Walk_192kbps	(English) Translated by Sahih International Recited by Ibrahim Walk
+EA	OK	206/206	ea:translations/Fooladvand_Hedayatfar_40Kbps	(Persian) Translated by Fooladvand Recited by Hedayatfar
+EA	OK	206/206	ea:translations/Makarem_Kabiri_16Kbps	(Persian) Translated by Makarem Recited by Kabiri
+EA	OK	206/206	ea:translations/urdu_shamshad_ali_khan_46kbps	(Urdu) Shamshad Ali Khan
+EA	OK	206/206	ea:warsh/warsh_Abdul_Basit_128kbps	(Warsh) Abdul Basit
+EA	OK	206/206	ea:warsh/warsh_ibrahim_aldosary_128kbps	(Warsh) Ibrahim Al-Dosary
+EA	OK	206/206	ea:warsh/warsh_yassin_al_jazaery_64kbps	(Warsh) Yassin Al-Jazaery
+EA	OK	206/206	ea:Abdul_Basit_Mujawwad_128kbps	Abdul Basit Mujawwad
+EA	OK	206/206	ea:Abdul_Basit_Murattal_64kbps	Abdul Basit Murattal
+EA	OK	206/206	ea:Abdul_Basit_Murattal_192kbps	Abdul Basit Murattal
+EA	OK	206/206	ea:Abdullaah_3awwaad_Al-Juhaynee_128kbps	Abdullaah 3awwaad Al-Juhaynee
+EA	OK	206/206	ea:Abdullah_Basfar_32kbps	Abdullah Basfar
+EA	OK	206/206	ea:Abdullah_Basfar_64kbps	Abdullah Basfar
+EA	OK	206/206	ea:Abdullah_Basfar_192kbps	Abdullah Basfar
+EA	OK	206/206	ea:Abdullah_Matroud_128kbps	Abdullah Matroud
+EA	OK	206/206	ea:AbdulSamad_64kbps_QuranExplorer.Com	AbdulSamad
+EA	OK	206/206	ea:Abdurrahmaan_As-Sudais_64kbps	Abdurrahmaan As-Sudais
+EA	OK	206/206	ea:Abdurrahmaan_As-Sudais_192kbps	Abdurrahmaan As-Sudais
+EA	OK	206/206	ea:Abu_Bakr_Ash-Shaatree_64kbps	Abu Bakr Ash-Shaatree
+EA	OK	206/206	ea:Abu_Bakr_Ash-Shaatree_128kbps	Abu Bakr Ash-Shaatree
+EA	OK	206/206	ea:ahmed_ibn_ali_al_ajamy_128kbps	Ahmed Ibn Ali Al Ajamy
+EA	OK	206/206	ea:Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com	Ahmed ibn Ali al-Ajamy
+EA	OK	206/206	ea:Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net	Ahmed ibn Ali al-Ajamy
+EA	OK	206/206	ea:Ahmed_Neana_128kbps	Ahmed Neana
+EA	OK	206/206	ea:Akram_AlAlaqimy_128kbps	Akram Al Alaqimy
+EA	OK	206/206	ea:Alafasy_64kbps	Alafasy
+EA	OK	206/206	ea:Alafasy_128kbps	Alafasy
+EA	OK	206/206	ea:Ali_Jaber_64kbps	Ali Jaber
+EA	OK	206/206	ea:Ali_Hajjaj_AlSuesy_128kbps	Ali_Hajjaj_AlSuesy
+EA	OK	206/206	ea:Ayman_Sowaid_64kbps	Ayman Sowaid
+EA	OK	206/206	ea:aziz_alili_128kbps	Aziz Alili
+EA	OK	206/206	ea:translations/azerbaijani/balayev	Balayev
+EA	OK	206/206	ea:translations/besim_korkut_ajet_po_ajet	Besim Korkut (Bosnian)
+EA	OK	206/206	ea:Fares_Abbad_64kbps	Fares Abbad
+EA	OK	206/206	ea:translations/urdu_farhat_hashmi	Farhat Hashmi (Urdu word for word translation)
+EA	OK	206/206	ea:Ghamadi_40kbps	Ghamadi
+EA	OK	206/206	ea:Hani_Rifai_64kbps	Hani Rifai
+EA	OK	206/206	ea:Hani_Rifai_192kbps	Hani Rifai
+EA	OK	206/206	ea:Hudhaify_32kbps	Hudhaify
+EA	OK	206/206	ea:Hudhaify_64kbps	Hudhaify
+EA	OK	206/206	ea:Hudhaify_128kbps	Hudhaify
+EA	OK	206/206	ea:Husary_64kbps	Husary
+EA	OK	206/206	ea:Husary_128kbps	Husary
+EA	OK	206/206	ea:Husary_Muallim_128kbps	Husary (Muallim)
+EA	OK	206/206	ea:Husary_Mujawwad_64kbps	Husary Mujawwad
+EA	OK	206/206	ea:Husary_128kbps_Mujawwad	Husary Mujawwad
+EA	OK	206/206	ea:Ibrahim_Akhdar_32kbps	Ibrahim Akhdar
+EA	FAIL	404/404	ea:Ibrahim_Akhdar_64kbps	Ibrahim Akhdar
+EA	OK	206/206	ea:Karim_Mansoori_40kbps	Karim Mansoori (Iran)
+EA	OK	206/206	ea:khalefa_al_tunaiji_64kbps	Khalefa Al-Tunaiji
+EA	OK	206/206	ea:Khaalid_Abdullaah_al-Qahtaanee_192kbps	Khalid Abdullah al-Qahtanee
+EA	OK	206/206	ea:Maher_AlMuaiqly_64kbps	Maher Al Muaiqly
+EA	OK	206/206	ea:MaherAlMuaiqly128kbps	Maher Al Muaiqly
+EA	OK	206/206	ea:mahmoud_ali_al_banna_32kbps	Mahmoud Ali Al-Banna
+EA	OK	206/206	ea:Menshawi_16kbps	Menshawi
+EA	OK	206/206	ea:Menshawi_32kbps	Menshawi
+EA	OK	206/206	ea:Minshawy_Mujawwad_64kbps	Minshawy Mujawwad
+EA	OK	206/206	ea:Minshawy_Mujawwad_192kbps	Minshawy Mujawwad
+EA	OK	206/206	ea:Minshawy_Murattal_128kbps	Minshawy Murattal
+EA	OK	206/206	ea:Mohammad_al_Tablaway_64kbps	Mohammad al Tablaway
+EA	OK	206/206	ea:Mohammad_al_Tablaway_128kbps	Mohammad al Tablaway
+EA	OK	206/206	ea:Muhammad_AbdulKareem_128kbps	Muhammad AbdulKareem
+EA	OK	206/206	ea:Muhammad_Ayyoub_128kbps	Muhammad Ayyoub
+EA	OK	206/206	ea:Muhammad_Ayyoub_64kbps	Muhammad Ayyoub
+EA	OK	206/206	ea:Muhammad_Ayyoub_32kbps	Muhammad Ayyoub
+EA	OK	206/206	ea:Muhammad_Jibreel_64kbps	Muhammad Jibreel
+EA	OK	206/206	ea:Muhammad_Jibreel_128kbps	Muhammad Jibreel
+EA	OK	206/206	ea:Muhsin_Al_Qasim_192kbps	Muhsin Al Qasim
+EA	OK	206/206	ea:MultiLanguage/Basfar_Walk_192kbps	MultiLanguage/Basfar Walk
+EA	OK	206/206	ea:Mustafa_Ismail_48kbps	Mustafa Ismail
+EA	OK	206/206	ea:Nasser_Alqatami_128kbps	Nasser_Alqatami
+EA	OK	206/206	ea:Parhizgar_48kbps	Parhizgar_64Kbps
+EA	OK	206/206	ea:Sahl_Yassin_128kbps	Sahl_Yassin
+EA	OK	206/206	ea:Salaah_AbdulRahman_Bukhatir_128kbps	Salaah AbdulRahman Bukhatir
+EA	OK	206/206	ea:Salah_Al_Budair_128kbps	Salah Al Budair
+EA	OK	206/206	ea:Saood_ash-Shuraym_64kbps	Saood bin Ibraaheem Ash-Shuraym
+EA	OK	206/206	ea:Saood_ash-Shuraym_128kbps	Saood bin Ibraaheem Ash-Shuraym
+EA	OK	206/206	ea:Yaser_Salamah_128kbps	Yaser Salamah
+EA	OK	206/206	ea:Yasser_Ad-Dussary_128kbps	Yasser_Ad-Dussary
+QC	OK	206	qc:aaar-al-hudhoudi	Aaar Al Hudhoudi
+QC	OK	206	qc:abdallah-azab	Abdallah Azab
+QC	FAIL	404	qc:abdallah-humeid	Abdallah Humeid
+QC	FAIL	404	qc:abdallah-kamel	Abdallah Kamel
+QC	FAIL	404	qc:abdel-aziz-al-ahmed	Abdel Aziz Al Ahmed
+QC	OK	206	qc:abdel-kawi-abdul-majid	Abdel Kawi Abdul Majid
+QC	OK	206	qc:abdelaziz-sheim	Abdelaziz Sheim
+QC	FAIL	404	qc:abdelhamid-hssain	Abdelhamid Hssain - Warsh
+QC	OK	206	qc:abdelmoughit-maarouf-warsh	Abdelmoughit Maarouf - Warsh
+QC	FAIL	404	qc:abdelmoujib-benkirane	Abdelmoujib Benkirane - Warsh
+QC	FAIL	404	qc:abdul-azeez-ar-rawdhaan	Abdul Azeez Ar Rawdhaan
+QC	OK	206	qc:abdul-aziz-abdullah-al-hamri	Abdul Aziz Abdullah Al Hamri
+QC	FAIL	404	qc:abdul-aziz-brown	Abdul Aziz Brown
+QC	FAIL	404	qc:abdul-bari-mohammed	Abdul Bari Mohammed
+QC	OK	206	qc:abdul-basit-abd-us-samad	Abdul Basit
+QC	OK	206	qc:abdul-basit-english-translation-pickthall-naeem-sultan	Abdul Basit - English Translation - Pickthall - Naeem Sultan
+QC	OK	206	qc:abdul-basit-english-translation-saheeh-ibrahim-walk	Abdul Basit - English Translation - Saheeh - Ibrahim Walk
+QC	FAIL	404	qc:abdul-basit-mujawwad	Abdul Basit - Mujawwad
+QC	FAIL	404	qc:abdul-basit-warsh	Abdul Basit - Warsh
+QC	FAIL	404	qc:abdul-fattah-shashaey	Abdul Fattah Shashaey
+QC	OK	206	qc:abdul-kabeer-haidari	Abdul Kabeer Haidari
+QC	FAIL	404	qc:abdul-latif-ismail-abdul-rahman	Abdul Latif Ismail Abdul Rahman
+QC	OK	206	qc:abdul-majid-rahman	Abdul Majid Rahman
+QC	FAIL	404	qc:abdul-mohsen-al-obeikan	Abdul Mohsen Al Obeikan
+QC	FAIL	404	qc:abdul-muhsin-al-qasim	Abdul Muhsin Al Qasim
+QC	FAIL	404	qc:abdul-muttalib-ibn-achoura-asbahani	Abdul Muttalib Ibn Achoura - Asbahani
+QC	FAIL	404	qc:abdul-rahman-al-yusuf	Abdul Rahman Al Yusuf
+QC	OK	206	qc:abdul-rahman-jamal-aloosi	Abdul Rahman Jamal Aloosi
+QC	FAIL	404	qc:abdul-rahman-mossad	Abdul Rahman Mossad
+QC	FAIL	404	qc:abdul-rasheed	Abdul Rasheed
+QC	FAIL	404	qc:abdul-wadood-haneef	Abdul Wadood Haneef
+QC	FAIL	404	qc:abdul-wali-al-arkani	Abdul Wali Al Arkani
+QC	FAIL	404	qc:abdul-kareem-al-hazmi	Abdul-Kareem Al Hazmi
+QC	FAIL	404	qc:abdul-munim-abdul-mubdi	Abdul-Munim Abdul-Mubdi
+QC	FAIL	404	qc:abdulaziz-al-suwaidan	Abdulaziz Al Suwaidan
+QC	OK	206	qc:abdulaziz-az-zahrani	Abdulaziz Az-Zahrani
+QC	FAIL	404	qc:abdulaziz-mansoor-al-garadi	Abdulaziz Mansoor Al Garadi
+QC	FAIL	404	qc:abdulbari-ath-thubaity	AbdulBari ath-Thubaity
+QC	OK	206	qc:abdulbaset-abulazm	Abdulbaset Abulazm
+QC	FAIL	404	qc:abdulghani-abdullah	Abdulghani Abdullah
+QC	FAIL	404	qc:abdulhadi-kanakeri	Abdulhadi Kanakeri
+QC	FAIL	404	qc:abdulkabir-al-hadidi	Abdulkabir Al Hadidi
+QC	FAIL	404	qc:abdullah-al-buajan	Abdullah Al Buajan
+QC	FAIL	404	qc:abdullah-al-buraimi	Abdullah Al Buraimi
+QC	OK	206	qc:abdullah-al-khalaf	Abdullah Al Khalaf
+QC	FAIL	404	qc:abdullah-al-matrood	Abdullah Al Matrood
+QC	OK	206	qc:abdullah-al-qarafi	Abdullah Al Qarafi
+QC	FAIL	404	qc:abdullah-al-maliki	Abdullah Al-Maliki
+QC	OK	206	qc:abdullah-al-musa	Abdullah Al-Musa
+QC	FAIL	404	qc:abdullah-ali-jabir	Abdullah Ali Jabir
+QC	FAIL	404	qc:abdullah-awad-al-juhani	Abdullah Awad al-Juhani
+QC	FAIL	404	qc:abdullah-basfar	Abdullah Basfar
+QC	FAIL	404	qc:abdullah-basfar-translation-ibrahim-walk	Abdullah Basfar - English Translation [Ibrahim Walk]
+QC	FAIL	404	qc:abdullah-fahmi	Abdullah Fahmi
+QC	FAIL	404	qc:abdullah-forbes	Abdullah Forbes
+QC	FAIL	404	qc:abdullah-ghailan	Abdullah Ghailan
+QC	FAIL	404	qc:abdullah-khayat	Abdullah Khayat
+QC	OK	206	qc:abdullah-khulaifi	Abdullah Khulaifi
+QC	FAIL	404	qc:abdullah-salah-abou-al-fotouh	Abdullah Salah Abou Al Fotouh
+QC	FAIL	404	qc:abdullahi-abba-zaria	Abdullahi Abba Zaria
+QC	OK	206	qc:abdullahi-abba-zaria-khalaf	Abdullahi Abba Zaria
+QC	FAIL	404	qc:abdulmohsen-al-askar	Abdulmohsen Al-Askar
+QC	FAIL	404	qc:abdulmohsen-al-harthy	Abdulmohsen Al-Harthy
+QC	OK	206	qc:abdur-rahman-as-sudais	Abdur Rahman As-Sudais
+QC	FAIL	404	qc:abdu-rasheed-as-sufi	Abdur Rasheed Sufi
+QC	OK	206	qc:abdur-rasheed-sufi-abi-al-haarith-an-al-kasaaee	Abdur Rasheed Sufi - [Abi al-Haarith an al-Kasaaee]
+QC	OK	206	qc:abdur-rasheed-sufi-ad-doori-an-abi-amr	Abdur Rasheed Sufi - [ad-Doori an Abi Amr]
+QC	OK	206	qc:abdur-rasheed-sufi-shubah-an-asim	Abdur Rasheed Sufi - [Shubah an Asim]
+QC	OK	206	qc:abdur-rasheed-sufi-soosi	Abdur Rasheed Sufi - [Soosi]
+QC	FAIL	404	qc:abdur-razaq-bin-abtan-al-dulaimi	Abdur Razaq Bin Abtan Al Dulaimi
+QC	OK	206	qc:abdurrahim-abdussalam-an-nabulsi	Abdurrahim Abdussalam An-Nabulsi
+QC	FAIL	404	qc:abdurrahmaan-sadien	Abdurrahmaan Sadien
+QC	FAIL	404	qc:abu-abdullah-munir-al-tounsi	Abu Abdullah Munir Al Tounsi
+QC	FAIL	404	qc:abu-aynayn-shaeesha	Abu Aynayn Shaeesha
+QC	OK	206	qc:abu-bakr-al-dhabi	Abu Bakr al Dhabi
+QC	FAIL	404	qc:abu-bakr-al-shatri	Abu Bakr al-Shatri
+QC	FAIL	404	qc:abu-hafs-jamat-ud-dawah	Abu Hafs Jamat Ud Dawah
+QC	FAIL	404	qc:abu-taymiyyah	Abu Taymiyyah
+QC	FAIL	404	qc:abu-usamah-syamsul-hadi	Abu Usamah Syamsul Hadi
+QC	FAIL	404	qc:abubakar-sadiq-zakariyya	Abubakar-Sadiq Zakariyya
+QC	FAIL	404	qc:abubakr-abduraouf	Abubakr Abduraouf
+QC	FAIL	404	qc:adi-amar-haikal-husin	Adi Amar Haikal Husin
+QC	FAIL	404	qc:adil-kalbani	Adil Kalbani
+QC	FAIL	404	qc:adil-rayane	Adil Rayane
+QC	FAIL	404	qc:afif-muhammad-taj	Afif Muhammad Taj
+QC	FAIL	404	qc:ahmad-al-hawashy	Ahmad Al Hawashy
+QC	OK	206	qc:ahmad-alnufais	Ahmad Alnufais
+QC	FAIL	404	qc:ahmad-khader-al-tarabulsi	Ahmad Khader Al-Tarabulsi
+QC	OK	206	qc:ahmad-khalil-shaheen	Ahmad Khalil Shaheen
+QC	OK	206	qc:ahmad-naina	Ahmad Naina
+QC	OK	206	qc:ahmad-sulaiman	Ahmad Sulaiman
+QC	FAIL	404	qc:ahmad-taleb-hameed	Ahmad Taleb Hameed
+QC	OK	206	qc:ahmed-abdelrazek-nasr	Ahmed Abdelrazek Nasr
+QC	FAIL	404	qc:ahmed-abou-kasmi	Ahmed Abou Kasmi
+QC	FAIL	404	qc:ahmed-aissa-el-masarawi	Ahmed Aissa El Masarawi
+QC	FAIL	404	qc:ahmed-akl	Ahmed Akl
+QC	FAIL	404	qc:ahmed-al-ajmi	Ahmed Al Ajmi
+QC	OK	206	qc:ahmed-al-habib	Ahmed Al Habib
+QC	OK	206	qc:ahmed-al-hammad	Ahmed Al Hammad
+QC	FAIL	404	qc:ahmed-al-misbahi	Ahmed Al Misbahi
+QC	FAIL	404	qc:ahmed-al-qattani	Ahmed Al Qattani
+QC	FAIL	404	qc:ahmed-al-hodaifi	Ahmed Al-Huthaify
+QC	FAIL	404	qc:ahmed-amir	Ahmed Amir
+QC	FAIL	404	qc:ahmed-mohamed-salama	Ahmed Mohamed Salama
+QC	FAIL	404	qc:ahmed-neinaa	Ahmed Neinaa
+QC	FAIL	404	qc:ahmed-ragab	Ahmed Ragab
+QC	FAIL	404	qc:ahmed-saber	Ahmed Saber
+QC	FAIL	404	qc:ahmed-saeed-mandour	Ahmed Saeed Mandour
+QC	FAIL	404	qc:ahmed-saoud	Ahmed Saoud
+QC	FAIL	404	qc:aiman-ridhwan	Aiman Ridhwan
+QC	FAIL	404	qc:aisha-muhammad-auwal	Aisha Muhammad Auwal
+QC	FAIL	404	qc:akhil-abdulhay-rawa	Akhil Abdulhay Rawa
+QC	FAIL	404	qc:akram-al-aalakmi	Akram Al Aalakmi
+QC	FAIL	404	qc:al-ashry-omran	Al Ashry Omran
+QC	FAIL	404	qc:al-fateh-muhammad-zubair	Al Fateh Muhammad Zubair
+QC	FAIL	404	qc:al-husayni-al-azazi	Al Husayni Al Azazi
+QC	OK	206	qc:al-husayni-al-azazi-children	Al Husayni Al Azazi - Children
+QC	FAIL	404	qc:ali-abdur-rahman-al-huthaify	Ali Abdur-Rahman al-Huthaify
+QC	OK	206	qc:ali-abdur-rahman-al-huthaify-qaloon	Ali Abdur-Rahman al-Huthaify - [Qaloon]
+QC	FAIL	404	qc:ali-abu-hashem	Ali Abu Hashem
+QC	FAIL	404	qc:ali-hajjaj-souissi	Ali Hajjaj Souissi
+QC	OK	206	qc:ali-salah-omar	Ali Salah Omar
+QC	OK	206	qc:alijon-qori-haydarov	Alijon Qori Haydarov
+QC	FAIL	404	qc:alzain-mohamed-ahmed	Alzain Mohamed Ahmed
+QC	FAIL	404	qc:amir-al-mohalhal	Amir Al Mohalhal
+QC	OK	206	qc:anas-al-emadi	Anas Al Emadi
+QC	OK	206	qc:anas-almiman	Anas Almiman
+QC	FAIL	404	qc:anas-el-ghamidi	Anas El Ghamidi
+QC	FAIL	404	qc:antar-muslim	Antar Muslim
+QC	FAIL	404	qc:anuar-hasin	Anuar Hasin
+QC	FAIL	404	qc:asma-huda-zubair	Asma Huda Zubair
+QC	FAIL	404	qc:assiatou-jallow	Assiatou Jallow
+QC	FAIL	404	qc:atiiqah-suhaimi	Atiiqah Suhaimi
+QC	FAIL	404	qc:ayman-swed	Ayman Swed
+QC	FAIL	404	qc:ayoob-brenner	Ayoob Brenner
+QC	FAIL	404	qc:ayoob-essack	Ayoob Essack
+QC	FAIL	404	qc:aziz-alili	Aziz Alili
+QC	OK	206	qc:baasem-bin-muhammad-as-subayee	Baasem bin Muhammad As-Subayee
+QC	OK	206	qc:badawi-al-kahlawi	Badawi Al Kahlawi
+QC	FAIL	404	qc:badr-al-ali	Badr Al Ali
+QC	FAIL	404	qc:badr-al-turki	Badr Al-Turki
+QC	OK	206	qc:bahauddin-tualbh	Bahauddin Tualbh
+QC	OK	206	qc:bandar-al-yousr	Bandar Al Yousr
+QC	FAIL	404	qc:bandar-balila	Bandar Baleela
+QC	FAIL	404	qc:bassel-abdul-rahman-raoui	Bassel Abdul Rahman Raoui
+QC	OK	206	qc:bilal-yousef	Bilal Yousef
+QC	FAIL	404	qc:chaima-belmerabta	Chaima Belmerabta
+QC	FAIL	404	qc:chaimae-zaroual	Chaimae Zaroual
+QC	FAIL	404	qc:chaymae-belhadri	Chaymae Belhadri
+QC	FAIL	404	qc:chaymae-yousfi	Chaymae Yousfi
+QC	OK	206	qc:cheikhna-ould-sayed-el-hajj	Cheikhna Ould Sayed El Hajj
+QC	OK	206	qc:daoud-al-jabarti	Daoud Al Jabarti
+QC	OK	206	qc:darwish-faraj-darwish-al-attar	Darwish Faraj Darwish Al Attar
+QC	FAIL	404	qc:dawood-hamza	Dawood Hamza
+QC	FAIL	404	qc:eesa-leak	Eesa Leak
+QC	FAIL	404	qc:egzon-ibrahimi	Egzon Ibrahimi
+QC	FAIL	404	qc:eid-hassan-abu-aachra	Eid Hassan Abu Aachra
+QC	FAIL	404	qc:eidi-shaban	Eidi Shaban
+QC	FAIL	404	qc:emad-al-mansary	Emad Al Mansary
+QC	FAIL	404	qc:esmail-hafez	Esmail Hafez
+QC	FAIL	404	qc:ezzat-al-enani-mujawwad	Ezzat Al Enani - Mujawwad
+QC	FAIL	404	qc:ezzat-rashed	Ezzat Rashed
+QC	OK	206	qc:ezzat-sabri	Ezzat Sabri
+QC	OK	206	qc:ezzeddine-amarneh	Ezzeddine Amarneh
+QC	OK	206	qc:fadi-saoud-al-jabbour	Fadi Saoud Al Jabbour
+QC	FAIL	404	qc:fadl-hassan-abbas	Fadl Hassan Abbas
+QC	FAIL	404	qc:fahad-al-otaibi	Fahad Al-Otaibi
+QC	OK	206	qc:fahad-wasel-almutairi	Fahad Wasel Almutairi
+QC	FAIL	404	qc:fahd-abdullah-al-mohammadi	Fahd Abdullah Al Mohammadi
+QC	OK	206	qc:fahd-al-ghurab	Fahd Al Ghurab
+QC	FAIL	404	qc:fahd-al-jarboo	Fahd Al Jarboo
+QC	FAIL	404	qc:fahd-al-kandari	Fahd Al Kandari
+QC	OK	206	qc:fahd-bin-ali-qahl	Fahd bin Ali Qahl
+QC	FAIL	404	qc:fahd-saqr-al-hilal	Fahd Saqr Al Hilal
+QC	OK	206	qc:faisal-al-ghazzawi	Faisal Al Ghazzawi
+QC	FAIL	404	qc:faisal-al-humayd	Faisal Al Humayd
+QC	FAIL	404	qc:faisal-al-jammaz	Faisal Al Jammaz
+QC	OK	206	qc:faisal-al-rashood	Faisal Al Rashood
+QC	FAIL	404	qc:faisal-al-halabi	Faisal Al-Halabi
+QC	FAIL	404	qc:faisal-alshedi	Faisal Alshedi
+QC	FAIL	404	qc:faisal-hasan-salehi	Faisal Hasan Salehi
+QC	OK	206	qc:faisal-mohammed-bin-rashid	Faisal Mohammed bin Rashid
+QC	FAIL	404	qc:faleh-al-hajri	Faleh Al Hajri
+QC	FAIL	404	qc:farah-amchichou	Farah Amchichou
+QC	FAIL	404	qc:farah-el-bakkali	Farah El Bakkali
+QC	FAIL	404	qc:fares-abbad	Fares Abbad
+QC	FAIL	404	qc:farhatul-fairuzah	Farhatul Fairuzah
+QC	FAIL	404	qc:faridah-mat-saman	Faridah Mat Saman
+QC	FAIL	404	qc:faris-hussein	Faris Hussein
+QC	FAIL	404	qc:farouk-el-mahi	Farouk El Mahi
+QC	FAIL	404	qc:fathi-al-melaiji	Fathi Al Melaiji
+QC	FAIL	404	qc:fathi-kandeel	Fathi Kandeel
+QC	FAIL	404	qc:fatih-seferagic	Fatih Seferagic
+QC	FAIL	404	qc:fatima-ezzahrae-zabouga	Fatima Ezzahrae Zabouga
+QC	FAIL	404	qc:fatima-umar-harun	Fatima Umar Harun
+QC	FAIL	404	qc:fatima-zahrae-elmrabta	Fatima Zahrae Elmrabta
+QC	FAIL	404	qc:fawaz-al-kaabi	Fawaz Al Kaabi
+QC	FAIL	404	qc:fawaz-farhan-dumaini	Fawaz Farhan Dumaini
+QC	FAIL	404	qc:faysal-al-khalaaqi	Faysal Al Khalaaqi
+QC	FAIL	404	qc:faysal-wizar	Faysal Wizar
+QC	FAIL	404	qc:fouad-al-khamiri	Fouad Al Khamiri
+QC	OK	206	qc:fouad-juma	Fouad Juma
+QC	FAIL	404	qc:fuad-isaacs	Fuad Isaacs
+QC	OK	206	qc:geith-aljyash	Geith Aljyash
+QC	FAIL	404	qc:ghassan-abu-khadhrah	Ghassan Abu Khadhrah
+QC	OK	206	qc:ghassan-al-shorbagy	Ghassan Al Shorbagy
+QC	OK	206	qc:hafizu-abubakar-rogo	Hafizu Abubakar Rogo
+QC	OK	206	qc:haitham-al-dokhin	Haitham Al Dokhin
+QC	FAIL	404	qc:haitham-al-rifai	Haitham Al-Rifai
+QC	FAIL	404	qc:haitham-aljdani	Haitham AlJdani
+QC	FAIL	404	qc:hajar-boussaq	Hajar Boussaq
+QC	FAIL	404	qc:hajar-hniti	Hajar Hniti
+QC	FAIL	404	qc:hajer-ben-saleh	Hajer Ben Saleh
+QC	FAIL	404	qc:hajjaj-ramadan-al-hindawi	Hajjaj Ramadan Al Hindawi
+QC	FAIL	404	qc:hamad-al-daghriri	Hamad Al Daghriri
+QC	FAIL	404	qc:hamad-sinan	Hamad Sinan
+QC	OK	206	qc:hamada-ismail-fouda	Hamada Ismail Fouda
+QC	FAIL	404	qc:hamdi-al-zamil	Hamdi Al Zamil
+QC	OK	206	qc:hamdy-al-sayed-tolba-saad	Hamdy Al Sayed Tolba Saad
+QC	OK	206	qc:hamed-shakernejad	Hamed Shakernejad
+QC	FAIL	404	qc:hamed-shakernejad-mujawwad	Hamed Shakernejad - Mujawwad
+QC	OK	206	qc:hamid-hooti	Hamid Hooti
+QC	FAIL	404	qc:hammam-abdel-fattah-tawfiq	Hammam Abdel Fattah Tawfiq
+QC	FAIL	404	qc:hammam-al-rayyan	Hammam Al Rayyan
+QC	FAIL	404	qc:hanan-fikri	Hanan Fikri
+QC	FAIL	404	qc:hani-abdallah	Hani Abdallah
+QC	OK	206	qc:hani-al-jasser	Hani Al-Jasser
+QC	FAIL	404	qc:hani-ar-rifai	Hani Ar Rifai
+QC	FAIL	404	qc:hani-mohamed-nasr	Hani Mohamed Nasr
+QC	FAIL	404	qc:hani-zaabalawy	Hani Zaabalawy
+QC	OK	206	qc:harun-bukenya	Harun Bukenya
+QC	OK	206	qc:harun-hussein-ahmed	Harun Hussein Ahmed
+QC	FAIL	404	qc:harun-moos	Harun Moos
+QC	FAIL	404	qc:hasan-al-husaini	Hasan Al-Husaini
+QC	FAIL	404	qc:hasan-ali-moraib	Hasan Ali Moraib
+QC	FAIL	404	qc:hasan-ghaalib	Hasan Ghaalib
+QC	OK	206	qc:hasan-hashem	Hasan Hashem
+QC	FAIL	404	qc:hasan-qari	Hasan Qari
+QC	OK	206	qc:hassan-adly	Hassan Adly
+QC	FAIL	404	qc:hassan-mahmoud-al-kholi	Hassan Mahmoud Al Kholi
+QC	FAIL	404	qc:hassan-saleh	Hassan Saleh
+QC	FAIL	404	qc:hatem-fareed-alwaer	Hatem Fareed Alwaer
+QC	FAIL	404	qc:hatem-farid	Hatem Farid
+QC	OK	206	qc:hazem-saif	Hazem Saif
+QC	FAIL	404	qc:hazza-al-balushi	Hazza Al Balushi
+QC	FAIL	404	qc:hesham-abdelbary	Hesham Abdelbary
+QC	FAIL	404	qc:hisham-al-haraz	Hisham Al Haraz
+QC	FAIL	404	qc:hossein-bousseksso	Hossein Bousseksso
+QC	FAIL	404	qc:husain-dalvie	Husain Dalvie
+QC	FAIL	404	qc:hussam-siddiq-khoja	Hussam Siddiq Khoja
+QC	FAIL	404	qc:hussein-al-sheikh	Hussein Al-Sheikh
+QC	FAIL	404	qc:ibi-idris	Ibi Idris
+QC	FAIL	404	qc:ibraheem-al-bedaiwi	Ibraheem Al Bedaiwi
+QC	FAIL	404	qc:ibraheem-al-marzuqi	Ibraheem Al Marzuqi
+QC	FAIL	404	qc:ibraheem-al-thuwaini	Ibraheem Al Thuwaini
+QC	OK	206	qc:ibraheem-borahiq	Ibraheem Borahiq
+QC	FAIL	404	qc:ibraheem-kaddaaf	Ibraheem Kaddaaf
+QC	FAIL	404	qc:ibraheem-menk	Ibraheem Menk
+QC	FAIL	404	qc:ibrahem-assadan	Ibrahem Assadan
+QC	OK	206	qc:ibrahim-abdel-moneim	Ibrahim Abdel Moneim
+QC	FAIL	404	qc:ibrahim-abdelfatah-al-chaachai	Ibrahim Abdelfatah Al Chaachai
+QC	FAIL	404	qc:ibrahim-abdullah-almas	Ibrahim Abdullah Almas
+QC	FAIL	404	qc:ibrahim-al-akhdar	Ibrahim Al Akhdar
+QC	FAIL	404	qc:ibrahim-al-asiri	Ibrahim Al Asiri
+QC	OK	206	qc:ibrahim-al-busaily	Ibrahim Al Busaily
+QC	FAIL	404	qc:ibrahim-al-mansouri	Ibrahim Al Mansouri
+QC	FAIL	404	qc:ibrahim-al-zayat	Ibrahim Al Zayat
+QC	FAIL	404	qc:ibrahim-al-dossari	Ibrahim Al-Dossari
+QC	FAIL	404	qc:ibrahim-al-jibreen	Ibrahim Al-Jibreen
+QC	OK	206	qc:ibrahim-alhagory	Ibrahim Alhagory
+QC	FAIL	404	qc:ibrahim-aljormy	Ibrahim Aljormy
+QC	FAIL	404	qc:ibrahim-bakeer	Ibrahim Bakeer
+QC	FAIL	404	qc:ibrahim-bin-nayef-al-jubouri	Ibrahim Bin Nayef Al Jubouri
+QC	FAIL	404	qc:ibrahim-dardasawi	Ibrahim Dardasawi
+QC	OK	206	qc:ibrahim-ghassan-alnagi	Ibrahim Ghassan Alnagi
+QC	OK	206	qc:ibrahim-jamal-alfaragawi	Ibrahim Jamal Alfaragawi
+QC	FAIL	404	qc:ibrahim-kishidan	Ibrahim Kishidan
+QC	FAIL	404	qc:ibrahim-ramadan-shaaban	Ibrahim Ramadan Shaaban
+QC	FAIL	404	qc:ibrahim-ramadhan-mitigo	Ibrahim Ramadhan Mitigo
+QC	FAIL	404	qc:ibrahim-walk-english-only	Ibrahim Walk - English Only
+QC	OK	206	qc:idris-shihiro-warsh	Idris Shihiro - Warsh
+QC	FAIL	404	qc:idriss-abkar	Idriss Abkar
+QC	FAIL	404	qc:ilhan-tok	Ilhan Tok
+QC	FAIL	404	qc:ilyaas-badr	Ilyaas Badr
+QC	FAIL	404	qc:imad-zuhair-hafez	Imad Zuhair Hafez
+QC	FAIL	404	qc:ishaaq-jasat	IsHaaq Jasat
+QC	FAIL	404	qc:islam-sobhi	Islam Sobhi
+QC	FAIL	404	qc:ismail-annuri	Ismail Annuri
+QC	OK	206	qc:ismail-londt	Ismail Londt
+QC	FAIL	404	qc:jaafar-mahmud-adam	Ja'afar Mahmud Adam
+QC	OK	206	qc:jaber-abdul-hameed	Jaber Abdul Hameed
+QC	FAIL	404	qc:jalibib-muhammad	Jalibib Muhammad
+QC	FAIL	404	qc:jamaan-alosaimi	Jamaan Alosaimi
+QC	FAIL	404	qc:jamal-addeen-alzailaie	Jamal Addeen Alzailaie
+QC	FAIL	404	qc:jamal-shaker-abdullah	Jamal Shaker Abdullah
+QC	FAIL	404	qc:jazza-alswaileh	Jazza Al Swaileh
+QC	FAIL	404	qc:jennifer-grout	Jennifer Grout
+QC	FAIL	404	qc:joseph-aldgosh	Joseph Aldgosh
+QC	OK	206	qc:jumah-subhi-faraj	Jumah Subhi Faraj
+QC	OK	206	qc:kamal-al-marzouqi	Kamal Al Marzouqi
+QC	OK	206	qc:kamal-almroch	Kamal Almroch
+QC	OK	206	qc:kamel-ali-al-alala	Kamel Ali Al Alala
+QC	OK	206	qc:kamil-jaballah-alshani	Kamil Jaballah Alshani
+QC	FAIL	404	qc:karim-mansouri	Karim Mansouri
+QC	FAIL	404	qc:khaalid-abdul-lateef	Khaalid Abdul Lateef
+QC	FAIL	404	qc:khaalid-al-hammoodi	Khaalid Al Hammoodi
+QC	FAIL	404	qc:khaalid-an-nahaari	Khaalid An Nahaari
+QC	FAIL	404	qc:khaalid-ar-rumayh	Khaalid Ar Rumayh
+QC	FAIL	404	qc:khaalid-ash-shuraydah	Khaalid Ash Shuraydah
+QC	FAIL	404	qc:khaalid-salaah-ajlaan	Khaalid Salaah Ajlaan
+QC	FAIL	404	qc:khadija-azdad	Khadija Azdad
+QC	FAIL	404	qc:khaldoon-ath-theeb	Khaldoon Ath Theeb
+QC	OK	206	qc:khaled-aalghembashawi	Khaled Aalghembashawi
+QC	FAIL	404	qc:khaled-abu-shady	Khaled Abu Shady
+QC	FAIL	404	qc:khaled-al-qahtani	Khaled Al Qahtani
+QC	OK	206	qc:khaled-alzenbaa	Khaled Alzenbaa
+QC	OK	206	qc:khaled-barakat	Khaled Barakat
+QC	FAIL	404	qc:khaled-hassan-asalaawi	Khaled Hassan Asalaawi
+QC	OK	206	qc:khaled-mohammed-bakri	Khaled Mohammed Bakri
+QC	OK	206	qc:khaled-nvadi-azhari	Khaled Nvadi Azhari
+QC	OK	206	qc:khaled-youssef-aljahim	Khaled Youssef Aljahim
+QC	FAIL	404	qc:khaleel-al-ansi	Khaleel Al Ansi
+QC	FAIL	404	qc:khalid-abdulkafi	Khalid Abdulkafi
+QC	FAIL	404	qc:khalid-abu-bakr-bawazeer	Khalid Abu Bakr Bawazeer
+QC	FAIL	404	qc:khalid-al-ghamdi	Khalid Al Ghamdi
+QC	OK	206	qc:khalid-al-hosni	Khalid Al Hosni
+QC	FAIL	404	qc:khalid-al-jalil	Khalid Al Jalil
+QC	FAIL	404	qc:khalid-al-mohanna	Khalid Al Mohanna
+QC	OK	206	qc:khalid-al-saeedi	Khalid Al Saeedi
+QC	FAIL	404	qc:khalid-al-wahaibi	Khalid Al-Wahaibi
+QC	OK	206	qc:khalid-ar-rashid	Khalid Ar-Rashid
+QC	FAIL	404	qc:khalifa-al-tunaiji	Khalifa Al Tunaiji
+QC	FAIL	404	qc:khaldaluhebe	Kholdar Ali Obe
+QC	FAIL	404	qc:laayoun-el-kouchi	Laayoun El Kouchi
+QC	FAIL	404	qc:lafi-al-oni	Lafi Al Oni
+QC	FAIL	404	qc:le-saint-coran-traduit-en-francais	Le Saint Coran traduit en francais - French Translation
+QC	OK	206	qc:lotfi-ibrahim-ahmed	Lotfi Ibrahim Ahmed
+QC	OK	206	qc:lutfullaah-haatim	Lutfullaah Haatim
+QC	FAIL	404	qc:maad-almazin	Maad Almazin
+QC	FAIL	404	qc:maajid-zibin	Maajid Zibin
+QC	FAIL	404	qc:maalik-al-amoodi	Maalik Al Amoodi
+QC	OK	206	qc:magdi-salem	Magdi Salem
+QC	FAIL	404	qc:mahdi-ash-shishani	Mahdi ash-Shishani
+QC	OK	206	qc:maher-al-mueaqly	Maher Al Mueaqly
+QC	FAIL	404	qc:maher-shakhashiro	Maher Shakhashiro
+QC	FAIL	404	qc:mahmood-al-rifai	Mahmood Al Rifai
+QC	FAIL	404	qc:mahmood-al-tabib	Mahmood Al-Tabib
+QC	OK	206	qc:mahmood-khaleel-al-qari	Mahmood Khaleel Al Qari
+QC	FAIL	404	qc:mahmood-shahat	Mahmood Shahat
+QC	FAIL	404	qc:mahmoud-abu-al-wafa-al-saidi	Mahmoud Abu Al-Wafa al-Saidi
+QC	FAIL	404	qc:mahmoud-ali-al-banna	Mahmoud Ali Al Banna
+QC	FAIL	404	qc:mahmoud-el-sheimy	Mahmoud El Sheimy
+QC	OK	206	qc:mahmoud-hussein-mansour	Mahmoud Hussein Mansour
+QC	FAIL	404	qc:mahmoud-idriss	Mahmoud Idriss
+QC	FAIL	404	qc:mahmoud-khalil-al-husary	Mahmoud Khalil Al-Husary
+QC	OK	206	qc:mahmoud-khalil-al-husary-doori	Mahmoud Khalil Al-Husary - [Doori]
+QC	FAIL	404	qc:mahmoud-khalil-al-husary-warsh	Mahmoud Khalil Al-Husary - Warsh
+QC	FAIL	404	qc:mahmoud-moujahid	Mahmoud Moujahid
+QC	FAIL	404	qc:mahmoud-saad-darouich	Mahmoud Saad Darouich
+QC	FAIL	404	qc:mahmoud-sayed-eltayeb	Mahmoud Sayed Eltayeb
+QC	FAIL	404	qc:majed-al-zamil	Majed Al-Zamil
+QC	FAIL	404	qc:malek-shaiba-alhamd	Malek Shaiba Alhamd
+QC	OK	206	qc:mansour-al-salimi	Mansour Al Salimi
+QC	FAIL	404	qc:mansour-mohiuddin	Mansour Mohiuddin
+QC	FAIL	404	qc:maria-ulfah	Maria Ulfah
+QC	FAIL	404	qc:marwan-salam	Marwan Salam
+QC	FAIL	404	qc:maryam-amir	Maryam Amir
+QC	FAIL	404	qc:meriem-guerroumi	Meriem Guerroumi
+QC	OK	206	qc:miqdam-al-hadary	Miqdam Al Hadary
+QC	FAIL	404	qc:mishary-rashid-alafasy	Mishary Rashid Alafasy
+QC	OK	206	qc:mishary-rashid-alafasy-english-translation-muhsin-khan-saabir	Mishary Rashid Alafasy - English Translation - [Muhsin Khan] - Saabir
+QC	OK	206	qc:mishary-rashid-alafasy-english-translation-saheeh-ibrahim-walk	Mishary Rashid Alafasy - English Translation - [Saheeh] - Ibrahim Walk
+QC	FAIL	404	qc:moamen-sharaf-ud-deen	Moamen Sharaf ud deen
+QC	FAIL	404	qc:moeedh-alharthi	Moeedh Alharthi
+QC	FAIL	404	qc:mohamad-al-arefe	Mohamad al-Arefe
+QC	FAIL	404	qc:mohamed-abdel-hakim-saad-al-abdullah	Mohamed Abdel Hakim Saad Al Abdullah
+QC	FAIL	404	qc:mohamed-abdel-samia-raslan	Mohamed Abdel Samia Raslan
+QC	FAIL	404	qc:mohamed-abdelaziz	Mohamed Abdelaziz
+QC	FAIL	404	qc:mohamed-al-mohisni	Mohamed Al Mohisni
+QC	FAIL	404	qc:mohamed-al-tayeb-hamdan	Mohamed Al Tayeb Hamdan
+QC	FAIL	404	qc:mohamed-al-ghurbani	Mohamed Al-Ghurbani
+QC	FAIL	404	qc:mohamed-aljabery-al-heyani	Mohamed Aljabery Al Heyani
+QC	OK	206	qc:mohamed-awad-al-harbawi	Mohamed Awad Al-Harbawi
+QC	FAIL	404	qc:mohamed-chahboun	Mohamed Chahboun
+QC	FAIL	404	qc:mohamed-el-barak	Mohamed El Barak
+QC	FAIL	404	qc:mohamed-el-iraoui	Mohamed El Iraoui
+QC	FAIL	404	qc:mohamed-el-kantaoui	Mohamed El Kantaoui
+QC	FAIL	404	qc:mohamed-emad-abdel-fattah	Mohamed Emad Abdel Fattah
+QC	FAIL	404	qc:mohamed-farid-alsendiony	Mohamed Farid Alsendiony
+QC	FAIL	404	qc:mohamed-hassan	Mohamed Hassan
+QC	FAIL	404	qc:mohamed-maabad	Mohamed Maabad
+QC	FAIL	404	qc:mohamed-osman-khan	Mohamed Osman Khan
+QC	FAIL	404	qc:mohamed-shaaban-abu-qarn	Mohamed Shaaban Abu Qarn
+QC	FAIL	404	qc:mohamed-shaheem-ali-saeed	Mohamed Shaheem Ali Saeed
+QC	FAIL	404	qc:mohamed-tablawi	Mohamed Tablawi
+QC	FAIL	404	qc:mohammad-almonshed	Mohammad Almonshed
+QC	OK	206	qc:mohammad-ayyub-asif	Mohammad Ayyub Asif
+QC	FAIL	404	qc:mohammad-ismaeel-al-muqaddim	Mohammad Ismaeel Al-Muqaddim
+QC	FAIL	404	qc:mohammad-moussa-hamdan	Mohammad Moussa Hamdan
+QC	FAIL	404	qc:mohammad-rachad-al-shareef	Mohammad Rachad Al Shareef
+QC	FAIL	404	qc:mohammed-ayoub-abu-mazen	Mohammed Ayoub Abu Mazen
+QC	FAIL	404	qc:mohammed-bin-saleh-abu-zaid	Mohammed Bin Saleh Abu Zaid
+QC	FAIL	404	qc:mohammed-hafas-ali	Mohammed Hafas Ali
+QC	FAIL	404	qc:mohammed-hashim-abdul-aziz	Mohammed Hashim Abdul Aziz
+QC	FAIL	404	qc:mohammed-mustafa-al-zayat	Mohammed Mustafa Al Zayat
+QC	OK	206	qc:mohammed-salahuddin-kabbara	Mohammed Salahuddin Kabbara
+QC	FAIL	404	qc:mohanad-salem	Mohanad Salem
+QC	FAIL	404	qc:mohy-el-din-al-kourdi	Mohy El-Din Al Kourdi
+QC	FAIL	404	qc:mouhamad-hady-toure	Mouhamad Hady Toure
+QC	FAIL	404	qc:moussa-hassan-mayan	Moussa Hassan Mayan
+QC	OK	206	qc:moutasem-al-hameedy	Moutasem al-Hameedy
+QC	FAIL	404	qc:muammar-al-indonesi	Muammar Zainal Asyikini
+QC	FAIL	404	qc:muayyid-al-mazen	Muayyid Al Mazen
+QC	FAIL	404	qc:muflih-safitra	Muflih Safitra
+QC	FAIL	404	qc:muftah-alsaltany	Muftah Alsaltany
+QC	FAIL	404	qc:mufti-ismail-menk	Mufti Ismail Menk
+QC	OK	206	qc:muhamad-abu-snina	Muhamad Abu Snina
+QC	FAIL	404	qc:muhammad-abdul-kareem	Muhammad Abdul Kareem
+QC	OK	206	qc:muhammad-abdul-qadir-al-hassan	Muhammad Abdul Qadir Al-Hassan
+QC	FAIL	404	qc:muhammad-al-raghban	Muhammad Al Raghban
+QC	OK	206	qc:muhammad-al-subayyil	Muhammad Al Subayyil
+QC	FAIL	404	qc:muhammad-al-aalim-al-dokali	Muhammad Al-Aalim Al-Dokali
+QC	OK	206	qc:muhammad-al-faqih	Muhammad Al-Faqih
+QC	FAIL	404	qc:muhammad-al-hafiz	Muhammad Al-Hafiz
+QC	FAIL	404	qc:muhammad-al-luhaidan	Muhammad Al-Luhaidan
+QC	FAIL	404	qc:muhammad-al-mehysni	Muhammad al-Mehysni
+QC	OK	206	qc:muhammad-al-muqatil-al-ibrahimi-warsh	Muhammad Al-Muqatil Al-Ibrahimi - Warsh
+QC	FAIL	404	qc:muhammad-anwar-shahat	Muhammad Anwar Shahat
+QC	FAIL	404	qc:muhammad-ashfaq	Muhammad Ashfaq
+QC	FAIL	404	qc:muhammad-ayyub	Muhammad Ayyub
+QC	OK	206	qc:muhammad-ayyub-english-translation-muhsin-khan-mikaal-waters	Muhammad Ayyub - English Translation - Muhsin Khan - Mikaal Waters
+QC	OK	206	qc:muhammad-barhaji	Muhammad Barhaji
+QC	OK	206	qc:muhammad-dibirov	Muhammad Dibirov
+QC	FAIL	404	qc:muhammad-ghazali	Muhammad Ghazali
+QC	FAIL	404	qc:muhammad-ibrahim-kali	Muhammad Ibrahim Kali
+QC	FAIL	404	qc:muhammad-ibrahim-kasi	Muhammad Ibrahim Kasi
+QC	FAIL	404	qc:muhammad-jibreel	Muhammad Jibreel
+QC	OK	206	qc:muhammad-khaleel	Muhammad Khaleel Al-Qari
+QC	OK	206	qc:muhammad-othman-haj-ali	Muhammad Othman Haj Ali
+QC	FAIL	404	qc:muhammad-saleh-alim-shah	Muhammad Saleh Alim Shah
+QC	FAIL	404	qc:muhammad-siddiq-al-minshawi	Muhammad Siddiq al-Minshawi
+QC	OK	206	qc:muhammad-siddiq-al-minshawi-child-repeat	Muhammad Siddiq al-Minshawi - Child Repeat
+QC	OK	206	qc:muhammad-siddiq-al-minshawi-mujawwad	Muhammad Siddiq al-Minshawi - Mujawwad
+QC	OK	206	qc:muhammad-sulaiman-patel	Muhammad Sulaiman Patel
+QC	FAIL	404	qc:muhammad-taha-al-junaid	Muhammad Taha Al Junaid
+QC	FAIL	404	qc:muhammad-zarami	Muhammad Zarami
+QC	FAIL	404	qc:muhammed-khairul-anour	Muhammed Khairul Anour
+QC	FAIL	404	qc:muiz-bukhary	Muiz Bukhary
+QC	FAIL	404	qc:mujaahied-de-vries	Mujaahied de Vries
+QC	OK	206	qc:mujahid-al-khalidi	Mujahid al Khalidi
+QC	FAIL	404	qc:mukhtar-al-hajj	Mukhtar Al Hajj
+QC	FAIL	404	qc:mumin-ainul-mubarak	Mumin Ainul Mubarak
+QC	FAIL	404	qc:muna-abdifatah-abdifarah	Muna Abdifatah Abdifarah
+QC	FAIL	404	qc:murtada-ahmed-bakour	Murtada Ahmed Bakour
+QC	FAIL	404	qc:musa-bilal	Musa Bilal
+QC	FAIL	404	qc:mustafa-al-lahouni	Mustafa Al Lahouni
+QC	FAIL	404	qc:mustafa-al-ardy	Mustafa Al-Ardy
+QC	FAIL	404	qc:mustafa-ismail	Mustafa Ismail
+QC	FAIL	404	qc:mustafa-raad-al-azzawi	Mustafa Raad Al Azzawi
+QC	FAIL	404	qc:mustapha-gharbi	Mustapha Gharbi
+QC	FAIL	404	qc:mustaqeem-wanza	Mustaqeem Wanza
+QC	FAIL	404	qc:nabil-ar-rifai	Nabil Ar Rifai
+QC	FAIL	404	qc:nadeem-dawood	Nadeem Dawood
+QC	FAIL	404	qc:nadim-khattab	Nadim Khattab
+QC	OK	206	qc:nadr-alqlaoa	Nadr Alqlaoa
+QC	OK	206	qc:nafiu-usman-bauchi	Nafiu Usman Bauchi
+QC	FAIL	404	qc:nafiu-usman-ibrahim	Nafiu Usman Ibrahim
+QC	FAIL	404	qc:naif-al-faisal	Naif Al Faisal
+QC	FAIL	404	qc:nasir-bin-ali-al-ghamdi	Nasir Bin Ali Al Ghamdi
+QC	FAIL	404	qc:nasr-addein-tobar	Nasr Addein Tobar
+QC	FAIL	404	qc:nasser-al-hamad	Nasser Al Hamad
+QC	FAIL	404	qc:nasser-al-obaid	Nasser Al Obaid
+QC	FAIL	404	qc:nasser-al-qatami	Nasser Al Qatami
+QC	FAIL	404	qc:nayef-salem	Nayef Salem
+QC	FAIL	404	qc:neamah-al-hassan	Neamah Al-Hassan
+QC	FAIL	404	qc:noor-addeen-ahmed	Noor Addeen Ahmed
+QC	FAIL	404	qc:nor-azrah-ayub	Nor Azrah Ayub
+QC	FAIL	404	qc:noreen-muhammad-siddique-al-duri-via-abu-amr	Noreen Muhammad Siddique - Al-Duri via Abu Amr
+QC	FAIL	404	qc:nurdin-hamza-al-maghriby	Nourddine Amzil
+QC	OK	206	qc:obaida-muafaq	Obaida Muafaq
+QC	OK	206	qc:oimao-qataris	Oimao Qataris
+QC	FAIL	404	qc:okasha-kameny	Okasha Kameny
+QC	FAIL	404	qc:omar-abdul-basir	Omar Abdul Basir
+QC	FAIL	404	qc:omar-ahmed-abdul-rahman	Omar Ahmed Abdul Rahman
+QC	FAIL	404	qc:omar-al-darweez	Omar al Darweez
+QC	FAIL	404	qc:omar-al-kazabri	Omar Al Kazabri
+QC	FAIL	404	qc:omar-al-salal	Omar Al Salal
+QC	FAIL	404	qc:omar-hassan-saleh	Omar Hassan Saleh
+QC	FAIL	404	qc:omar-hisham-al-arabi	Omar Hisham Al Arabi
+QC	FAIL	404	qc:omar-jabbie	Omar Jabbie
+QC	OK	206	qc:omar-shlby	Omar Shlby
+QC	FAIL	404	qc:osama-abdel-hadi-abu-al-kheir	Osama Abdel Hadi Abu Al Kheir
+QC	FAIL	404	qc:osama-alsafi	Osama Alsafi
+QC	OK	206	qc:osama-bin-ali-al-ghanim	Osama Bin Ali Al Ghanim
+QC	OK	206	qc:osama-rashid	Osama Rashid
+QC	OK	206	qc:osama-sobhy-hussein	Osama Sobhy Hussein
+QC	FAIL	404	qc:osman-bostanci	Osman Bostanci
+QC	OK	206	qc:qaasim-al-maaliki	Qaasim Al Maaliki
+QC	OK	206	qc:qasim-shibli	Qasim Shibli
+QC	OK	206	qc:qassem-ridaie	Qassem Ridaie
+QC	FAIL	404	qc:qays-haail	Qays Haail
+QC	FAIL	404	qc:raad-mohammad-al-kurdi	Raad Mohammad al Kurdi
+QC	FAIL	404	qc:raadi-ibraaheem-as-sayd	Raadi Ibraaheem As Sayd
+QC	OK	206	qc:raafat-ghitani	Raafat Ghitani
+QC	OK	206	qc:rabee-othman-hassan-mahmoud	Rabee Othman Hassan Mahmoud
+QC	FAIL	404	qc:rachid-belaachya	Rachid Belaachya
+QC	FAIL	404	qc:rachid-belalia	Rachid Belalia
+QC	FAIL	404	qc:rachid-ifrad	Rachid Ifrad
+QC	OK	206	qc:raed-mohamed	Raed Mohamed
+QC	OK	206	qc:rafat-husain	Rafat Husain
+QC	OK	206	qc:rafea-al-amri	Rafea Al Amri
+QC	FAIL	404	qc:rahman-zaini	Rahman Zaini
+QC	FAIL	404	qc:rahmas-abdullah	Rahmas Abdullah
+QC	FAIL	404	qc:rajab-saber	Rajab Saber
+QC	OK	206	qc:ramadan-al-sabbagh	Ramadan Al Sabbagh
+QC	FAIL	404	qc:ramadan-chakour-hussein	Ramadan Chakour Hussein
+QC	FAIL	404	qc:rami-ahmed-aldeis	Rami Ahmed Aldeis
+QC	OK	206	qc:ramy-hassan	Ramy Hassan
+QC	FAIL	404	qc:raza-ahmad-jamal	Raza Ahmad Jamal
+QC	OK	206	qc:reda-ali-khulaki	Reda Ali Khulaki
+QC	OK	206	qc:reza-abdel-mohsen	Reza Abdel Mohsen
+QC	OK	206	qc:riad-aldzairey	Riad Aldzairey
+QC	FAIL	404	qc:rodziah-abdulrahman	Rodziah Abdulrahman
+QC	FAIL	404	qc:rogayah-sulong	Rogayah Sulong
+QC	FAIL	404	qc:ruweyda-kassim-mohamed	Ruweyda Kassim Mohamed
+QC	FAIL	404	qc:sad-al-braik	Sa'd Al Braik
+QC	FAIL	404	qc:saad-al-qureshi	Saad Al Qureshi
+QC	OK	206	qc:saad-al-shall	Saad Al Shall
+QC	FAIL	404	qc:saad-al-ghamdi	Saad al-Ghamdi
+QC	OK	206	qc:saad-bin-nasser-almajdouie	Saad bin Nasser Almajdouie
+QC	OK	206	qc:saad-hassan-abdel-kawi	Saad Hassan Abdel Kawi
+QC	FAIL	404	qc:saalih-al-habdaan	Saalih Al Habdaan
+QC	FAIL	404	qc:saalih-ash-shamraani	Saalih Ash Shamraani
+QC	FAIL	404	qc:saalim-peck	Saalim Peck
+QC	FAIL	404	qc:sabaha-salik	Sabaha Salik
+QC	FAIL	404	qc:saber-abdul-hakam	Saber Abdul Hakam
+QC	FAIL	404	qc:sadaqat-ali	Sadaqat Ali
+QC	OK	206	qc:sadiq-abdullah-al-nahari	Sadiq Abdullah Al Nahari
+QC	FAIL	404	qc:saeed-qalqily	Saeed Qalqily
+QC	FAIL	404	qc:safa-ghoulem	Safa Ghoulem
+QC	FAIL	404	qc:safwat-ash-shawadfy	Safwat Ash-Shawadfy
+QC	FAIL	404	qc:sahl-yasin	Sahl Yasin
+QC	FAIL	404	qc:said-al-shaalan	Said Al-Shaalan
+QC	OK	206	qc:said-aljazaery	Said Aljazaery
+QC	FAIL	404	qc:sajjad-gul	Sajjad Gul
+QC	FAIL	404	qc:sakina-hassan	Sakina Hassan
+QC	OK	206	qc:salaah-ar-raashid	Salaah Ar Raashid
+QC	FAIL	404	qc:salah-al-hashem	Salah Al Hashem
+QC	FAIL	404	qc:salah-al-iraqi	Salah Al Iraqi
+QC	OK	206	qc:salah-al-jamal	Salah Al Jamal
+QC	OK	206	qc:salah-al-najjar-al-iskandari	Salah Al Najjar Al IskandarI
+QC	FAIL	404	qc:salah-al-budair	Salah Al-Budair
+QC	FAIL	404	qc:salah-ba-uthman	Salah Ba-Uthman
+QC	OK	206	qc:salah-baothman	Salah Baothman
+QC	FAIL	404	qc:salah-bukhatir	Salah Bukhatir
+QC	FAIL	404	qc:saleem-gaibie	Saleem Gaibie
+QC	FAIL	404	qc:saleh-alsahood	Saleh Al Sahood
+QC	FAIL	404	qc:saleh-al-taleb	Saleh Al Taleb
+QC	OK	206	qc:saleh-bin-humaid	Saleh bin Humaid
+QC	OK	206	qc:salem-alruwaili	Salem Alruwaili
+QC	OK	206	qc:salman-al-utaybi	Salman Al-Utaybi
+QC	FAIL	404	qc:sami-al-dosari	Sami Al Dosari
+QC	FAIL	404	qc:sami-al-hassan	Sami Al Hassan
+QC	FAIL	404	qc:samih-taha-kandil	Samih Taha Kandil
+QC	FAIL	404	qc:samir-al-maliki	Samir Al Maliki
+QC	FAIL	404	qc:samir-belaachya	Samir Belaachya
+QC	FAIL	404	qc:sapinah-mamat	Sapinah Mamat
+QC	FAIL	404	qc:saud-al-juma	Saud Al-Juma
+QC	FAIL	404	qc:saud-al-shuraim	Saud Al-Shuraim
+QC	FAIL	404	qc:sayed-ramadan	Sayed Ramadan
+QC	FAIL	404	qc:shaban-abdul-aziz-sayyad	Shaban Abdul Aziz Sayyad
+QC	FAIL	404	qc:shady-sayed	Shady Sayed
+QC	FAIL	404	qc:shahriar-parhizgar	Shahriar Parhizgar
+QC	OK	206	qc:shakir-qasami-pickthall-translation-narrator-aslam-athar	Shakir Qasami - Pickthall Translation - Narrator: Aslam Athar
+QC	FAIL	404	qc:sharifah-khasif	Sharifah Khasif
+QC	OK	206	qc:shawqy-hamed	Shawqy Hamed
+QC	FAIL	404	qc:sherif-mostafa	Sherif Mostafa
+QC	FAIL	404	qc:shirazad-taher	Shirazad Taher
+QC	FAIL	404	qc:shukri-frydie	Shukri Frydie
+QC	FAIL	404	qc:siratullo-raupov	Siratullo Raupov
+QC	OK	206	qc:sudais-and-shuraym-english-translation-pickthall-aslam-athar	Sudais and Shuraym - English Translation - [Pickthall] - Aslam Athar
+QC	OK	206	qc:sudais-shuraym-naeem-sultan	Sudais and Shuraym - English Translation - [Pickthall] - Naeem Sultan
+QC	FAIL	404	qc:sulaiman-bin-ahmad-al-aouda	Sulaiman Bin Ahmad Al Aouda
+QC	FAIL	404	qc:sultan-bin-ahmed-al-owaid	Sultan Bin Ahmed Al-Owaid
+QC	FAIL	404	qc:syamsuri-firdaus	Syamsuri Firdaus
+QC	FAIL	404	qc:taa-haa-al-fashni	Taa Haa Al Fashni
+QC	FAIL	404	qc:taha-mohamed-abdulrahman-al-fahad	Taha Mohamed Abdulrahman Al-Fahad
+QC	FAIL	404	qc:taha-nomani	Taha Nomani
+QC	FAIL	404	qc:talaal-al-matar	Talaal Al Matar
+QC	FAIL	404	qc:talaat-afifi	Talaat Afifi
+QC	FAIL	404	qc:talal-alhadr	Talal Alhadr
+QC	FAIL	404	qc:talhaa-ibn-abdul-muttalib	Talhaa Ibn Abdul Muttalib
+QC	FAIL	404	qc:tamer-ali-issa	Tamer Ali Issa
+QC	OK	206	qc:tamer-islam	Tamer Islam
+QC	FAIL	404	qc:tamer-mohammed-khatib	Tamer Mohammed Khatib
+QC	OK	206	qc:tamer-timor-hassan	Tamer Timor Hassan
+QC	OK	206	qc:tamim-al-raymi	Tamim Al Raymi
+QC	OK	206	qc:taoufik-ben-shaaban	Taoufik Ben Shaaban
+QC	FAIL	404	qc:tarek-fathi	Tarek Fathi
+QC	FAIL	404	qc:tarek-ibn-abdul-rahman-al-hawass	Tarek Ibn Abdul Rahman Al-Hawass
+QC	OK	206	qc:tarek-ibraheem	Tarek Ibraheem
+QC	FAIL	404	qc:tareq-abdulgani-daawob	Tareq Abdulgani Daawob
+QC	FAIL	404	qc:tareq-al-husayn	Tareq Al Husayn
+QC	OK	206	qc:tareq-mohammad	Tareq Mohammad
+QC	FAIL	404	qc:tarik-yousef-arafa	Tarik Yousef Arafa
+QC	FAIL	404	qc:tariq-abdul-hakim-abdul-sattar	Tariq Abdul Hakim Abdul Sattar
+QC	FAIL	404	qc:tawfeeq-as-sayegh	Tawfeeq As Sayegh
+QC	OK	206	qc:tawfiq-shaqroun	Tawfiq Shaqroun
+QC	OK	206	qc:thamer-mubarak-al-aamer	Thamer Mubarak Al Aamer
+QC	FAIL	404	qc:turki-al-khulaywi	Turki Al Khulaywi
+QC	FAIL	404	qc:turki-al-rumaih	Turki Al Rumaih
+QC	OK	206	qc:turki-ebeid-al-marri	Turki Ebeid Al Marri
+QC	OK	206	qc:umar-idris	Umar Idris
+QC	OK	206	qc:urdu-translation-abdul-basit	Urdu Translation - Abdul Basit
+QC	OK	206	qc:urdu-translation-ali-bin-abdur-rahman-al-huthaify	Urdu Translation - Ali Bin Abdur Rahman Al Huthaify
+QC	OK	206	qc:urdu-translation-mishary-rashid-alafasy	Urdu Translation - Mishary Rashid Alafasy
+QC	OK	206	qc:sudais-and-shuraym-urdu-translation	Urdu Translation - Sudais and Shuraym
+QC	OK	206	qc:urdu-translation-only	Urdu Translation Only
+QC	OK	206	qc:usaama-fakhri	Usaama Fakhri
+QC	OK	206	qc:usaamah-khayyat	Usaamah Khayyat
+QC	FAIL	404	qc:ustaz-zamri	Ustaz Zamri
+QC	FAIL	404	qc:uzair-abdussamad	Uzair Abdussamad
+QC	FAIL	404	qc:veve-zulfikar	Veve Zulfikar
+QC	FAIL	404	qc:wadah-khader-hussein	Wadah Khader Hussein
+QC	FAIL	404	qc:wadee-hammadi-al-yamani	Wadee Hammadi Al Yamani
+QC	OK	206	qc:wael-desouky	Wael Desouky
+QC	OK	206	qc:wael-radwan-qureshi	Wael Radwan Qureshi
+QC	OK	206	qc:waleed-al-shamsan	Waleed Al Shamsan
+QC	FAIL	404	qc:waleed-atif	Waleed Atif
+QC	FAIL	404	qc:waleed-idrees-al-maneese	Waleed Idrees Al-Maneese
+QC	FAIL	404	qc:waleed-naehi	Waleed Naehi
+QC	OK	206	qc:waleed-samir-ali-abdul-majid-sorour	Waleed Samir Ali Abdul Majid Sorour
+QC	OK	206	qc:walid-abdullah-alves	Walid Abdullah Alves
+QC	FAIL	404	qc:walid-al-dulaimi	Walid Al Dulaimi
+QC	OK	206	qc:walid-al-shatti	Walid Al Shatti
+QC	OK	206	qc:walid-batrawih	Walid Batrawih
+QC	OK	206	qc:walid-fathi-bashta	Walid Fathi Bashta
+QC	FAIL	404	qc:walid-hamad	Walid Hamad
+QC	FAIL	404	qc:walid-hussein	Walid Hussein
+QC	OK	206	qc:walid-marei-al-shehri	Walid Marei Al Shehri
+QC	OK	206	qc:walid-mehsas	Walid Mehsas
+QC	FAIL	404	qc:waqar-younis-bin-amir-hamzah	Waqar Younis bin Amir Hamzah
+QC	FAIL	404	qc:wardatun-nisa-hasan	Wardatun Nisa Hasan
+QC	FAIL	404	qc:waseem-hendricks	Waseem Hendricks
+QC	FAIL	404	qc:wassel-almethen	Wassel Almethen
+QC	FAIL	404	qc:wisam-al-uthman	Wisam Al Uthman
+QC	FAIL	404	qc:wishear-hayder-arbili	Wishear Hayder Arbili
+QC	OK	206	qc:yahya-ebad	Yahya Abbad
+QC	FAIL	404	qc:yahya-abu-karam	Yahya Abu Karam
+QC	FAIL	404	qc:yahya-ahmed	Yahya Ahmed
+QC	FAIL	404	qc:yahya-al-jahraani	Yahya Al Jahraani
+QC	FAIL	404	qc:yahya-ali	Yahya Ali
+QC	FAIL	404	qc:yahya-bin-abdul-aziz-al-yahya	Yahya Bin Abdul Aziz Al-Yahya
+QC	FAIL	404	qc:yahya-daud	Yahya Daud
+QC	FAIL	404	qc:yahya-hawbani	Yahya Hawbani
+QC	FAIL	404	qc:yahya-hawwa	Yahya Hawwa
+QC	OK	206	qc:yahya-ibrahim-muhammad	Yahya Ibrahim Muhammad
+QC	OK	206	qc:yahya-noah	Yahya Noah
+QC	OK	206	qc:yahya-raaby	Yahya Raaby
+QC	FAIL	404	qc:yamani-mohamed-saleh	Yamani Mohamed Saleh
+QC	FAIL	404	qc:yaseen-darweesh	Yaseen Darweesh
+QC	OK	206	qc:yaser-sabri	Yaser Sabri
+QC	FAIL	404	qc:yasir-sharqawi	Yasir Sharqawi
+QC	FAIL	404	qc:yassen-al-jazairi	Yassen Al Jazairi
+QC	OK	206	qc:yasser-abdullah-al-houri	Yasser Abdullah Al Houri
+QC	OK	206	qc:yasser-abdullah-al-masri	Yasser Abdullah Al Masri
+QC	FAIL	404	qc:yasser-al-dossari	Yasser Al Dossari
+QC	FAIL	404	qc:yasser-al-mazroyee	Yasser Al Mazroyee
+QC	FAIL	404	qc:yasser-al-faylakawi	Yasser Al-Faylakawi
+QC	FAIL	404	qc:yasser-ashour-ismail	Yasser Ashour Ismail
+QC	FAIL	404	qc:yasser-mamdouh	Yasser Mamdouh
+QC	FAIL	404	qc:yasser-qureshi	Yasser Qureshi
+QC	FAIL	404	qc:yasser-salama	Yasser Salama
+QC	FAIL	404	qc:yasser-salim	Yasser Salim
+QC	FAIL	404	qc:yasser-sarhan-eldeeb	Yasser Sarhan Eldeeb
+QC	OK	206	qc:yassin-alassaf	Yassin Alassaf
+QC	FAIL	404	qc:yassin-saeed-asfour	Yassin Saeed Asfour
+QC	FAIL	404	qc:yoosuf-al-haqqaas	Yoosuf Al Haqqaas
+QC	FAIL	404	qc:yoosuf-al-qaradhaawi	Yoosuf Al Qaradhaawi
+QC	FAIL	404	qc:younus-gharbi	Younus Gharbi
+QC	OK	206	qc:yousef-abkar	Yousef Abkar
+QC	FAIL	404	qc:youssef-edghouch	Youssef Edghouch
+QC	FAIL	404	qc:yousuf-alshoaey	Yousuf Alshoaey
+QC	FAIL	404	qc:yousuf-bin-noah-ahmad	Yousuf Bin Noah Ahmad
+QC	FAIL	404	qc:yousuf-noorbhai	Yousuf Noorbhai
+QC	FAIL	404	qc:yunus-aswailis-warsh	Yunus Aswailis [Warsh]
+QC	FAIL	404	qc:yusuf-badr	Yusuf Badr
+QC	OK	206	qc:zafarrer-al-qulaib	Zafarrer Al Qulaib
+QC	FAIL	404	qc:zaid-ali-abbasi	Zaid Ali Abbasi
+QC	FAIL	404	qc:zaid-shanti	Zaid Shanti
+QC	FAIL	404	qc:zain-abu-kautsar	Zain Abu Kautsar
+QC	FAIL	404	qc:zainab-tanimu-zailani	Zainab Tanimu Zailani
+QC	FAIL	404	qc:zakaria-hamama	Zakaria Hamama
+QC	FAIL	404	qc:zaki-daghistani	Zaki Daghistani
+QC	OK	206	qc:zayed-al-attiya	Zayed Al Attiya
+QC	FAIL	404	qc:zaynab-talha	Zaynab Talha
+QC	FAIL	404	qc:zeina-chewaf	Zeina Chewaf
+QC	FAIL	404	qc:ziad-ahmad-alhaj	Ziad Ahmad Alhaj
+QC	OK	206	qc:ziad-al-mansour	Ziad Al Mansour
+QC	FAIL	404	qc:ziyaad-patel	Ziyaad Patel
+QC	FAIL	404	qc:zuhair-isaacs	Zuhair Isaacs
+FT	OK	206	qc:abdullahi-abba-zaria	Abdullahi (Gwani) Abba Zaria
+FT	OK	206	qc:abdullahi-abba-zaria-khalaf	Abdullahi (Gwani) Abba Zaria

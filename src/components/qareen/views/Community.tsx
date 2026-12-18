@@ -1,0 +1,841 @@
+'use client'
+
+// Community — encouragement feed, recitation sharing and leaderboard.
+// Adab-first: temporary updates only (24/48h or custom ≤72h), auto-deleted from
+// the database when they expire. Recitations (audio/video) attach to posts and
+// viewers comment or correct strictly by the author's per-post settings.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { apiGet, apiPost, apiDelete, apiPatch, useApiData, ApiError } from '../api'
+import { useSession } from '../store'
+import { Spinner, EmptyState } from '../ui'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { toast } from 'sonner'
+import { useRouter } from '../router'
+import { ADMIN_NAME, ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { takePendingRecitation, takePendingVerse, type PendingVerse } from '../pendingShare'
+import { hrefFor } from '../router'
+
+// ─────────── types ───────────
+
+export type FeedPost = {
+  id: string
+  body: string
+  kind: 'post' | 'milestone' | 'intro' | 'announcement' | 'recitation'
+  meta: Record<string, unknown>
+  createdAt: string
+  expiresAt: string | null
+  timeLeftMs: number | null
+  pinned: boolean
+  status: string
+  allowFeedback: 'off' | 'members' | 'teachers'
+  media: { id: string; kind: 'audio' | 'video' | 'image'; mimeType: string; sizeBytes: number } | null
+  commentsCount: number
+  author: string
+  authorRole: string
+  authorId: string
+  authorXp: number
+  authorStreak: number
+  likes: number
+  likedByMe: boolean
+  mine: boolean
+}
+export type VerseMeta = {
+  surahId: number
+  surahName: string
+  ayahNumber: number
+  arabic: string
+  translation?: string
+}
+
+type FeedData = { posts: FeedPost[]; maxHoursUser: number; admin: boolean }
+type LeaderRow = { rank: number; id: string; name: string; role: string; xp: number; streak: number; ayatCovered: number; stablePassages: number }
+type CommentRow = { id: string; body: string; kind: 'comment' | 'correction'; createdAt: string; author: string; authorRole: string; authorId: string; mine: boolean }
+type CommentsData = { comments: CommentRow[]; canComment: boolean; allowFeedback: string }
+type DraftMedia = { blob: Blob; kind: 'audio' | 'video'; mimeType: string; source: string }
+
+const KIND_LABEL: Record<string, string> = {
+  post: 'Reflection',
+  milestone: 'Milestone',
+  intro: 'Introduction',
+  announcement: 'Announcement',
+  recitation: 'Recitation',
+}
+
+const MAX_MEDIA_BYTES = 15 * 1024 * 1024
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime()
+  const m = Math.floor(diff / 60000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m ago`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h ago`
+  return `${Math.floor(h / 24)}d ago`
+}
+
+function timeLeft(iso: string | null, tick: number): string {
+  void tick
+  if (!iso) return 'pinned by admin'
+  const diff = new Date(iso).getTime() - Date.now()
+  if (diff <= 0) return 'expiring…'
+  const m = Math.floor(diff / 60000)
+  if (m < 60) return `${m}m left`
+  const h = Math.floor(m / 60)
+  if (h < 72) return `${h}h ${m % 60}m left`
+  return `${Math.floor(h / 24)}d ${h % 24}h left`
+}
+
+function fmtSize(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`
+  return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+/** re-render ticker so countdowns stay honest */
+function useTick(ms = 30000): number {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), ms)
+    return () => window.clearInterval(id)
+  }, [ms])
+  return tick
+}
+
+function canCommentLocal(post: FeedPost, role: string): boolean {
+  if (post.mine) return true
+  if (post.allowFeedback === 'off') return false
+  if (post.allowFeedback === 'teachers') return ['TEACHER', 'ADMIN'].includes(role)
+  return true
+}
+
+// ─────────── main view ───────────
+
+export default function Community() {
+  const { user } = useSession()
+  const { navigate } = useRouter()
+  const [tab, setTab] = useState<'feed' | 'leaders'>('feed')
+  const feed = useApiData<FeedData>(user ? '/community/posts' : null)
+  const leaders = useApiData<{ board: LeaderRow[] }>(user && tab === 'leaders' ? '/community/leaderboard' : null)
+  const tick = useTick()
+
+  if (!user) {
+    return (
+      <div className="p-6 max-w-2xl mx-auto space-y-4">
+        <EmptyState
+          icon="🤝"
+          title="The community space is for members"
+          hint="To keep recitations, corrections and the leaderboard safe and private, sharing opens with a free account."
+        />
+        <div className="flex gap-3 justify-center">
+          <Button onClick={() => navigate('/auth/signin')}>Sign in</Button>
+          <Button variant="outline" onClick={() => navigate('/auth/register')}>Create account</Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="p-4 sm:p-6 max-w-3xl mx-auto pb-32 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-semibold">Community</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">As-salamu alaykum — share recitations, receive gentle correction.</p>
+        </div>
+        <Badge variant="outline" className="text-[10px]">Free · {user.role === 'ADMIN' ? 'admin view' : 'member'}</Badge>
+      </div>
+
+      <AdabCard maxHours={feed.data?.maxHoursUser ?? 72} />
+
+      <div className="flex gap-1.5">
+        <button
+          onClick={() => setTab('feed')}
+          className={`rounded-full px-3.5 py-1.5 text-sm ${tab === 'feed' ? 'bg-primary text-primary-foreground font-medium' : 'border text-muted-foreground hover:bg-muted/60'}`}
+        >
+          Feed
+        </button>
+        <button
+          onClick={() => setTab('leaders')}
+          className={`rounded-full px-3.5 py-1.5 text-sm ${tab === 'leaders' ? 'bg-primary text-primary-foreground font-medium' : 'border text-muted-foreground hover:bg-muted/60'}`}
+        >
+          Leaderboard
+        </button>
+      </div>
+
+      {tab === 'feed' ? (
+        <>
+          <Composer onPosted={() => feed.refetch()} admin={user.role === 'ADMIN'} myRole={user.role} />
+          {feed.loading && !feed.data ? (
+            <Spinner />
+          ) : feed.error ? (
+            <div className="text-sm text-destructive">{feed.error}</div>
+          ) : (
+            <div className="space-y-3">
+              {feed.data?.posts.length === 0 && (
+                <EmptyState title="A quiet space, for now" hint="Be the first to share a recitation, a gentle reflection or a milestone." />
+              )}
+              {feed.data?.posts.map((p) => (
+                <PostCard key={p.id} post={p} tick={tick} admin={feed.data?.admin ?? false} myRole={user.role} onChange={() => feed.refetch()} />
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <Leaderboard data={leaders} />
+      )}
+    </div>
+  )
+}
+
+// ─────────── adab & admin contact ───────────
+
+function AdabCard({ maxHours }: { maxHours: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Card className="rounded-2xl border-gold/30">
+      <CardContent className="p-4">
+        <button className="flex w-full items-center justify-between text-sm font-medium" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          <span>Adab of this space</span>
+          <span className="text-muted-foreground text-xs">{open ? 'hide' : 'show'}</span>
+        </button>
+        {open && (
+          <ul className="mt-3 text-xs text-muted-foreground space-y-1.5 list-disc pl-4">
+            <li>Speak gently and begin with salam — “And speak to people kindly” (Qur&apos;an 2:83).</li>
+            <li>Share progress with humility and gratitude to Allah, not boasting. Sincerity over show.</li>
+            <li>This space is for encouragement, not debate — “argue… in a way that is best” (16:125) belongs elsewhere.</li>
+            <li>Protect privacy: phone numbers, emails, and links are rejected automatically, and never share others&apos; information.</li>
+            <li>When correcting a recitation, be brief, kind, and encouraging — a private message is often more respectful than a public one.</li>
+            <li>For video recitations, please observe modesty in dress and framing; audio-only is the safest choice in mixed company. The admin may remove what is inappropriate.</li>
+            <li>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you.</li>
+          </ul>
+        )}
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Need an update to last longer than {maxHours} hours? Contact the admin, <span className="font-medium text-foreground">{ADMIN_NAME}</span>, on WhatsApp{' '}
+          <a className="text-primary underline underline-offset-2" href={adminWhatsAppUrl('a longer-lasting community update')} target="_blank" rel="noreferrer">
+            {ADMIN_PHONE_DISPLAY}
+          </a>
+          .
+        </p>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ─────────── composer ───────────
+
+function pickRecorderMime(kind: 'audio' | 'video'): string | undefined {
+  const candidates =
+    kind === 'video'
+      ? ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+      : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+  if (typeof MediaRecorder === 'undefined') return undefined
+  for (const c of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(c)) return c
+    } catch {
+      /* keep trying */
+    }
+  }
+  return undefined
+}
+
+function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: boolean; myRole: string }) {
+  const [body, setBody] = useState('')
+  const [kind, setKind] = useState('post')
+  const [preset, setPreset] = useState<'24' | '48' | 'custom'>('24')
+  const [customHours, setCustomHours] = useState('24')
+  const [allowFeedback, setAllowFeedback] = useState<'members' | 'teachers' | 'off'>('members')
+  const [busy, setBusy] = useState(false)
+  const max = admin && kind === 'announcement' ? 1000 : 500
+  const remaining = max - body.length
+
+  // verse attached from the Reader ("share to the community with my words")
+  const [verse, setVerse] = useState<PendingVerse | null>(null)
+  useEffect(() => {
+    const v = takePendingVerse()
+    if (v) {
+      setVerse(v)
+      setKind('post')
+      toast.success(`${v.surahName} ${v.surahId}:${v.ayahNumber} attached — add your reflection or recitation`, { duration: 6000 })
+    }
+  }, [])
+
+  // recitation media draft
+  const [media, setMedia] = useState<DraftMedia | null>(null)
+  const [mode, setMode] = useState<'audio' | 'video'>('audio')
+  const [recording, setRecording] = useState(false)
+  const [recSecs, setRecSecs] = useState(0)
+  const mrRef = useRef<MediaRecorder | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const timerRef = useRef<number | null>(null)
+  const fileRef = useRef<HTMLInputElement | null>(null)
+
+  // accept a take shared from the Recitation studio
+  useEffect(() => {
+    const p = takePendingRecitation()
+    if (p) {
+      setMedia({ blob: p.blob, kind: p.kind, mimeType: p.mimeType, source: 'studio' })
+      setKind('recitation')
+      toast.success('Your studio take is attached — add a caption and share')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!recording) {
+      if (timerRef.current) window.clearInterval(timerRef.current)
+      timerRef.current = null
+      return
+    }
+    timerRef.current = window.setInterval(() => setRecSecs((s) => s + 1), 1000)
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current)
+    }
+  }, [recording])
+
+  const hours = useMemo(() => {
+    if (admin && kind === 'announcement' && preset !== 'custom') return undefined // pinned & permanent
+    if (preset === '24') return 24
+    if (preset === '48') return 48
+    const n = Math.round(Number(customHours) || 0)
+    return n
+  }, [admin, kind, preset, customHours])
+
+  function pickMimeType(kind: 'audio' | 'video') {
+    return pickRecorderMime(kind)
+  }
+
+  async function startRecording(m: 'audio' | 'video') {
+    setMode(m)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(
+        m === 'video' ? { audio: true, video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } } : { audio: true },
+      )
+      chunksRef.current = []
+      const mimeType = pickMimeType(m)
+      const mr = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      mr.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data)
+      }
+      mr.onstop = () => {
+        const type = mr.mimeType || (m === 'video' ? 'video/webm' : 'audio/webm')
+        const blob = new Blob(chunksRef.current, { type })
+        if (blob.size > 0) {
+          setMedia({ blob, kind: m, mimeType: type, source: 'recording' })
+          if (kind === 'post' || kind === 'milestone' || kind === 'intro') setKind('recitation')
+        }
+        stream.getTracks().forEach((t) => t.stop())
+      }
+      mrRef.current = mr
+      setRecSecs(0)
+      mr.start(250)
+      setRecording(true)
+    } catch {
+      toast.error(m === 'video' ? 'Camera and microphone permission are needed to record video' : 'Microphone permission is needed to record')
+    }
+  }
+
+  function stopRecording() {
+    try {
+      mrRef.current?.stop()
+    } catch {
+      /* already stopped */
+    }
+    setRecording(false)
+  }
+
+  function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = '' // allow re-choosing the same file later
+    if (!f) return
+    const kindMatch = f.type.startsWith('audio/') ? 'audio' : f.type.startsWith('video/') ? 'video' : null
+    if (!kindMatch) {
+      toast.error('Please choose an audio or video file')
+      return
+    }
+    if (f.size > MAX_MEDIA_BYTES) {
+      toast.error(`Recordings are limited to ${Math.round(MAX_MEDIA_BYTES / 1024 / 1024)} MB`)
+      return
+    }
+    setMedia({ blob: f, kind: kindMatch, mimeType: f.type, source: 'upload' })
+    if (kind === 'post' || kind === 'milestone' || kind === 'intro') setKind('recitation')
+  }
+
+  async function post() {
+    if (!body.trim()) return
+    setBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('body', body.trim())
+      fd.append('kind', kind)
+      fd.append('allowFeedback', allowFeedback)
+      if (hours !== undefined && Number.isFinite(hours)) fd.append('hours', String(hours))
+      if (verse) fd.append('meta', JSON.stringify({ verse })); else fd.append('meta', JSON.stringify({}))
+      if (media) fd.append('media', media.blob, media.kind === 'video' ? 'recitation.webm' : 'recitation.webm')
+      const res = await fetch('/api/community/posts', { method: 'POST', body: fd, credentials: 'same-origin' })
+      const out = await res.json().catch(() => ({}) as { ok?: boolean; error?: string })
+      if (!res.ok || out.ok === false) throw new ApiError(out.error || 'Could not share right now', res.status)
+      toast.success(kind === 'announcement' ? 'Announcement pinned for the community' : 'Shared — it will delete itself when the time ends')
+      setBody('')
+      setMedia(null)
+      setVerse(null)
+      onPosted()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not share right now')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const recordingLabel = `${Math.floor(recSecs / 60)}:${String(recSecs % 60).padStart(2, '0')}`
+
+  return (
+    <Card className="rounded-2xl">
+      <CardContent className="p-4 space-y-3">
+        {verse && (
+          <div className="rounded-xl border border-gold/40 bg-gold/[0.05] p-3 relative">
+            <button
+              onClick={() => setVerse(null)}
+              className="absolute top-2 right-2 text-[10px] rounded-full border px-2 py-0.5 text-muted-foreground hover:bg-muted/60"
+              aria-label="Remove attached verse"
+            >
+              remove
+            </button>
+            <div dir="rtl" className="text-right pr-14">
+              <span className="quran-text font-scheherazade text-xl leading-loose">{verse.arabic}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+              <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">📖 {verse.surahName} {verse.surahId}:{verse.ayahNumber}</Badge>
+              <a className="text-primary underline underline-offset-2" href={hrefFor(`/quran/${verse.surahId}?ayah=${verse.ayahNumber}`)}>open in reader</a>
+            </div>
+            {verse.translation && <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{verse.translation}</p>}
+            <p className="mt-1.5 text-[10px] text-muted-foreground">This verse will appear in your post — write your explanation below, or attach your own recitation.</p>
+          </div>
+        )}
+        <Textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value.slice(0, max))}
+          placeholder="Share a recitation, a gentle reflection, a milestone, or greet new members…"
+          rows={3}
+          aria-label="Community post"
+        />
+
+        {/* recitation capture */}
+        <div className="rounded-xl border bg-muted/30 p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {recording ? (
+              <Button size="sm" variant="destructive" onClick={stopRecording}>■ Stop ({recordingLabel})</Button>
+            ) : (
+              <>
+                <Button size="sm" variant="outline" onClick={() => startRecording('audio')}>🎙 Record audio</Button>
+                <Button size="sm" variant="outline" onClick={() => startRecording('video')}>🎥 Record video</Button>
+                <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}>📎 Upload file</Button>
+              </>
+            )}
+            <input ref={fileRef} type="file" accept="audio/*,video/*" className="hidden" onChange={onFileChosen} aria-label="Upload a recitation file" />
+            {media && !recording && (
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setMedia(null)}>Remove</Button>
+            )}
+          </div>
+          {recording && (
+            <p className="text-xs text-destructive">Recording {mode === 'video' ? 'video' : 'audio'}… recite now, then stop. Keep it short and heartfelt.</p>
+          )}
+          {media && !recording && (
+            <div className="space-y-1.5">
+              {media.kind === 'audio' ? (
+                <audio controls src={URL.createObjectURL(media.blob)} className="w-full h-9" />
+              ) : (
+                <video controls src={URL.createObjectURL(media.blob)} className="w-full max-h-56 rounded-lg bg-black/5" />
+              )}
+              <p className="text-[10px] text-muted-foreground">
+                {media.source === 'studio' ? 'Take from your recitation studio' : media.source === 'upload' ? 'Uploaded file' : 'Recorded just now'} · {fmtSize(media.blob.size)}
+                {media.kind === 'video' ? ' · uploads privately, visible to signed-in members only' : ''}
+              </p>
+            </div>
+          )}
+          {media?.kind === 'video' && (
+            <p className="text-[10px] text-gold-foreground/90 bg-gold/10 rounded-lg px-2.5 py-1.5">
+              A note on modesty: audio-only is the safest choice in mixed company. If sharing video, please dress and frame modestly — the admin may remove what is inappropriate.
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Select value={kind} onValueChange={setKind}>
+            <SelectTrigger className="w-40 h-8 text-xs" aria-label="Post type"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="post">Reflection</SelectItem>
+              <SelectItem value="recitation">Recitation</SelectItem>
+              <SelectItem value="milestone">Milestone</SelectItem>
+              <SelectItem value="intro">Introduction</SelectItem>
+              {admin && <SelectItem value="announcement">Announcement (pinned)</SelectItem>}
+            </SelectContent>
+          </Select>
+
+          {!(admin && kind === 'announcement' && preset !== 'custom') && (
+            <Select value={preset} onValueChange={(v) => setPreset(v as '24' | '48' | 'custom')}>
+              <SelectTrigger className="w-44 h-8 text-xs" aria-label="How long it stays"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="24">Deletes after 24 hours</SelectItem>
+                <SelectItem value="48">Deletes after 48 hours</SelectItem>
+                <SelectItem value="custom">Custom (1–72 hours)</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          {preset === 'custom' && (
+            <div className="flex items-center gap-1.5">
+              <Input
+                inputMode="numeric"
+                value={customHours}
+                onChange={(e) => setCustomHours(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                className="w-16 h-8 text-xs"
+                aria-label="Custom hours"
+              />
+              <span className="text-muted-foreground">hours {admin ? '(≤8760)' : '(1–72)'}</span>
+            </div>
+          )}
+          {admin && kind === 'announcement' && preset !== 'custom' && (
+            <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">pinned · stays until removed</Badge>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted-foreground">Feedback:</span>
+          <Select value={allowFeedback} onValueChange={(v) => setAllowFeedback(v as 'members' | 'teachers' | 'off')}>
+            <SelectTrigger className="w-64 h-8 text-xs" aria-label="Who may comment or correct"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="members">Everyone may comment &amp; correct</SelectItem>
+              <SelectItem value="teachers">Only teachers may comment &amp; correct</SelectItem>
+              <SelectItem value="off">No comments or corrections</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <span className={`text-[11px] ${remaining < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+            {remaining < 0 ? `${-remaining} over the limit` : `${remaining} characters left`}
+          </span>
+          <Button size="sm" disabled={busy || !body.trim() || remaining < 0} onClick={post}>
+            {busy ? 'Sharing…' : 'Share'}
+          </Button>
+        </div>
+        <p className="text-[10px] text-muted-foreground">
+          {myRole === 'TEACHER' || myRole === 'ADMIN'
+            ? 'As a teacher, your corrections carry a badge — keep them brief and kind.'
+            : 'Members and teachers who view your recitation can comment or correct — exactly as you allow above.'}
+        </p>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ─────────── post card ───────────
+
+function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tick: number; admin: boolean; myRole: string; onChange: () => void }) {
+  const [liked, setLiked] = useState(post.likedByMe)
+  const [likes, setLikes] = useState(post.likes)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [openComments, setOpenComments] = useState(false)
+
+  async function toggleLike() {
+    try {
+      const r = await apiPost<{ liked: boolean; likes: number }>(`/community/posts/${post.id}/like`)
+      setLiked(r.liked)
+      setLikes(r.likes)
+    } catch {
+      toast.error('Could not save that')
+    }
+  }
+
+  async function del() {
+    try {
+      await apiDelete(`/community/posts/${post.id}`)
+      toast.success(post.mine ? 'Your post is gone — nothing lingers' : 'Post removed')
+      onChange()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Failed')
+    }
+  }
+
+  async function moderate(action: string, hours?: number) {
+    try {
+      await apiPatch(`/community/posts/${post.id}`, { action, hours })
+      toast.success(
+        action === 'extend' ? `Extended by ${hours}h`
+        : action === 'permanent' ? 'Pinned — it will stay until you remove it'
+        : action === 'pin' ? 'Pinned to the top'
+        : action === 'unpin' ? 'Unpinned'
+        : action === 'hide' ? 'Hidden from members'
+        : 'Visible again',
+      )
+      onChange()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Failed')
+    }
+  }
+
+  const isAnnouncement = post.kind === 'announcement'
+  const canComment = canCommentLocal(post, myRole)
+  const isTeacher = ['TEACHER', 'ADMIN'].includes(myRole)
+
+  return (
+    <Card className={`rounded-2xl ${isAnnouncement || post.pinned ? 'border-gold/50 bg-gold/[0.04]' : ''}`}>
+      <CardContent className="p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <span className="font-medium">{post.author}</span>
+          {post.authorRole === 'ADMIN' && <Badge className="bg-gold text-gold-foreground text-[9px] px-1.5">Admin</Badge>}
+          {post.authorRole === 'TEACHER' && <Badge variant="outline" className="text-[9px]">Teacher</Badge>}
+          <Badge variant="outline" className="text-[10px]">{KIND_LABEL[post.kind] ?? post.kind}</Badge>
+          {post.media && <Badge variant="outline" className="text-[10px]">{post.media.kind === 'video' ? '🎥' : post.media.kind === 'image' ? '🖼' : '🎙'} {fmtSize(post.media.sizeBytes)}</Badge>}
+          {typeof post.meta.verse === 'object' && post.meta.verse !== null && <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">📖 Verse</Badge>}
+          {post.pinned && post.kind !== 'announcement' && <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">📌 pinned</Badge>}
+          {post.status === 'HIDDEN' && <Badge variant="outline" className="text-[10px]">hidden</Badge>}
+          <span className="text-[11px] text-muted-foreground">· {timeAgo(post.createdAt)}</span>
+          <span className={`text-[11px] ml-auto ${post.expiresAt ? 'text-muted-foreground' : 'text-gold'}`} title={post.expiresAt ? 'Deletes itself automatically' : 'Stays until the admin removes it'}>
+            {post.expiresAt ? `⏳ ${timeLeft(post.expiresAt, tick)}` : '📌 stays until admin removes'}
+          </span>
+        </div>
+        {isAnnouncement && typeof post.meta.title === 'string' && post.meta.title && (
+          <h3 className="text-base font-semibold leading-snug">{post.meta.title}</h3>
+        )}
+        <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.body}</p>
+
+        {typeof post.meta.verse === 'object' && post.meta.verse !== null && (
+          <VerseCard verse={post.meta.verse as unknown as VerseMeta} />
+        )}
+
+        {isAnnouncement && typeof post.meta.marquee === 'string' && post.meta.marquee && (
+          <div className="overflow-hidden rounded-lg border border-gold/40 bg-gold/10 py-1.5">
+            <div className="qareen-marquee whitespace-nowrap text-xs font-medium px-3 text-gold-foreground">
+              {post.meta.marquee} &nbsp;&nbsp;•&nbsp;&nbsp; {post.meta.marquee} &nbsp;&nbsp;•&nbsp;&nbsp; {post.meta.marquee}
+            </div>
+          </div>
+        )}
+
+        {post.media && (
+          post.media.kind === 'video' ? (
+            <video controls preload="metadata" src={`/api/community/posts/${post.id}/media`} className="w-full max-h-72 rounded-xl bg-black/10" />
+          ) : post.media.kind === 'image' ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/community/posts/${post.id}/media`} alt="Announcement art" className="w-full max-h-72 rounded-xl object-cover" />
+          ) : (
+            <audio controls preload="metadata" src={`/api/community/posts/${post.id}/media`} className="w-full h-10" />
+          )
+        )}
+
+        <div className="flex items-center gap-2 pt-0.5 flex-wrap">
+          <button
+            onClick={toggleLike}
+            className={`text-xs rounded-full border px-2.5 py-1 ${liked ? 'bg-primary/10 border-primary/40 text-primary' : 'text-muted-foreground hover:bg-muted/60'}`}
+            aria-pressed={liked}
+            aria-label="Like this post"
+          >
+            {liked ? '♥' : '♡'} {likes}
+          </button>
+          {post.allowFeedback !== 'off' && (
+            <button
+              onClick={() => setOpenComments((v) => !v)}
+              className={`text-xs rounded-full border px-2.5 py-1 ${openComments ? 'bg-primary/10 border-primary/40 text-primary' : 'text-muted-foreground hover:bg-muted/60'}`}
+              aria-expanded={openComments}
+            >
+              💬 {post.commentsCount} {post.allowFeedback === 'teachers' && !post.mine && !isTeacher ? '(teachers only)' : ''}
+            </button>
+          )}
+          {post.allowFeedback === 'off' && <span className="text-[11px] text-muted-foreground">Feedback closed by author</span>}
+          {(post.mine || admin) && (
+            <button onClick={() => setConfirmDelete((v) => !v)} className="text-xs rounded-full border px-2.5 py-1 text-muted-foreground hover:bg-muted/60">
+              Delete
+            </button>
+          )}
+          {admin && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="text-xs rounded-full border px-2.5 py-1 text-muted-foreground hover:bg-muted/60" aria-label="Admin moderation">Moderate ▾</button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="rounded-xl">
+                <DropdownMenuLabel className="text-[10px]">Admin moderation</DropdownMenuLabel>
+                {post.status === 'HIDDEN' ? (
+                  <DropdownMenuItem onClick={() => moderate('unhide')}>Unhide</DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onClick={() => moderate('hide')}>Hide from members</DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => moderate(post.pinned ? 'unpin' : 'pin')}>{post.pinned ? 'Unpin' : 'Pin to top'}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[10px]">Keep longer (on request)</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => moderate('extend', 24)}>+24 hours</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => moderate('extend', 48)}>+48 hours</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => moderate('extend', 168)}>+7 days</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => moderate('extend', 720)}>+30 days</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => moderate('permanent')}>Pin permanently</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+        {confirmDelete && (
+          <div className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">{post.mine ? 'Remove your post and its recording now?' : 'Remove this post as admin?'}</span>
+            <Button size="sm" variant="destructive" onClick={del}>Yes, delete</Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Keep</Button>
+          </div>
+        )}
+        {openComments && <CommentsThread postId={post.id} canComment={canComment} isTeacher={isTeacher} myRole={myRole} onCount={() => onChange()} />}
+      </CardContent>
+    </Card>
+  )
+}
+
+// ─────────── comments & corrections ───────────
+
+/** A Qur'anic verse attached from the reader — Arabic, translation, deep link. */
+function VerseCard({ verse }: { verse: VerseMeta }) {
+  const sid = Math.max(1, Math.min(114, Math.round(Number(verse.surahId)) || 1))
+  const ay = Math.max(1, Math.round(Number(verse.ayahNumber)) || 1)
+  return (
+    <div className="rounded-xl border border-gold/40 bg-gold/[0.05] p-3.5">
+      <div dir="rtl" className="text-right">
+        <span className="quran-text font-scheherazade text-2xl leading-loose">{String(verse.arabic ?? '')}</span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">📖 {verse.surahName} {sid}:{ay}</Badge>
+        <a className="text-primary underline underline-offset-2" href={hrefFor(`/quran/${sid}?ayah=${ay}`)}>open in reader</a>
+        <a className="text-primary underline underline-offset-2" href={hrefFor(`/tajweed`)}>study its tajweed</a>
+      </div>
+      {verse.translation && (
+        <p className="mt-2 text-xs text-muted-foreground leading-relaxed border-t pt-2">{String(verse.translation).slice(0, 600)}</p>
+      )}
+    </div>
+  )
+}
+
+// ─────────── comments & corrections (thread) ───────────
+
+function CommentsThread({ postId, canComment, isTeacher }: { postId: string; canComment: boolean; isTeacher: boolean; myRole: string; onCount: () => void }) {
+  const thread = useApiData<CommentsData>(`/community/posts/${postId}/comments`)
+  const [text, setText] = useState('')
+  const [asCorrection, setAsCorrection] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const comments = thread.data?.comments ?? []
+  const mayComment = canComment && (thread.data?.canComment ?? canComment)
+  const mayCorrect = isTeacher
+
+  async function submit() {
+    if (!text.trim()) return
+    setBusy(true)
+    try {
+      await apiPost(`/community/posts/${postId}/comments`, { body: text.trim(), kind: asCorrection && mayCorrect ? 'correction' : 'comment' })
+      setText('')
+      setAsCorrection(false)
+      thread.refetch()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not comment right now')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeComment(id: string) {
+    try {
+      await apiDelete(`/community/posts/${postId}/comments/${id}`)
+      thread.refetch()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Failed')
+    }
+  }
+
+  if (thread.loading && !thread.data) return <Spinner />
+  if (thread.error) return <div className="text-xs text-destructive">{thread.error}</div>
+
+  return (
+    <div className="rounded-xl border bg-muted/20 p-3 space-y-2.5">
+      {comments.length === 0 && (
+        <p className="text-[11px] text-muted-foreground">
+          No comments yet. {mayComment ? 'Be gentle and encouraging — or, if you are a teacher, mark your note as a correction.' : ''}
+        </p>
+      )}
+      {comments.map((c) => (
+        <div key={c.id} className={`rounded-lg border px-3 py-2 text-xs ${c.kind === 'correction' ? 'border-gold/50 bg-gold/[0.06]' : ''}`}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1">
+            <span className="font-medium">{c.author}</span>
+            {c.authorRole === 'TEACHER' && <Badge variant="outline" className="text-[9px]">Teacher</Badge>}
+            {c.authorRole === 'ADMIN' && <Badge className="bg-gold text-gold-foreground text-[9px] px-1.5">Admin</Badge>}
+            {c.kind === 'correction' && <Badge variant="outline" className="border-gold/50 text-gold text-[9px]">Correction</Badge>}
+            <span className="text-[10px] text-muted-foreground ml-auto">{timeAgo(c.createdAt)}</span>
+            {c.mine && (
+              <button className="text-[10px] text-destructive hover:underline" onClick={() => removeComment(c.id)}>delete</button>
+            )}
+          </div>
+          <p className="leading-relaxed whitespace-pre-wrap">{c.body}</p>
+        </div>
+      ))}
+
+      {mayComment ? (
+        <div className="space-y-1.5 pt-1">
+          <div className="flex gap-2">
+            <Input
+              value={text}
+              onChange={(e) => setText(e.target.value.slice(0, 500))}
+              placeholder={asCorrection ? 'Your gentle correction… (brief, kind, encouraging)' : 'A gentle comment…'}
+              className="h-9 text-xs"
+              aria-label="Write a comment"
+            />
+            <Button size="sm" disabled={busy || !text.trim()} onClick={submit}>{busy ? '…' : 'Send'}</Button>
+          </div>
+          <div className="flex items-center justify-between">
+            {mayCorrect ? (
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer">
+                <input type="checkbox" checked={asCorrection} onChange={(e) => setAsCorrection(e.target.checked)} className="accent-primary" />
+                Mark as correction (badged, for tajweed/memorization notes)
+              </label>
+            ) : (
+              <span className="text-[10px] text-muted-foreground">Corrections are reserved for teachers — everyone else comments.</span>
+            )}
+            <span className="text-[10px] text-muted-foreground">“And speak to people kindly” (2:83)</span>
+          </div>
+        </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          {thread.data?.allowFeedback === 'off'
+            ? 'The author has closed feedback on this post.'
+            : 'The author receives feedback from teachers only on this recitation.'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+// ─────────── leaderboard ───────────
+
+function Leaderboard({ data }: { data: { data: { board: LeaderRow[] } | null; loading: boolean; error: string | null } }) {
+  if (data.loading) return <Spinner />
+  if (data.error) return <div className="text-sm text-destructive">{data.error}</div>
+  const board = data.data?.board ?? []
+  if (!board.length) return <EmptyState title="No entries yet" hint="Keep learning and syncing your progress — the board fills itself." />
+  return (
+    <Card className="rounded-2xl">
+      <CardContent className="p-4">
+        <p className="text-[11px] text-muted-foreground mb-3">
+          Ranked by synced effort, not by show. Only names, roles, and learning summaries are visible — no emails, no contact details.
+        </p>
+        <div className="space-y-1.5">
+          {board.map((r) => (
+            <div key={r.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-sm ${r.rank <= 3 ? 'border-gold/40' : ''}`}>
+              <span className={`w-6 text-center font-semibold ${r.rank <= 3 ? 'text-gold' : 'text-muted-foreground'}`}>{r.rank}</span>
+              <div className="min-w-0 flex-1">
+                <div className="font-medium truncate">{r.name}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {r.ayatCovered} ayat in hifz · {r.stablePassages} stable · {r.streak}-day streak
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[10px]">{r.xp} XP</Badge>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

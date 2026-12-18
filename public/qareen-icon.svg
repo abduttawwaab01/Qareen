@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#046A38"/>
+  <g fill="none" stroke="#C8A45D" stroke-width="4">
+    <path d="M64 18l11 26.5L101.5 56 75 67 64 93.5 53 67 26.5 56 53 44.5z"/>
+    <circle cx="64" cy="56" r="14"/>
+  </g>
+  <text x="64" y="118" text-anchor="middle" font-family="serif" font-size="22" fill="#FAF9F4">قرين</text>
+</svg>

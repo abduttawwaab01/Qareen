@@ -1,0 +1,93 @@
+import { NextRequest } from "next/server"
+import { db } from "@/lib/db"
+import { requireUser } from "@/lib/auth"
+import { fail, handleError, ok, readJson, bumpDailyActivity } from "@/lib/server-utils"
+
+/** Review queue: passages due now, ordered by due date, hardest first. */
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const passages = await db.hifzPassage.findMany({
+      where: { userId: user.id, dueDate: { lte: new Date() } },
+      orderBy: [{ dueDate: "asc" }, { lapseCount: "desc" }],
+    })
+    const upcoming = await db.hifzPassage.findMany({
+      where: { userId: user.id, dueDate: { gt: new Date() } },
+      orderBy: { dueDate: "asc" },
+      take: 60,
+    })
+    return ok({ dueNow: passages, upcoming })
+  } catch (err) {
+    return handleError(err)
+  }
+}
+
+/** Grade a review: SM-2 derived scheduling + transparent result. */
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const body = await readJson<{ passageId: string; grade: "AGAIN" | "HARD" | "GOOD" | "EASY"; confidence: number }>(req)
+    if (!["AGAIN", "HARD", "GOOD", "EASY"].includes(body.grade)) return fail("Invalid grade")
+    const passage = await db.hifzPassage.findFirst({ where: { id: body.passageId, userId: user.id } })
+    if (!passage) return fail("Passage not found", 404)
+
+    const { scheduleReview } = await import("@/lib/srs")
+    const result = scheduleReview(
+      {
+        ease: passage.ease,
+        intervalDays: passage.intervalDays,
+        timesReviewed: passage.timesReviewed,
+        lapseCount: passage.lapseCount,
+        confidence: Math.max(1, Math.min(5, Math.round(body.confidence || passage.confidence))),
+      },
+      body.grade,
+    )
+    const [updated] = await Promise.all([
+      db.hifzPassage.update({
+        where: { id: passage.id },
+        data: {
+          ease: result.ease,
+          intervalDays: result.intervalDays,
+          dueDate: result.dueDate,
+          status: result.status,
+          needsRevision: result.needsRevision,
+          lapseCount: result.lapseCount,
+          timesReviewed: { increment: 1 },
+          lastReviewedAt: new Date(),
+          confidence: Math.max(1, Math.min(5, Math.round(body.confidence || passage.confidence))),
+        },
+      }),
+      db.reviewLog.create({
+        data: {
+          passageId: passage.id,
+          userId: user.id,
+          grade: body.grade,
+          confidence: Math.max(1, Math.min(5, Math.round(body.confidence || passage.confidence))),
+          prevInterval: passage.intervalDays,
+          newInterval: result.intervalDays,
+        },
+      }),
+      bumpDailyActivity(user.id, "revisionsDone", 1),
+    ])
+
+    const daysIn = Math.round(result.intervalDays * 10) / 10
+    const nextIn = result.intervalDays < 1 ? `${Math.max(10, Math.round(result.intervalDays * 24 * 60))} minutes` : `${daysIn} day${daysIn === 1 ? "" : "s"}`
+    return ok({
+      passage: updated,
+      schedule: {
+        nextReview: result.dueDate,
+        nextReviewIn: nextIn,
+        status: result.status,
+        ease: Math.round(result.ease * 100) / 100,
+      },
+      encouragement:
+        body.grade === "AGAIN"
+          ? "That is completely normal — this passage is scheduled again shortly, and it will stick with gentle repetition."
+          : body.grade === "HARD"
+            ? "Well done for the honest self-assessment. A shorter interval will help solidify it."
+            : "Beautiful progress — your revision schedule has been updated.",
+    })
+  } catch (err) {
+    return handleError(err)
+  }
+}

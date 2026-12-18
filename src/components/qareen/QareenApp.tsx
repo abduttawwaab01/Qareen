@@ -1,0 +1,273 @@
+'use client'
+
+// Qareen app shell — theme, session bootstrap, hash routing, nav, persistent player.
+import { useEffect } from 'react'
+import { RouterProvider, useRouter, hrefFor } from './router'
+import { useSession } from './store'
+import PlayerDock from './PlayerDock'
+import Landing from './views/Landing'
+import Auth from './views/Auth'
+import Onboarding from './views/Onboarding'
+import Dashboard from './views/Dashboard'
+import QuranIndex from './views/QuranIndex'
+import Reader from './views/Reader'
+import AudioLibrary from './views/AudioLibrary'
+import Hifz from './views/Hifz'
+import HifzSession from './views/HifzSession'
+import HifzReview from './views/HifzReview'
+import Quiz from './views/Quiz'
+import Tajweed from './views/Tajweed'
+import Search from './views/Search'
+import Community from './views/Community'
+import Feedback from './views/Feedback'
+import { Bookmarks, Notes, TafsirHub, Progress } from './views/Misc'
+import { Recite, Notifications, Settings, Downloads, Privacy } from './views/Account'
+import { Teacher, Classroom, StudentClasses, ParentDashboard } from './views/Classroom'
+import { Admin as AdminPanel } from './views/AdminPanel'
+import { DonationNudge } from './DonationNudge'
+import { AnnouncementOverlay } from './AnnouncementOverlay'
+import { Spinner } from './ui'
+import { cn } from '@/lib/utils'
+
+const NAV = [
+  { path: '/dashboard', label: 'Home', icon: '⌂' },
+  { path: '/quran', label: "Qur'an", icon: '❈' },
+  { path: '/audio', label: 'Audio', icon: '♫' },
+  { path: '/hifz', label: 'Hifz', icon: '❖' },
+  { path: '/quiz', label: 'Quiz', icon: '✓' },
+]
+
+const SIDE = [
+  ...NAV,
+  { path: '/tajweed', label: 'Tajweed Academy', icon: '☾' },
+  { path: '/community', label: 'Community', icon: '🤝' },
+  { path: '/feedback', label: 'Feedback', icon: '✉' },
+  { path: '/my-classes', label: 'My classes', icon: '🎒' },
+  { path: '/tafsir', label: 'Understanding', icon: '◉' },
+  { path: '/recite', label: 'Recite studio', icon: '♪' },
+  { path: '/search', label: 'Search', icon: '⌕' },
+  { path: '/bookmarks', label: 'Bookmarks', icon: '★' },
+  { path: '/notes', label: 'Notes', icon: '✎' },
+  { path: '/progress', label: 'Progress', icon: '▲' },
+  { path: '/notifications', label: 'Reminders', icon: '☎' },
+  { path: '/downloads', label: 'Offline', icon: '⇩' },
+  { path: '/settings', label: 'Settings', icon: '⚙' },
+]
+
+function Shell() {
+  const { route, navigate, replace } = useRouter()
+  const { ready, user, prefs, reciters } = useSession()
+
+  // theme sync (light/dark/system)
+  useEffect(() => {
+    const root = document.documentElement
+    const apply = () => {
+      const dark = prefs.theme === 'dark' || (prefs.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      root.classList.toggle('dark', dark)
+    }
+    apply()
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [prefs.theme])
+
+  // player reciter from prefs once reciters load
+  useEffect(() => {
+    if (reciters.length && prefs.defaultReciter) {
+      const r = reciters.find((x) => x.id === prefs.defaultReciter)
+      if (r) {
+        import('./store').then((m) => m.usePlayer.getState().setReciter(r.id, r.name))
+      }
+    }
+  }, [reciters, prefs.defaultReciter])
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background">
+        <div className="text-2xl font-semibold text-primary">قرين</div>
+        <Spinner />
+      </div>
+    )
+  }
+
+  const p = route.path
+  const authed = !!user && user.role !== 'GUEST'
+
+  // route guards
+  const needsAuth = ['/hifz', '/quiz/results', '/settings', '/progress', '/bookmarks', '/notes', '/notifications', '/downloads', '/privacy', '/recite', '/onboarding'].some((x) => p.startsWith(x))
+  if (needsAuth && !authed && p !== '/quiz') {
+    // gentle redirect for auth-only areas (readers/audio/tajweed/search stay public)
+    if (['/settings', '/progress', '/bookmarks', '/notes', '/notifications', '/downloads', '/privacy', '/onboarding'].includes(p)) {
+      if (p !== '/auth/signin') {
+        replace('/auth/signin')
+        return null
+      }
+    }
+  }
+
+  function view() {
+    // auth
+    if (p === '/auth/signin') return <Auth mode="signin" />
+    if (p === '/auth/register') return <Auth mode="register" />
+    if (p === '/auth/reset') return <Auth mode="reset" />
+    if (p === '/onboarding') return <Onboarding />
+    // core
+    if (p === '/' || p === '') return <Landing />
+    if (p === '/dashboard') return <Dashboard />
+    if (p === '/quran') return <QuranIndex />
+    {
+      const m = p.match(/^\/quran\/(\d+)(?:\/(\d+))?$/)
+      if (m) {
+        const surahId = Math.max(1, Math.min(114, Number(m[1])))
+        return <Reader surahId={surahId} focusAyah={route.query.ayah ? Number(route.query.ayah) : m[2] ? Number(m[2]) : undefined} />
+      }
+    }
+    if (p.startsWith('/juz/')) {
+      const juz = Number(p.split('/')[2]) || 1
+      return <QuranIndex />
+    }
+    if (p === '/audio') return <AudioLibrary />
+    if (p === '/hifz') return <Hifz />
+    if (p === '/hifz/session') return <HifzSession focusPassage={route.query.passage} />
+    if (p === '/hifz/review') return <HifzReview />
+    if (p === '/hifz/plan/new') return <Hifz />
+    if (p === '/quiz') return <Quiz initialType={route.query.type} />
+    if (p === '/quiz/run') return <Quiz initialType={route.query.type} />
+    if (p === '/recite') return <Recite />
+    if (p === '/community') return <Community />
+    if (p === '/feedback') return <Feedback />
+    if (p === '/my-classes') return <StudentClasses />
+    if (p === '/tajweed') return <Tajweed />
+    {
+      const m = p.match(/^\/tajweed\/(m\d+)\/(\d+)$/)
+      if (m) return <Tajweed moduleKey={m[1]} lessonIndex={Number(m[2])} />
+    }
+    if (p === '/tafsir') return <TafsirHub />
+    if (p === '/search') return <Search initialQuery={route.query.q} />
+    if (p === '/bookmarks') return <Bookmarks />
+    if (p === '/notes') return <Notes />
+    if (p === '/progress') return <Progress />
+    if (p === '/notifications') return <Notifications />
+    if (p === '/settings') return <Settings />
+    if (p === '/downloads') return <Downloads />
+    if (p === '/privacy') return <Privacy />
+    if (p === '/teacher') return <Teacher />
+    {
+      const m = p.match(/^\/teacher\/class\/(.+)$/)
+      if (m) return <Classroom classId={m[1]} />
+    }
+    if (p === '/parent') return <ParentDashboard />
+    if (p === '/admin') return <AdminPanel />
+    return <Landing />
+  }
+
+  const bareLayout = p === '/' || p.startsWith('/auth/') || p === '/onboarding'
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      {!bareLayout && (
+        <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
+          <div className="flex items-center gap-3 px-4 h-14 max-w-6xl mx-auto">
+            <a href={hrefFor('/dashboard')} className="font-semibold text-primary shrink-0" aria-label="Qareen home">قرين <span className="hidden sm:inline">Qareen</span></a>
+            <button
+              className="flex-1 text-left text-sm text-muted-foreground rounded-full border px-3.5 py-1.5 hover:bg-muted/60"
+              onClick={() => navigate('/search')}
+              aria-label="Search the Qur'an"
+            >
+              <span className="hidden sm:inline">⌕ Search ayat, translations, references…</span>
+              <span className="sm:hidden">⌕ Search…</span>
+            </button>
+            <a href={hrefFor('/settings')} className="text-sm text-muted-foreground hover:text-foreground" aria-label="Settings">⚙</a>
+            {authed ? (
+              <button
+                className="text-xs rounded-full bg-accent text-accent-foreground px-2.5 py-1.5 max-w-28 truncate"
+                onClick={async () => {
+                  const { useSession } = await import('./store')
+                  await useSession.getState().logout()
+                  window.location.hash = hrefFor('/')
+                }}
+                title={`${user?.email} — sign out`}
+              >
+                {user?.name ?? 'You'} ⏻
+              </button>
+            ) : (
+              <a href={hrefFor('/auth/signin')} className="text-xs rounded-full bg-primary text-primary-foreground px-3 py-1.5">Sign in</a>
+            )}
+          </div>
+        </header>
+      )}
+
+      <div className="flex flex-1">
+        {!bareLayout && (
+          <nav className="hidden lg:flex flex-col gap-0.5 w-56 shrink-0 border-r p-3" aria-label="Main navigation">
+            {SIDE.map((item) => (
+              <a
+                key={item.path}
+                href={hrefFor(item.path)}
+                className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === item.path || p.startsWith(item.path + '/') ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground hover:bg-muted/60')}
+              >
+                <span aria-hidden className="w-4 text-center">{item.icon}</span> {item.label}
+              </a>
+            ))}
+            {user?.role === 'TEACHER' || user?.role === 'ADMIN' ? (
+              <a href={hrefFor('/teacher')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/teacher') ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                <span aria-hidden className="w-4 text-center">🎓</span> Teacher
+              </a>
+            ) : null}
+            {user?.role !== 'TEACHER' && user?.role !== 'ADMIN' && user?.role !== 'PARENT' && authed ? (
+              <a href={hrefFor('/my-classes')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/my-classes') ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                <span aria-hidden className="w-4 text-center">🎒</span> My classes
+              </a>
+            ) : null}
+            {user?.role === 'PARENT' ? (
+              <a href={hrefFor('/parent')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === '/parent' ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                <span aria-hidden className="w-4 text-center">👪</span> Parent
+              </a>
+            ) : null}
+            {user?.role === 'ADMIN' ? (
+              <a href={hrefFor('/admin')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === '/admin' ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                <span aria-hidden className="w-4 text-center">🛡</span> Admin
+              </a>
+            ) : null}
+          </nav>
+        )}
+
+        <main className="flex-1 min-w-0" role="main">{view()}</main>
+      </div>
+
+      <PlayerDock />
+
+      <DonationNudge />
+      {authed && <AnnouncementOverlay />}
+
+      {!bareLayout && (
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur" aria-label="Bottom navigation" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+          <div className="grid grid-cols-5 h-16">
+            {NAV.map((item) => (
+              <a
+                key={item.path}
+                href={hrefFor(item.path)}
+                className={cn('flex flex-col items-center justify-center gap-0.5 text-[10px]', p === item.path || p.startsWith(item.path + '/') ? 'text-primary font-medium' : 'text-muted-foreground')}
+                aria-current={p === item.path ? 'page' : undefined}
+              >
+                <span aria-hidden className="text-base">{item.icon}</span>
+                {item.label}
+              </a>
+            ))}
+          </div>
+        </nav>
+      )}
+    </div>
+  )
+}
+
+export default function QareenApp() {
+  useEffect(() => {
+    void useSession.getState().bootstrap()
+  }, [])
+  return (
+    <RouterProvider>
+      <Shell />
+    </RouterProvider>
+  )
+}

@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-CD4PcXEq.js","./dist-CXATIzgh.js"])))=>i.map(i=>d[i]);
+import{_ as i}from"./index-DZI50p34.js";import{registerPlugin as o}from"./dist-CXATIzgh.js";const _=o("MediaSession",{web:()=>i(()=>import("./web-CD4PcXEq.js"),__vite__mapDeps([0,1]),import.meta.url).then(e=>new e.MediaSessionWeb),ios:()=>i(()=>import("./web-CD4PcXEq.js"),__vite__mapDeps([0,1]),import.meta.url).then(e=>new e.MediaSessionWeb)});export{_ as MediaSession};

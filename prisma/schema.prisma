@@ -1,0 +1,649 @@
+// Qareen (قرين) — Prisma schema (SQLite here, PostgreSQL-ready by construction)
+// See docs/DATABASE.md for the entity map and PG migration notes.
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client" // Rust-free engine required for Cloudflare Workers
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")  // pooled Neon connection string
+  directUrl = env("DIRECT_URL")    // unpooled, used by migrations and seeding
+}
+
+// ───────────────────────── Content: canonical, admin-managed ─────────────────────────
+
+model Edition {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique // quran-uthmani | en.sahih | en.transliteration | en-tafisr-ibn-kathir
+  kind        String // QURAN | TRANSLATION | TRANSLITERATION | TAFSIR
+  language    String
+  name        String
+  source      String // Tanzil.net via AlQuran.cloud …
+  license     String
+  attribution String
+  isCanonical Boolean  @default(false)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  ayahTexts AyahText[]
+
+  @@index([kind, language])
+}
+
+model Surah {
+  id              Int    @id // 1..114
+  nameArabic      String
+  nameEnglish     String
+  nameTranslation String
+  revelationType  String // Meccan | Medinan
+  ayahCount       Int
+  pageStart       Int
+
+  ayahs Ayah[]
+
+  @@index([revelationType])
+}
+
+model Ayah {
+  id             Int @id @default(autoincrement())
+  surahId        Int
+  numberInSurah  Int
+  globalNumber   Int @unique // 1..6236
+  juz            Int
+  hizbQuarter    Int
+  page           Int
+  manzil         Int
+  sajdaFlag      Int @default(0) // 0 none, else sajda id
+  bismillahSplit Int @default(0) // 1 = first ayah carries embedded Bismillah (presentation split)
+
+  surah Surah      @relation(fields: [surahId], references: [id])
+  texts AyahText[]
+
+  @@unique([surahId, numberInSurah])
+  @@index([surahId])
+  @@index([juz])
+  @@index([page])
+}
+
+model AyahText {
+  id        Int    @id @default(autoincrement())
+  editionId Int
+  ayahId    Int
+  text      String
+
+  edition Edition @relation(fields: [editionId], references: [id])
+  ayah    Ayah    @relation(fields: [ayahId], references: [id])
+
+  @@unique([editionId, ayahId])
+  @@index([ayahId])
+}
+
+model Reciter {
+  id            String  @id // folder identifier, e.g. Alafasy_128kbps
+  name          String
+  nameArabic    String?
+  style         String // Murattal | Mujawwad | Tajweed-oriented
+  source        String  @default("EVERYAYAH")
+  urlTemplate   String
+  bitrate       String?
+  coverage      String  @default("FULL_QURAN")
+  licenseStatus String  @default("public-library-verified")
+  attribution   String
+  isActive      Boolean @default(true)
+  sortIndex     Int     @default(100)
+
+  @@index([isActive])
+}
+
+model TajweedLesson {
+  id           String  @id // stable key e.g. m1-l1
+  moduleKey    String // m1..m10
+  moduleTitle  String
+  orderIndex   Int
+  title        String
+  titleArabic  String?
+  summary      String
+  contentJson  String // structured lesson content (definition, explanation, examples, mistakes, practice, assessment)
+  riwayah      String  @default("Hafs 'an 'Asim")
+  reviewStatus String  @default("awaiting_scholarly_review")
+  isPublished  Boolean @default(true)
+
+  @@index([moduleKey, orderIndex])
+}
+
+// ───────────────────────── Identity & preferences ─────────────────────────
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String?
+  name            String?
+  role            String    @default("LEARNER") // GUEST|LEARNER|HIFZ_STUDENT|TEACHER|PARENT|ADMIN
+  locale          String    @default("en")
+  status          String    @default("ACTIVE") // ACTIVE|DELETED
+  emailVerifiedAt DateTime?
+  sessionVersion  Int       @default(0) // bump to invalidate JWT sessions (password reset, etc.)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions           Session[]
+  passwordResets     PasswordResetToken[]
+  preferences        UserPreference?
+  bookmarks          Bookmark[]
+  notes              Note[]
+  readingProgress    ReadingProgress?
+  dailyActivity      DailyActivity[]
+  hifzPlans          HifzPlan[]
+  hifzPassages       HifzPassage[]
+  reviewLogs         ReviewLog[]
+  quizAttempts       QuizAttempt[]
+  lessonProgress     LessonProgress[]
+  classesTaught      ClassRoom[]
+  memberships        ClassMembership[]
+  assignmentsMade    Assignment[]
+  childLinks         ParentLink[]           @relation("parentLink")
+  parentLinks        ParentLink[]           @relation("childOf")
+  assignmentProgress AssignmentProgress[]   @relation("assignmentProgress")
+  reminders          ReminderSetting[]
+  downloads          DownloadRecord[]
+  favoriteReciters   FavoriteReciter[]
+  /**
+   * live gamification snapshot synced by the mobile/web client (leaderboard)
+   */
+  xp                 Int                    @default(0)
+  streak             Int                    @default(0)
+  lastSyncAt         DateTime?
+  communityPosts     CommunityPost[]
+  postLikes          PostLike[]
+  postComments       PostComment[]
+  submissionStudent  RecitationSubmission[] @relation("submissionStudent")
+  classMessages      ClassMessage[]         @relation("classMessageAuthor")
+  feedbacks          Feedback[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  purpose   String    @default("reset") // reset | verify
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserPreference {
+  userId                String    @id
+  theme                 String    @default("system") // light | dark | system
+  interfaceLanguage     String    @default("en")
+  arabicFont            String    @default("scheherazade") // scheherazade | amiri | amiri-quran
+  arabicFontSize        Int       @default(32)
+  arabicLineHeight      Int       @default(200) // percent
+  recitationMode        String    @default("continuous") // continuous | ayah
+  showTranslation       Boolean   @default(true)
+  translationCodes      String    @default("[\"en.sahih\"]") // JSON array
+  showTransliteration   Boolean   @default(false)
+  wordByWordEnabled     Boolean   @default(false) // stays false: no verified alignment dataset
+  readerTheme           String    @default("ivory") // ivory | parchment | night
+  defaultReciter        String    @default("Alafasy_128kbps")
+  arabicProficiency     String    @default("beginner")
+  focusAreas            String    @default("[\"reading\",\"memorization\",\"tajweed\",\"understanding\"]")
+  dailyMinutesGoal      Int       @default(20)
+  dailyAyatMemorizeGoal Int       @default(5)
+  dailyAyatReadGoal     Int       @default(20)
+  gamificationEnabled   Boolean   @default(true)
+  tajweed               Boolean   @default(false) // markup-based tajweed colouring in the reader
+  onboardedAt           DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ReminderSetting {
+  id         String  @id @default(cuid())
+  userId     String
+  kind       String // reading | memorization | revision | tajweed | session-incomplete
+  timeOfDay  String  @default("08:00")
+  days       String  @default("[1,2,3,4,5,6,0]")
+  enabled    Boolean @default(false)
+  quietStart String  @default("22:00")
+  quietEnd   String  @default("06:00")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+}
+
+// ───────────────────────── Learning ─────────────────────────
+
+model Bookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  surahId    Int
+  ayahNumber Int
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, surahId, ayahNumber])
+  @@index([userId])
+}
+
+model Note {
+  id         String   @id @default(cuid())
+  userId     String
+  surahId    Int
+  ayahNumber Int
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, surahId, ayahNumber])
+}
+
+model ReadingProgress {
+  userId      String   @id
+  lastSurahId Int      @default(1)
+  lastAyah    Int      @default(1)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DailyActivity {
+  id             String @id @default(cuid())
+  userId         String
+  date           String // YYYY-MM-DD (local)
+  ayahRead       Int    @default(0)
+  minutesRead    Int    @default(0)
+  ayahMemorized  Int    @default(0)
+  revisionsDone  Int    @default(0)
+  quizzesTaken   Int    @default(0)
+  tajweedLessons Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model HifzPlan {
+  id               String   @id @default(cuid())
+  userId           String
+  name             String
+  planType         String   @default("daily") // daily | weekly | custom
+  targetAyatPerDay Int      @default(5)
+  scopeJson        String   @default("[]") // [{surahId, fromAyah, toAyah}] or [{juz}]
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passages HifzPassage[]
+
+  @@index([userId, isActive])
+}
+
+model HifzPassage {
+  id             String    @id @default(cuid())
+  userId         String
+  planId         String?
+  surahId        Int
+  fromAyah       Int
+  toAyah         Int
+  status         String    @default("NEW") // NEW|LEARNING|DEVELOPING|STABLE
+  needsRevision  Boolean   @default(false)
+  confidence     Int       @default(1) // 1..5 self-assessment
+  ease           Float     @default(2.5)
+  intervalDays   Float     @default(0)
+  dueDate        DateTime  @default(now())
+  lastReviewedAt DateTime?
+  timesReviewed  Int       @default(0)
+  lapseCount     Int       @default(0)
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan HifzPlan?   @relation(fields: [planId], references: [id], onDelete: SetNull)
+  logs ReviewLog[]
+
+  @@unique([userId, surahId, fromAyah, toAyah])
+  @@index([userId, dueDate])
+  @@index([userId, status])
+}
+
+model ReviewLog {
+  id           String   @id @default(cuid())
+  passageId    String
+  userId       String
+  reviewedAt   DateTime @default(now())
+  grade        String // AGAIN | HARD | GOOD | EASY
+  confidence   Int
+  prevInterval Float    @default(0)
+  newInterval  Float    @default(0)
+
+  passage HifzPassage @relation(fields: [passageId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([passageId])
+  @@index([userId, reviewedAt])
+}
+
+model QuizAttempt {
+  id            String   @id @default(cuid())
+  userId        String
+  kind          String   @default("custom") // type list or daily-review
+  scope         String   @default("all")
+  difficulty    String   @default("beginner")
+  total         Int
+  correct       Int
+  accuracy      Float
+  durationMs    Int      @default(0)
+  questionsJson String   @default("[]") // question log
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model LessonProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonKey   String
+  score       Int      @default(0)
+  completedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonKey])
+  @@index([userId])
+}
+
+model FavoriteReciter {
+  userId    String
+  reciterId String
+  addedAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, reciterId])
+}
+
+// ───────────────────────── Classroom & governance ─────────────────────────
+
+model ClassRoom {
+  id          String   @id @default(cuid())
+  teacherId   String
+  name        String
+  description String?
+  inviteCode  String   @unique
+  createdAt   DateTime @default(now())
+
+  teacher     User                   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  memberships ClassMembership[]
+  assignments Assignment[]
+  submissions RecitationSubmission[]
+  messages    ClassMessage[]
+
+  @@index([teacherId])
+}
+
+model ClassMembership {
+  id        String   @id @default(cuid())
+  classId   String
+  studentId String
+  status    String   @default("invited") // invited | active | declined
+  consentBy String? // userId of consenting parent when minor
+  createdAt DateTime @default(now())
+
+  classRoom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student   User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, studentId])
+  @@index([studentId])
+}
+
+model Assignment {
+  id        String    @id @default(cuid())
+  classId   String
+  teacherId String
+  title     String
+  kind      String // MEMORIZE | READ | QUIZ | TAJWEED
+  surahId   Int?
+  fromAyah  Int?
+  toAyah    Int?
+  dueAt     DateTime?
+  createdAt DateTime  @default(now())
+
+  classRoom   ClassRoom              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacher     User                   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  progress    AssignmentProgress[]
+  submissions RecitationSubmission[]
+
+  @@index([classId])
+}
+
+model AssignmentProgress {
+  id            String   @id @default(cuid())
+  assignmentId  String
+  studentId     String
+  status        String   @default("pending") // pending | in_progress | done
+  ayahCompleted Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation("assignmentProgress", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+}
+
+model ParentLink {
+  id             String    @id @default(cuid())
+  parentId       String
+  childEmail     String
+  childId        String?
+  status         String    @default("pending") // pending | linked | declined
+  consentGivenAt DateTime?
+
+  parent User  @relation("parentLink", fields: [parentId], references: [id], onDelete: Cascade)
+  child  User? @relation("childOf", fields: [childId], references: [id], onDelete: SetNull)
+
+  @@unique([parentId, childEmail])
+}
+
+// ───────────────────────── Community ─────────────────────────
+
+model Feedback {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name       String?
+  email      String?
+  kind       String   @default("idea") // idea | improvement | bug | praise | question | other
+  topic      String   @default("general") // reader | tajweed | community | audio | hifz | quiz | account | general
+  message    String
+  page       String? // app route the feedback was sent from
+  appVersion String?
+  status     String   @default("OPEN") // OPEN | IN_REVIEW | PLANNED | DONE | DECLINED
+  adminNote  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+model CommunityPost {
+  id            String    @id @default(cuid())
+  userId        String
+  body          String
+  kind          String    @default("post") // post | milestone | intro | announcement | recitation
+  metaJson      String    @default("{}") // optional payload: { surah, ayah, xp, streak, memorized }
+  expiresAt     DateTime? // user posts always carry an expiry (max 72h); null = admin-pinned and stays until the admin removes it
+  pinned        Boolean   @default(false) // admin announcements / admin-extended posts surface first
+  status        String    @default("VISIBLE") // VISIBLE | HIDDEN (admin moderation; hidden posts stay for audit, expire on schedule)
+  allowFeedback String    @default("members") // off | members | teachers — author's choice of who may comment or correct
+  createdAt     DateTime  @default(now())
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes    PostLike[]
+  comments PostComment[]
+  media    PostMedia[]
+
+  @@index([createdAt])
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+}
+
+/**
+ * Comments & gentle corrections on a post, gated by CommunityPost.allowFeedback.
+ */
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  body      String
+  kind      String   @default("comment") // comment | correction
+  createdAt DateTime @default(now())
+
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([userId])
+}
+
+/**
+ * One media attachment on a post — a recitation (audio/video) or an announcement image. File lives on disk, metadata here.
+ */
+model PostMedia {
+  id          String   @id @default(cuid())
+  postId      String
+  kind        String // audio | video | image
+  mimeType    String
+  sizeBytes   Int
+  storagePath String // absolute-ish path inside db/media (never served statically)
+  createdAt   DateTime @default(now())
+
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+}
+
+// ───────────────────────── Classroom upgrade: recitation review & messaging ─────────────────────────
+
+/**
+ * A student's recitation take submitted to their teacher for review (audio, occasionally video).
+ * Files live on disk under db/media and stream only to the student, the class teacher, or an admin.
+ */
+model RecitationSubmission {
+  id           String    @id @default(cuid())
+  classId      String
+  assignmentId String?
+  studentId    String
+  status       String    @default("PENDING") // PENDING | REVIEWED
+  verdict      String? // APPROVED | NEEDS_WORK (set by the teacher at review)
+  feedback     String? // teacher's written guidance (adab-checked, ≤500)
+  note         String? // student's optional note with the take (≤300)
+  mediaKind    String // audio | video
+  mediaMime    String
+  mediaSize    Int
+  mediaPath    String // inside db/media, never served statically
+  createdAt    DateTime  @default(now())
+  reviewedAt   DateTime?
+
+  classRoom  ClassRoom   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  assignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  student    User        @relation("submissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([classId, status])
+  @@index([studentId, createdAt])
+}
+
+/**
+ * Teacher⇄student notes inside a class; studentId null = message addressed to the whole class.
+ */
+model ClassMessage {
+  id        String   @id @default(cuid())
+  classId   String
+  studentId String? // null → class-wide note from the teacher
+  authorId  String
+  body      String
+  kind      String   @default("note") // note | question | reply
+  createdAt DateTime @default(now())
+
+  classRoom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  author    User      @relation("classMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([classId, createdAt])
+  @@index([studentId])
+}
+
+// ───────────────────────── Governance / ops ─────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  entity     String
+  entityId   String?
+  metaJson   String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ImportJob {
+  id         String    @id @default(cuid())
+  kind       String // quran-text | translation | reciter-audio | tajweed-lessons
+  source     String
+  status     String    @default("pending") // pending | running | done | failed | awaiting_approval
+  reportJson String    @default("{}")
+  createdBy  String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([status])
+}
+
+model DownloadRecord {
+  id           String   @id @default(cuid())
+  userId       String
+  kind         String // quran-text | translation | tajweed-lessons
+  editionCode  String
+  sizeBytes    Int      @default(0)
+  downloadedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, editionCode])
+}

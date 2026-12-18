@@ -1,0 +1,280 @@
+'use client'
+
+// Hifz session — the 8-step memorization flow with spaced-repetition scheduling.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter } from '../router'
+import { apiPost, apiGet, useApiData } from '../api'
+import { useSession, usePlayer } from '../store'
+import { Arabic, Spinner, EmptyState } from '../ui'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
+import { Slider } from '@/components/ui/slider'
+import { Label } from '@/components/ui/label'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { ayahWords } from '@/lib/arabic'
+import { ReciteCheck } from '../ReciteCheck'
+
+type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; confidence: number; timesReviewed: number }
+type DueData = { dueNow: Passage[] }
+type SurahData = { surah: { id: number; nameEnglish: string; nameArabic: string; ayahCount: number }; ayat: { number: number; uthmani: string; translation: string | null; transliteration: string | null }[] }
+
+const STEPS = ['Listen', 'Read', 'Repeat', 'Recite & record', 'Recall check', 'Record & verify', 'Rate', 'Scheduled']
+
+export default function HifzSession({ focusPassage }: { focusPassage?: string }) {
+  const { user } = useSession()
+  const { navigate } = useRouter()
+  const player = usePlayer()
+  const due = useApiData<DueData>(user ? '/hifz/review' : null)
+
+  const queue = useMemo<Passage[]>(() => {
+    if (!due.data) return []
+    const list = due.data.dueNow
+    if (focusPassage) {
+      const first = list.find((p) => p.id === focusPassage)
+      if (first) return [first, ...list.filter((p) => p.id !== focusPassage)]
+    }
+    return list
+  }, [due.data, focusPassage])
+
+  const [idx, setIdx] = useState(0)
+  const [step, setStep] = useState(0)
+  const [surah, setSurah] = useState<SurahData | null>(null)
+  const [repeats, setRepeats] = useState(3)
+  const [recallAnswer, setRecallAnswer] = useState<string[]>([])
+  const [checked, setChecked] = useState<null | boolean>(null)
+  const [confidence, setConfidence] = useState(3)
+  const [schedule, setSchedule] = useState<{ nextReviewIn: string; status: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const passage = queue[idx]
+
+  const loadSurah = useCallback(async (surahId: number) => {
+    const d = await apiGet<SurahData>(`/quran/surah/${surahId}`)
+    setSurah(d)
+  }, [])
+
+  useEffect(() => {
+    if (passage) void loadSurah(passage.surahId).catch(() => setSurah(null))
+  }, [passage?.id])
+
+  useEffect(() => {
+    setStep(0); setRecallAnswer([]); setChecked(null); setSchedule(null); setSurah(null)
+  }, [idx])
+
+  const ayat = useMemo(() => {
+    if (!surah || !passage) return []
+    return surah.ayat.filter((a) => a.number >= passage.fromAyah && a.number <= passage.toAyah)
+  }, [surah, passage])
+
+  const fullText = ayat.map((a) => a.uthmani).join(' ')
+
+  // recall exercise: missing word from the passage (verified text, checked locally)
+  const recallWord = useMemo(() => {
+    if (!fullText) return null
+    const words = fullText.split(/\s+/).filter(Boolean)
+    if (words.length < 4) return null
+    const i = 1 + Math.floor(Math.random() * (words.length - 1))
+    return { idx: i, answer: words[i], shown: words.map((w, j) => (j === i ? '……' : w)) }
+  }, [fullText, idx])
+
+  const recallChoices = useMemo(() => {
+    if (!recallWord || !ayat.length) return []
+    const pool = new Set<string>()
+    for (const a of ayat) for (const w of ayahWords(a.uthmani)) if (w !== recallWord.answer) pool.add(w)
+    const distractors = [...pool].filter((w) => w.length > 1).sort(() => Math.random() - 0.5).slice(0, 3)
+    return [recallWord.answer, ...distractors].sort(() => Math.random() - 0.5)
+  }, [recallWord, ayat])
+
+  function playPassage(times = 1) {
+    if (!surah || !passage) return
+    const tracks = ayat.map((a) => ({ surahId: passage.surahId, ayahNumber: a.number, label: `${surah.surah.nameEnglish} ${passage.surahId}:${a.number}` }))
+    if (times > 1) {
+      player.setRepeat('queue', times)
+    }
+    player.playTracks(times > 1 ? [...tracks, ...tracks] : tracks, 0)
+  }
+
+  async function grade(g: 'AGAIN' | 'HARD' | 'GOOD' | 'EASY') {
+    if (!passage) return
+    setBusy(true)
+    try {
+      const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string }>('/hifz/review', { passageId: passage.id, grade: g, confidence })
+      setSchedule(res.schedule)
+      toast.success(res.encouragement)
+      setStep(7)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function next() {
+    if (idx < queue.length - 1) {
+      setIdx(idx + 1)
+    } else {
+      toast.success('Session complete — steady, gentle progress.')
+      navigate('/hifz')
+    }
+  }
+
+  if (!user) {
+    return <EmptyState icon="🧠" title="Sign in to practice memorization" hint="Your session flow and revision schedule are saved to your account." />
+  }
+  if (due.loading) return <Spinner />
+  if (!queue.length) {
+    return (
+      <div className="p-6 max-w-xl mx-auto">
+        <EmptyState icon="🌿" title="Nothing is due right now" hint="Your schedule is resting. Create a plan or add a passage from the reader, or check the revision calendar." />
+        <div className="flex justify-center gap-3">
+          <Button onClick={() => navigate('/hifz')}>Hifz dashboard</Button>
+          <Button variant="outline" onClick={() => navigate('/hifz/review')}>Schedule</Button>
+        </div>
+      </div>
+    )
+  }
+
+  const stepPct = ((step + 1) / 8) * 100
+
+  return (
+    <div className="p-4 sm:p-6 max-w-2xl mx-auto pb-36">
+      <div className="flex items-center justify-between mb-2">
+        <h1 className="text-lg font-semibold">Memorization session</h1>
+        <Badge variant="outline">{idx + 1} / {queue.length} passages</Badge>
+      </div>
+      <Progress value={stepPct} className="mb-5 h-1.5" />
+      <div className="text-xs text-muted-foreground mb-4">Step {step + 1} of 8 · {STEPS[step]} — Surah {passage.surahId}:{passage.fromAyah}–{passage.toAyah}</div>
+
+      <Card className="rounded-2xl min-h-[280px]">
+        <CardContent className="p-5 space-y-5">
+          {/* Step 1 — Listen */}
+          {step === 0 && (
+            <>
+              <p className="text-sm text-muted-foreground">Listen to the passage calmly, once or twice.</p>
+              <Button className="w-full" onClick={() => playPassage(1)} disabled={!surah}>▶ Listen to {passage.surahId}:{passage.fromAyah}–{passage.toAyah}</Button>
+            </>
+          )}
+
+          {/* Step 2 — Read */}
+          {step === 1 && (
+            <>
+              <p className="text-sm text-muted-foreground">Read the Arabic slowly, tracing each word.</p>
+              {ayat.map((a) => (
+                <div key={a.number} className="text-right">
+                  <Arabic text={a.uthmani} size={30} />
+                  {a.translation && <p className="text-xs text-muted-foreground mt-1 text-left">{a.number}. {a.translation}</p>}
+                </div>
+              ))}
+            </>
+          )}
+
+          {/* Step 3 — Listen & repeat */}
+          {step === 2 && (
+            <>
+              <Label>Repetitions · {repeats}×</Label>
+              <Slider value={[repeats]} min={1} max={10} onValueChange={(v) => setRepeats(v[0])} />
+              <Button variant="outline" className="w-full" onClick={() => playPassage(repeats)}>⟳ Listen ×{repeats}</Button>
+            </>
+          )}
+
+          {/* Step 4 — Recite from memory (hidden) */}
+          {step === 3 && (
+            <>
+              <p className="text-sm text-muted-foreground">Recite from memory — aloud, with your voice recorded so you can compare yourself with the reciter. The text stays hidden until you finish.</p>
+              <div className="rounded-xl bg-muted/60 h-28 flex items-center justify-center text-muted-foreground text-sm">Text hidden</div>
+              <ReciteCheck
+                words={fullText.split(/\s+/).filter(Boolean)}
+                label={`${passage.surahId}:${passage.fromAyah}–${passage.toAyah}`}
+                onPlayReference={() => playPassage(1)}
+              />
+              <Button variant="outline" className="w-full" onClick={() => setStep(4)}>Reveal &amp; continue to recall check</Button>
+            </>
+          )}
+
+          {/* Step 5 — Recall exercise */}
+          {step === 4 && recallWord && (
+            <>
+              <p className="text-sm text-muted-foreground">Complete the missing word from the passage.</p>
+              <div className="text-right"><Arabic text={recallWord.shown.join(' ')} size={28} /></div>
+              <div className="grid grid-cols-2 gap-2">
+                {recallChoices.map((w, i) => (
+                  <button
+                    key={i}
+                    onClick={() => { setRecallAnswer([w]); const ok = w === recallWord.answer; setChecked(ok); if (!ok) setTimeout(() => setChecked(null), 1800); }}
+                    className={cn('rounded-xl border py-3 text-right px-3', checked !== null && w === recallWord.answer ? 'border-primary bg-accent' : 'hover:bg-muted/50')}
+                  >
+                    <span dir="rtl" className="quran-text font-scheherazade text-xl">{w}</span>
+                  </button>
+                ))}
+              </div>
+              {checked !== null && (
+                <p className={cn('text-xs', checked ? 'text-primary' : 'text-destructive')}>
+                  {checked ? 'Correct — well recalled.' : `The verified word is: ${recallWord.answer}`}
+                </p>
+              )}
+              <Button className="w-full" disabled={checked === null} onClick={() => setStep(5)}>Continue</Button>
+            </>
+          )}
+
+          {/* Step 6 — Verify against text, with voice recording & recitation check */}
+          {step === 5 && (
+            <>
+              <p className="text-sm text-muted-foreground">Record your voice, compare with the reciter, and confirm every word of your recitation.</p>
+              <ReciteCheck
+                words={fullText.split(/\s+/).filter(Boolean)}
+                label={`${passage.surahId}:${passage.fromAyah}–${passage.toAyah}`}
+                onPlayReference={() => playPassage(1)}
+              />
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">The verified text, word by word:</p>
+                {ayat.map((a) => (
+                  <div key={a.number} className="text-right rounded-xl bg-accent/40 p-3">
+                    <Arabic text={a.uthmani} size={30} />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {/* Step 7 — Rate */}
+          {step === 6 && (
+            <>
+              <Label>How confident do you feel about this passage? · {confidence}/5</Label>
+              <Slider value={[confidence]} min={1} max={5} onValueChange={(v) => setConfidence(v[0])} />
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" disabled={busy} onClick={() => grade('AGAIN')}>Needs repetition</Button>
+                <Button variant="outline" disabled={busy} onClick={() => grade('HARD')}>Was difficult</Button>
+                <Button disabled={busy} onClick={() => grade('GOOD')}>Recalled well</Button>
+                <Button variant="outline" className="border-gold" disabled={busy} onClick={() => grade('EASY')}>Effortless</Button>
+              </div>
+              <p className="text-[10px] text-muted-foreground">Your rating sets the next review interval — transparent, adjustable, and always kind.</p>
+            </>
+          )}
+
+          {/* Step 8 — Scheduled */}
+          {step === 7 && schedule && (
+            <>
+              <div className="text-center py-4">
+                <div className="text-3xl mb-2">🌿</div>
+                <div className="font-medium">Next review in {schedule.nextReviewIn}</div>
+                <Badge variant="outline" className="mt-2 border-primary text-primary">Now {schedule.status}</Badge>
+                <p className="text-xs text-muted-foreground mt-3">Small, steady reviews build lifelong retention.</p>
+              </div>
+              <Button className="w-full" onClick={next}>{idx < queue.length - 1 ? 'Next passage' : 'Finish session'}</Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* nav */}
+      <div className="flex justify-between mt-4">
+        <Button variant="ghost" disabled={step === 0} onClick={() => setStep(Math.max(0, step - 1))}>Back</Button>
+        {step < 6 && <Button disabled={(step === 4 && checked === null)} onClick={() => setStep(step + 1)}>{step === 3 ? 'Reveal' : 'Continue'}</Button>}
+        <Button variant="ghost" className="text-muted-foreground" onClick={next}>Skip passage</Button>
+      </div>
+    </div>
+  )
+}

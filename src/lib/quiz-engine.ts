@@ -1,0 +1,381 @@
+// Qareen — quiz engine (SERVER-ONLY).
+// Every Arabic question and answer option is derived from the verified corpus
+// cache; nothing is invented at generation time. Recitation practice is never
+// auto-graded here (explicit product rule).
+import { getCorpus, getSurahAyat, getSurahMeta } from "@/lib/corpus"
+import { ayahWords, shuffle, splitForCompletion, rng, normalizeArabic, BISMILLAH_UTHMANI } from "@/lib/arabic"
+
+export type QuizKind =
+  | "completeAyah" | "nextWord" | "nextAyah" | "previousAyah" | "continuePassage"
+  | "missingWord" | "arrangeWords" | "arrangeAyat" | "identifySurah" | "identifyJuz"
+  | "listening" | "tajweed" | "translationMatch" | "dailyReview"
+
+export type QuizQuestion = {
+  id: string
+  kind: QuizKind
+  surahId: number
+  ayahNumber: number
+  prompt: Record<string, unknown> // rendered per kind by the client
+  choices: string[]
+  correctIndex?: number // absent for arrange kinds (correctOrder is used)
+  correctOrder?: number[] // for arrange kinds: indices of `choices` in correct sequence
+  hint: string
+  explanation: string
+  audioRef?: { surahId: number; ayahNumber: number }
+}
+
+export type GenerateOptions = {
+  kind: QuizKind | "mixed"
+  scope: "all" | `surah:${number}` | `juz:${number}` | "review"
+  difficulty: "beginner" | "intermediate" | "advanced"
+  count: number
+  guest?: boolean
+}
+
+const GUEST_SURAH_POOL = [1, 112, 113, 114]
+const GUEST_EXTRA: [number, number][] = [[2, 255], [2, 256], [2, 257]]
+
+let uid = 0
+function qid(kind: string): string {
+  uid += 1
+  return `q_${Date.now().toString(36)}_${uid}_${Math.floor(Math.random() * 1e6).toString(36)}`
+}
+
+type Candidate = { surahId: number; ayahNumber: number; words: string[]; text: string; translation: string; juz: number; globalNumber: number }
+
+function difficultyMaxWords(difficulty: GenerateOptions["difficulty"]): number {
+  return difficulty === "beginner" ? 12 : difficulty === "intermediate" ? 22 : 400
+}
+
+async function poolFor(opts: GenerateOptions): Promise<Candidate[]> {
+  const corpus = await getCorpus()
+  let list: Candidate[]
+  if (opts.scope.startsWith("surah:")) {
+    list = (await getSurahAyat(Number(opts.scope.slice(6)))).map(toCandidate)
+  } else if (opts.scope.startsWith("juz:")) {
+    const juz = Number(opts.scope.slice(4))
+    list = corpus.filter((c) => c.juz === juz).map(toCandidate)
+  } else {
+    list = corpus.map(toCandidate)
+  }
+  const maxWords = difficultyMaxWords(opts.difficulty)
+  list = list.filter((c) => c.words.length > 0 && c.words.length <= maxWords)
+  if (opts.difficulty === "beginner") {
+    list = list.filter((c) => c.surahId >= 78 || c.words.length <= 12)
+  }
+  if (opts.guest) {
+    const extra = GUEST_EXTRA.map(([s, a]) => corpus.filter((c) => c.surahId === s && c.ayahNumber === a)).flat()
+    list = [...GUEST_SURAH_POOL.flatMap((s) => corpus.filter((c) => c.surahId === s)), ...extra].map(toCandidate)
+  }
+  return list
+}
+
+function toCandidate(c: { surahId: number; ayahNumber: number; words: string[]; uthmani: string; translation: string; juz: number; globalNumber: number }): Candidate {
+  return { surahId: c.surahId, ayahNumber: c.ayahNumber, words: c.words, text: c.uthmani, translation: c.translation, juz: c.juz, globalNumber: c.globalNumber }
+}
+
+function stripBismillahForDisplay(text: string): string {
+  return text.startsWith(BISMILLAH_UTHMANI + " ") ? text.slice(BISMILLAH_UTHMANI.length + 1) : text
+}
+
+function distinctWords(pool: Candidate[], exclude: string[], rand: () => number, n: number): string[] {
+  const seen = new Set(exclude.map((w) => normalizeArabic(w)))
+  const out: string[] = []
+  const all = pool
+  for (let i = 0; i < 200 && out.length < n; i++) {
+    const c = all[Math.floor(rand() * all.length)]
+    if (!c) break
+    const w = c.words[Math.floor(rand() * c.words.length)]
+    const nw = normalizeArabic(w)
+    if (w && nw && !seen.has(nw)) {
+      seen.add(nw)
+      out.push(w)
+    }
+  }
+  return out
+}
+
+export async function generateQuiz(opts: GenerateOptions): Promise<QuizQuestion[]> {
+  const rand = rng(Math.floor(Math.random() * 2 ** 31))
+  let pool = await poolFor(opts)
+  if (pool.length < 4) return []
+  // wide pool: distractors may draw from a broader verified corpus when the
+  // scoped pool is tiny (e.g. a 4-ayah surah), keeping questions answerable
+  let wide = pool
+  if (pool.length < 40) {
+    const corpus = await getCorpus()
+    const maxWords = difficultyMaxWords(opts.difficulty)
+    wide = corpus.filter((c) => c.words.length > 0 && c.words.length <= Math.max(maxWords, 25)).map(toCandidate)
+  }
+  // keep the pool varied: shuffle then iterate
+  pool = shuffle(pool, rand)
+  wide = shuffle(wide, rand)
+  const count = Math.max(1, Math.min(15, opts.count))
+  const questions: QuizQuestion[] = []
+  const kinds: QuizKind[] =
+    opts.kind === "mixed"
+      ? ["completeAyah", "nextWord", "nextAyah", "missingWord", "identifySurah", "translationMatch", "previousAyah", "arrangeWords", "listening", "identifyJuz"]
+      : [opts.kind as QuizKind]
+
+  let poolIdx = 0
+  let guard = 0
+  while (questions.length < count && guard < count * 14) {
+    guard += 1
+    const kind = kinds[guard % kinds.length] // cycle by attempt, not by success
+    const c = pool[poolIdx % pool.length]
+    poolIdx += 1
+    const q = await buildQuestion(kind, c, wide, opts, rand)
+    if (q) questions.push(q)
+  }
+  return questions
+}
+
+async function buildQuestion(
+  kind: QuizKind,
+  c: Candidate,
+  pool: Candidate[],
+  opts: GenerateOptions,
+  rand: () => number,
+): Promise<QuizQuestion | null> {
+  const corpus = await getCorpus()
+  const meta = await getSurahMeta()
+  const surah = meta.find((m) => m.id === c.surahId)
+  const ref = `${surah?.nameEnglish ?? c.surahId} ${c.surahId}:${c.ayahNumber}`
+  const displayText = stripBismillahForDisplay(c.text)
+
+  switch (kind) {
+    case "completeAyah": {
+      const split = splitForCompletion(displayText)
+      if (!split) return null
+      const others = pool.filter((p) => p !== c).slice(0, 40)
+      const distractors: string[] = []
+      for (const o of others) {
+        const os = splitForCompletion(stripBismillahForDisplay(o.text))
+        if (os && normalizeArabic(os.tail) !== normalizeArabic(split.tail) && !distractors.some((d) => normalizeArabic(d) === normalizeArabic(os.tail))) {
+          distractors.push(os.tail)
+        }
+        if (distractors.length >= 3) break
+      }
+      if (distractors.length < 3) return null
+      const choices = shuffle([split.tail, ...distractors], rand)
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { head: split.head, ref, direction: "rtl" },
+        choices, correctIndex: choices.indexOf(split.tail),
+        hint: "The continuation is from the same ayah — listen to it once and let the rhythm guide you.",
+        explanation: `${ref} continues: ${split.tail}`,
+      }
+    }
+    case "nextWord":
+    case "missingWord": {
+      if (c.words.length < 4) return null
+      const hideIdx = kind === "nextWord" ? Math.min(1 + Math.floor(rand() * (c.words.length - 1)), c.words.length - 1) : Math.floor(rand() * c.words.length)
+      const answer = c.words[hideIdx]
+      const distractors = distinctWords(pool, [answer], rand, 3)
+      if (distractors.length < 3) return null
+      const shown = [...c.words]
+      shown[hideIdx] = "……"
+      const choices = shuffle([answer, ...distractors], rand)
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { text: shown.join(" "), ref, hideIdx, direction: "rtl" },
+        choices, correctIndex: choices.indexOf(answer),
+        hint: kind === "nextWord" ? "Read the words before the gap aloud — the flow suggests the next word." : "Which word belongs in the blank?",
+        explanation: `In ${ref}, the word is: ${answer}`,
+      }
+    }
+    case "nextAyah":
+    case "continuePassage": {
+      const next = corpus.find((x) => x.surahId === c.surahId && x.ayahNumber === c.ayahNumber + 1)
+      if (!next) return null
+      const distractPool = pool.filter((p) => p.globalNumber !== next.globalNumber && p.globalNumber !== c.globalNumber)
+      const distractors = shuffle(distractPool, rand).slice(0, 30).map((p) => stripBismillahForDisplay(p.text).slice(0, 80))
+      const correctTail = stripBismillahForDisplay(next.uthmani).slice(0, 80)
+      if (distractors.length < 3 || distractors.some((d) => normalizeArabic(d) === normalizeArabic(correctTail))) return null
+      const choices = shuffle([correctTail, ...distractors.slice(0, 3)], rand)
+      const passage = kind === "continuePassage" ? corpus.filter((x) => x.surahId === c.surahId && x.ayahNumber >= c.ayahNumber - 1 && x.ayahNumber <= c.ayahNumber) : []
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: {
+          text: displayText, ref, direction: "rtl",
+          passage: passage.map((p) => stripBismillahForDisplay(p.uthmani)),
+        },
+        choices, correctIndex: choices.indexOf(correctTail),
+        hint: "Think of what you recite right after this verse.",
+        explanation: `${surah?.nameEnglish} ${c.surahId}:${c.ayahNumber + 1} follows.`,
+        audioRef: { surahId: c.surahId, ayahNumber: c.ayahNumber },
+      }
+    }
+    case "previousAyah": {
+      if (c.ayahNumber <= 1) return null
+      const prev = corpus.find((x) => x.surahId === c.surahId && x.ayahNumber === c.ayahNumber - 1)
+      if (!prev) return null
+      const distractPool = pool.filter((p) => p.globalNumber !== prev.globalNumber && p.globalNumber !== c.globalNumber)
+      const correctTail = stripBismillahForDisplay(prev.uthmani).slice(0, 80)
+      const distractors = shuffle(distractPool, rand).slice(0, 30).map((p) => stripBismillahForDisplay(p.text).slice(0, 80)).filter((d) => normalizeArabic(d) !== normalizeArabic(correctTail))
+      if (distractors.length < 3) return null
+      const choices = shuffle([correctTail, ...distractors.slice(0, 3)], rand)
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { text: displayText, ref, direction: "rtl" },
+        choices, correctIndex: choices.indexOf(correctTail),
+        hint: "Which verse comes immediately before this one?",
+        explanation: `${surah?.nameEnglish} ${c.surahId}:${c.ayahNumber - 1} precedes it.`,
+        audioRef: { surahId: c.surahId, ayahNumber: c.ayahNumber },
+      }
+    }
+    case "arrangeWords": {
+      const words = c.words.length <= 8 ? c.words : c.words.slice(0, 8)
+      if (words.length < 3) return null
+      const choices = shuffle(words, rand)
+      const correctOrder = words.map((w) => choices.indexOf(w))
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { ref, direction: "rtl", exerciseLabel: "Exercise — the verified text remains the reference, always." },
+        choices, correctOrder,
+        hint: "Remember how the verse flows when recited aloud.",
+        explanation: `The correct order from ${ref}: ${words.join(" ")}`,
+        audioRef: { surahId: c.surahId, ayahNumber: c.ayahNumber },
+      }
+    }
+    case "arrangeAyat": {
+      if (c.ayahNumber + 2 > (surah?.ayahCount ?? 0)) return null
+      const corpusList = corpus.filter((x) => x.surahId === c.surahId && x.ayahNumber >= c.ayahNumber && x.ayahNumber < c.ayahNumber + 3)
+      if (corpusList.length < 3) return null
+      const texts = corpusList.map((x) => stripBismillahForDisplay(x.uthmani))
+      const choices = shuffle(texts, rand)
+      const correctOrder = texts.map((t) => choices.indexOf(t))
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { ref, direction: "rtl", exerciseLabel: "Exercise — restore the recitation sequence." },
+        choices, correctOrder,
+        hint: "Recite the passage from memory, then place the verses.",
+        explanation: `The sequence from ${ref} has been restored.`,
+      }
+    }
+    case "identifySurah": {
+      const correct = surah?.nameEnglish ?? ""
+      const distractors = shuffle(meta.filter((m) => m.id !== c.surahId), rand).slice(0, 3).map((m) => m.nameEnglish)
+      const choices = shuffle([correct, ...distractors], rand)
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { text: displayText.slice(0, 90), direction: "rtl", question: "Which surah is this verse from?" },
+        choices, correctIndex: choices.indexOf(correct),
+        hint: "Some surahs open with unique letters or themes you may recognize.",
+        explanation: `This verse is from ${surah?.nameEnglish} (${surah?.nameTranslation}), ${ref}.`,
+      }
+    }
+    case "identifyJuz": {
+      const correct = String(c.juz)
+      const candidates = [c.juz - 1, c.juz + 1, c.juz - 2, c.juz + 2, c.juz - 3, c.juz + 3].filter((j) => j >= 1 && j <= 30 && j !== c.juz)
+      const distractNums = shuffle(candidates, rand).slice(0, 3).map(String)
+      if (distractNums.length < 3) {
+        // edge juz: widen numeric neighbors
+        const extra = [1, 2, 15, 20, 25, 29, 30].filter((j) => j !== c.juz && !distractNums.includes(String(j)))
+        distractNums.push(...shuffle(extra, rand).slice(0, 3 - distractNums.length).map(String))
+      }
+      if (distractNums.length < 3) return null
+      const choices = shuffle([correct, ...distractNums], rand)
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { text: displayText.slice(0, 90), direction: "rtl", question: "Which juz' (part) of the Qur'an contains this verse?" },
+        choices, correctIndex: choices.indexOf(correct),
+        hint: "Juz' boundaries follow the 30-part division of the muṣḥaf.",
+        explanation: `${ref} is in juz' ${c.juz}.`,
+      }
+    }
+    case "listening": {
+      if (c.words.length > 10) return null
+      const next = corpus.find((x) => x.surahId === c.surahId && x.ayahNumber === c.ayahNumber + 1)
+      if (!next) return null
+      const correctTail = stripBismillahForDisplay(next.uthmani).slice(0, 80)
+      const distractors = shuffle(pool.filter((p) => p.globalNumber !== next.globalNumber && p.globalNumber !== c.globalNumber), rand)
+        .slice(0, 30).map((p) => stripBismillahForDisplay(p.text).slice(0, 80)).filter((d) => normalizeArabic(d) !== normalizeArabic(correctTail))
+      if (distractors.length < 3) return null
+      const choices = shuffle([correctTail, ...distractors.slice(0, 3)], rand)
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { ref, direction: "rtl", question: "Listen to the recitation, then choose the verse that follows it." },
+        choices, correctIndex: choices.indexOf(correctTail),
+        hint: "You may replay the audio as many times as you need.",
+        explanation: `After ${ref} comes ${c.surahId}:${c.ayahNumber + 1}.`,
+        audioRef: { surahId: c.surahId, ayahNumber: c.ayahNumber },
+      }
+    }
+    case "translationMatch": {
+      if (!c.text || c.words.length < 3) return null
+      const distractors = shuffle(pool.filter((p) => p.globalNumber !== c.globalNumber && p.translation && p.translation !== c.translation), rand)
+        .slice(0, 20).map((p) => p.translation).filter((t) => t && t !== c.translation)
+      if (distractors.length < 3) return null
+      const choices = shuffle([c.translation, ...distractors.slice(0, 3)], rand)
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { text: displayText, ref, direction: "rtl", question: "Which translation matches this verse? (Saheeh International)" },
+        choices, correctIndex: choices.indexOf(c.translation),
+        hint: "Match the key names and imagery, not just single words.",
+        explanation: `${ref}: “${c.translation.slice(0, 140)}”`,
+      }
+    }
+    case "tajweed":
+    case "dailyReview": {
+      if (kind === "tajweed") return await tajweedQuestion(rand)
+      // dailyReview is composed by the route from personal hifz data
+      return null
+    }
+    default:
+      return null
+  }
+}
+
+async function tajweedQuestion(rand: () => number): Promise<QuizQuestion | null> {
+  const { db } = await import("@/lib/db")
+  const lessons = await db.tajweedLesson.findMany({ where: { isPublished: true }, select: { id: true, contentJson: true, title: true } })
+  const questions: QuizQuestion[] = []
+  for (const l of lessons as unknown as { id: string; contentJson: string; title: string }[]) {
+    try {
+      const content = JSON.parse(l.contentJson) as { assessment?: { question: string; options: string[]; correctIndex: number; explanation: string }[] }
+      for (const a of content.assessment ?? []) {
+        if (a.options.length >= 3 && a.correctIndex >= 0 && a.correctIndex < a.options.length) {
+          questions.push({
+            id: qid("tajweed"), kind: "tajweed", surahId: 0, ayahNumber: 0,
+            prompt: { question: a.question, source: l.title },
+            choices: a.options, correctIndex: a.correctIndex,
+            hint: "Recall the rule's definition and its signature sound.",
+            explanation: a.explanation,
+          })
+        }
+      }
+    } catch { /* skip malformed lesson */ }
+  }
+  if (!questions.length) return null
+  return questions[Math.floor(rand() * questions.length)]
+}
+
+/** Daily review quiz: questions from the learner's own hifz passages. */
+export async function generateDailyReview(userId: string, count = 8): Promise<{ questions: QuizQuestion[]; source: string }> {
+  const { db } = await import("@/lib/db")
+  const passages = await db.hifzPassage.findMany({ where: { userId }, orderBy: { dueDate: "asc" }, take: 12 })
+  const corpus = await getCorpus()
+  const rand = rng(Math.floor(Math.random() * 2 ** 31))
+  const questions: QuizQuestion[] = []
+  if (!passages.length) {
+    const starter = [1, 112, 113, 114].flatMap((s) => corpus.filter((c) => c.surahId === s))
+    for (let i = 0; i < Math.min(count, 6); i++) {
+      const c = starter[Math.floor(rand() * starter.length)]
+      const q = await buildQuestion(i % 2 === 0 ? "nextWord" : "completeAyah", toCandidate(c), starter.map(toCandidate), { kind: "mixed", scope: "all", difficulty: "beginner", count, guest: true }, rand)
+      if (q) questions.push(q)
+    }
+    return { questions, source: "starter (no hifz passages yet — a gentle warm-up from short surahs)" }
+  }
+  const cand = passages.flatMap((p) => corpus.filter((c) => c.surahId === p.surahId && c.ayahNumber >= p.fromAyah && c.ayahNumber <= p.toAyah)).map(toCandidate)
+  let guard = 0
+  while (questions.length < count && guard < count * 10) {
+    guard += 1
+    const c = cand[Math.floor(rand() * cand.length)]
+    if (!c) break
+    const kinds: QuizKind[] = ["nextWord", "completeAyah", "missingWord", "nextAyah", "arrangeWords"]
+    const q = await buildQuestion(kinds[questions.length % kinds.length], c, cand, { kind: "mixed", scope: "all", difficulty: "intermediate", count, guest: false }, rand)
+    if (q) questions.push(q)
+  }
+  return { questions, source: "your own hifz passages" }
+}

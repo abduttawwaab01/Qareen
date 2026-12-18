@@ -1,0 +1,597 @@
+'use client'
+
+// Surah reader — verified Uthmani text, per-ayah actions, persistent audio sync,
+// bookmarks/notes, reader settings, tafsir panel, distraction-free mode.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from '../router'
+import { apiGet, apiPost, apiPatch, useApiData } from '../api'
+import { useSession, usePlayer, audioUrlFor, type Track } from '../store'
+import { Arabic, BismillahHeader, Spinner, copyAyahToClipboard, useFocusRef } from '../ui'
+import {
+  TajweedAyahText, RulesChipsRow, TajweedRuleDetailBody, TajweedLegendBody, TajweedWordBody,
+  useTajweedMarkup, ayahSegments, type TajweedWord,
+} from '../TajweedReader'
+import { TAJWEED_RULES, TAJWEED_RULE_LIST, rulesInSegments, type TajweedRule } from '@/lib/tajweed-markup'
+import { setPendingVerse } from '../pendingShare'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
+import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+
+type Ayah = {
+  number: number; globalNumber: number; juz: number; page: number; hizbQuarter: number; manzil: number
+  sajda: boolean; bismillahSplit: boolean
+  uthmani: string; translation: string | null; transliteration: string | null
+  bookmarked: boolean; note: string | null
+}
+type SurahData = {
+  surah: { id: number; nameArabic: string; nameEnglish: string; nameTranslation: string; revelationType: string; ayahCount: number; pageStart: number }
+  ayat: Ayah[]
+  focus: number | null
+}
+
+const FONTS = [
+  { key: 'scheherazade', label: 'Scheherazade New' },
+  { key: 'amiri', label: 'Amiri' },
+  { key: 'amiri-quran', label: 'Amiri Quran' },
+]
+
+type TajSheetState =
+  | { type: 'rule'; rule: TajweedRule; count?: number }
+  | { type: 'legend' }
+  | { type: 'word'; word: TajweedWord }
+
+export default function Reader({ surahId, focusAyah }: { surahId: number; focusAyah?: number }) {
+  const { navigate } = useRouter()
+  const { user, prefs, savePrefs } = useSession()
+  const player = usePlayer()
+  const { data, loading, error, refetch } = useApiData<SurahData>(`/quran/surah/${surahId}`)
+  const [tafsirFor, setTafsirFor] = useState<Ayah | null>(null)
+  const [tafsir, setTafsir] = useState<{ text: string | null; note?: string; attribution?: string } | null>(null)
+  const [tafsirLoading, setTafsirLoading] = useState(false)
+  const [noteFor, setNoteFor] = useState<Ayah | null>(null)
+  const [noteDraft, setNoteDraft] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [zen, setZen] = useState(false)
+  const [repetition, setRepetition] = useState(3)
+  const lastPosSaved = useRef(0)
+
+  // tajweed: surah markup, global pref + per-verse toggles + info sheet
+  const taj = useTajweedMarkup(surahId)
+  const [verseTaj, setVerseTaj] = useState<Set<number>>(() => new Set())
+  const [tajSheet, setTajSheet] = useState<TajSheetState | null>(null)
+  const [shareFor, setShareFor] = useState<Ayah | null>(null)
+  const tajHintShown = useRef(false)
+
+  // focus + last-read
+  const focusRefCb = useCallback((el: HTMLDivElement | null) => {
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [])
+  const [focusedAyah, setFocusedAyah] = useState<number | null>(null)
+  useEffect(() => {
+    if (data && focusAyah && focusAyah >= 1 && focusAyah <= data.surah.ayahCount) setFocusedAyah(focusAyah)
+  }, [data, focusAyah])
+
+  // save last read on open (authed only)
+  useEffect(() => {
+    if (data && user) {
+      const pos = focusedAyah ?? 1
+      apiPost('/progress/reading', { surahId, ayahNumber: pos }).catch(() => {})
+      lastPosSaved.current = pos
+    }
+  }, [surahId, focusedAyah, user])
+
+  // log reading activity (debounced on ayah visibility)
+  useEffect(() => {
+    if (!user || !data) return
+    const timer = setTimeout(() => {
+      apiPatch('/progress/reading', { ayahRead: Math.min(10, Math.ceil(data.surah.ayahCount / 6)), minutesRead: 1 }).catch(() => {})
+    }, 15000)
+    return () => clearTimeout(timer)
+  }, [surahId, user])
+
+  // current audio focus highlight
+  const currentTrack = player.queue[player.index]
+
+  const tracksForSurah = useMemo<Track[]>(() => {
+    if (!data) return []
+    return data.ayat.map((a) => ({ surahId: data.surah.id, ayahNumber: a.number, label: `${data.surah.nameEnglish} ${data.surah.id}:${a.number}` }))
+  }, [data])
+
+  function playFrom(ayahNumber: number) {
+    const startIdx = Math.max(0, tracksForSurah.findIndex((t) => t.ayahNumber === ayahNumber))
+    if (prefs.recitationMode === 'ayah') {
+      player.playTracks([tracksForSurah[startIdx]], 0)
+    } else {
+      player.playTracks(tracksForSurah.slice(startIdx), 0)
+    }
+  }
+
+  async function toggleBookmark(a: Ayah) {
+    if (!user) {
+      toast('Sign in to save bookmarks', { description: 'It only takes a moment — your place is then remembered everywhere.' })
+      navigate('/auth/signin')
+      return
+    }
+    try {
+      const res = await apiPost<{ bookmarked: boolean }>('/bookmarks', { surahId, ayahNumber: a.number })
+      toast.success(res.bookmarked ? 'Bookmark saved' : 'Bookmark removed')
+      refetch()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed')
+    }
+  }
+
+  async function openTafsir(a: Ayah) {
+    setTafsirFor(a)
+    setTafsir(null)
+    setTafsirLoading(true)
+    try {
+      const res = await apiGet<{ text: string | null; note?: string; attribution?: string }>(`/tafsir?surah=${surahId}&ayah=${a.number}`)
+      setTafsir(res)
+    } catch {
+      setTafsir({ text: null, note: 'Tafsir could not be fetched right now.' })
+    } finally {
+      setTafsirLoading(false)
+    }
+  }
+
+  async function saveNote() {
+    if (!noteFor) return
+    if (!user) {
+      toast('Sign in to keep notes', { description: 'Notes are private to your account.' })
+      navigate('/auth/signin')
+      return
+    }
+    if (!noteDraft.trim()) return
+    try {
+      await apiPost('/notes', { surahId, ayahNumber: noteFor.number, body: noteDraft })
+      toast.success('Reflection saved')
+      setNoteFor(null)
+      refetch()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed')
+    }
+  }
+
+  function shareExternal(a: Ayah) {
+    const url = `${window.location.origin}/#/quran/${surahId}?ayah=${a.number}`
+    const text = `${a.uthmani}\n\n— ${data?.surah.nameEnglish} ${surahId}:${a.number} · Saheeh Int'l: ${a.translation ?? ''}\n${url}`
+    if (navigator.share) {
+      navigator.share({ title: `Qur'an ${surahId}:${a.number}`, text }).catch(() => {})
+    } else {
+      void navigator.clipboard.writeText(text)
+      toast.success('Ayah + link copied (with attribution)')
+    }
+  }
+
+  function shareToCommunity(a: Ayah) {
+    const display = a.bismillahSplit ? a.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : a.uthmani
+    setPendingVerse({
+      surahId,
+      surahName: data?.surah.nameEnglish ?? `Surah ${surahId}`,
+      ayahNumber: a.number,
+      arabic: display,
+      translation: a.translation ?? '',
+    })
+    setShareFor(null)
+    navigate('/community')
+    toast('Verse attached', { description: 'Write your reflection or record your recitation, then share.' })
+  }
+
+  function toggleVerseTaj(n: number) {
+    setVerseTaj((prev) => {
+      const s = new Set(prev)
+      if (s.has(n)) s.delete(n)
+      else s.add(n)
+      return s
+    })
+  }
+
+  // one-time hint when tajweed colouring is switched on
+  useEffect(() => {
+    if (prefs.tajweed && !tajHintShown.current) {
+      tajHintShown.current = true
+      toast('Tajweed colouring on', { description: 'Colours follow the printed mushaf — tap any coloured word to see its rule.' })
+    }
+  }, [prefs.tajweed])
+
+  if (loading) return <Spinner />
+  if (error || !data) return <div className="p-6 text-destructive text-sm">{error ?? 'Not found'}</div>
+
+  const s = data.surah
+  const readerBg = zen ? prefs.readerTheme : 'ivory'
+  const showChrome = !zen
+
+  return (
+    <div className={cn('pb-40 min-h-screen', readerBg === 'parchment' && 'reader-parchment', readerBg === 'night' && 'reader-night')}>
+      {/* header */}
+      {showChrome && (
+        <div className="sticky top-14 z-20 bg-background/90 backdrop-blur border-b">
+          <div className="max-w-3xl mx-auto px-4 py-2.5 flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/quran')} aria-label="Back to surah index">←</Button>
+            <div className="flex-1 min-w-0">
+              <div className="font-medium truncate text-sm">
+                {s.id}. {s.nameEnglish} <span className="text-muted-foreground">· {s.nameTranslation}</span>
+              </div>
+              <div className="text-[10px] text-muted-foreground">{s.revelationType} · {s.ayahCount} ayat · starts p.{s.pageStart}</div>
+            </div>
+            <button
+              onClick={() => savePrefs({ tajweed: !prefs.tajweed })}
+              className={cn(
+                'rounded-full px-2.5 py-1 text-xs border transition-colors shrink-0',
+                prefs.tajweed ? 'bg-primary text-primary-foreground border-primary font-medium' : 'text-muted-foreground hover:bg-muted/60',
+              )}
+              aria-pressed={prefs.tajweed}
+              aria-label="Toggle tajweed colouring for the whole surah"
+              title="Tajweed colouring"
+            >
+              Tajweed
+            </button>
+            <Button variant="ghost" size="sm" onClick={() => setZen(true)} aria-label="Distraction-free reading">Focus</Button>
+            <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="sm" aria-label="Reader settings">Aa</Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-80">
+                <SheetHeader><SheetTitle className="text-base">Reader settings</SheetTitle></SheetHeader>
+                <div className="space-y-5 px-4 pb-8">
+                  <div>
+                    <Label className="text-xs">Arabic font</Label>
+                    <Select value={prefs.arabicFont} onValueChange={(v) => savePrefs({ arabicFont: v as 'scheherazade' | 'amiri' | 'amiri-quran' })}>
+                      <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {FONTS.map((f) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Arabic size · {prefs.arabicFontSize}px</Label>
+                    <Slider className="mt-2" value={[prefs.arabicFontSize]} min={22} max={56} step={2} onValueChange={(v) => savePrefs({ arabicFontSize: v[0] })} />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Line spacing · {prefs.arabicLineHeight}%</Label>
+                    <Slider className="mt-2" value={[prefs.arabicLineHeight]} min={160} max={260} step={10} onValueChange={(v) => savePrefs({ arabicLineHeight: v[0] })} />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs">Show translation</Label>
+                    <Switch checked={prefs.showTranslation} onCheckedChange={(v) => savePrefs({ showTranslation: v })} />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs">Show transliteration</Label>
+                    <Switch checked={prefs.showTransliteration} onCheckedChange={(v) => savePrefs({ showTransliteration: v })} />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs">Tajweed colouring</Label>
+                    <Switch checked={prefs.tajweed} onCheckedChange={(v) => savePrefs({ tajweed: v })} />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground -mt-3">
+                    Colour every letter by its recitation rule (all 6,236 ayat) and tap any word to see the rule that governs it.
+                  </p>
+                  <Button variant="outline" size="sm" className="w-full" onClick={() => { setSettingsOpen(false); setTajSheet({ type: 'legend' }) }}>
+                    Open tajweed legend (rules &amp; colours)
+                  </Button>
+                  <div>
+                    <Label className="text-xs">Recitation mode</Label>
+                    <Select value={prefs.recitationMode} onValueChange={(v) => savePrefs({ recitationMode: v as 'continuous' | 'ayah' })}>
+                      <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="continuous">Continuous (whole surah)</SelectItem>
+                        <SelectItem value="ayah">Ayah by ayah</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Reading theme</Label>
+                    <Select value={prefs.readerTheme} onValueChange={(v) => savePrefs({ readerTheme: v as 'ivory' | 'parchment' | 'night' })}>
+                      <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ivory">Ivory</SelectItem>
+                        <SelectItem value="parchment">Parchment</SelectItem>
+                        <SelectItem value="night">Night green</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Word-by-word display is unavailable in this build (no verified alignment dataset yet).
+                  </p>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+        </div>
+      )}
+      {zen && (
+        <button onClick={() => setZen(false)} className="fixed top-3 right-3 z-30 text-xs rounded-full bg-background/80 border px-3 py-1.5" aria-label="Exit focus mode">
+          Exit focus
+        </button>
+      )}
+
+      <div className={cn('max-w-3xl mx-auto px-4', zen && 'pt-12')}>
+        {/* surah heading */}
+        <div className="text-center pt-6 pb-2">
+          <div className="inline-block rounded-2xl border border-primary/25 bg-card px-8 py-4">
+            <div dir="rtl" className="font-scheherazade text-2xl text-primary">{s.nameArabic}</div>
+            <div className="text-sm mt-1 font-medium">{s.nameEnglish}</div>
+            <div className="text-xs text-muted-foreground">{s.nameTranslation} · {s.revelationType}</div>
+          </div>
+        </div>
+        {s.id !== 1 && s.id !== 9 && <BismillahHeader />}
+
+        {/* global tajweed banner: one legend entry point for the whole surah */}
+        {prefs.tajweed && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/40 bg-gold/[0.05] px-3 py-2 mb-2">
+            <span className="text-xs text-muted-foreground">
+              Tajweed colouring is on — tap any coloured word to see the rule that governs it.
+            </span>
+            <button
+              onClick={() => setTajSheet({ type: 'legend' })}
+              className="rounded-full border border-dashed px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-muted/60 transition-colors"
+            >
+              All rules &amp; colours
+            </button>
+          </div>
+        )}
+
+        {/* ayat */}
+        <div className="space-y-3 mt-2">
+          {data.ayat.map((a) => {
+            const isPlaying = currentTrack && currentTrack.surahId === surahId && currentTrack.ayahNumber === a.number
+            const displayText = a.bismillahSplit ? a.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : a.uthmani
+            const tajOn = prefs.tajweed || verseTaj.has(a.number)
+            const tajSegs = tajOn ? ayahSegments(taj.markup, surahId, a.number, a.bismillahSplit) : null
+            return (
+              <div
+                key={a.number}
+                ref={focusedAyah === a.number ? focusRefCb : undefined}
+                className={cn(
+                  'rounded-2xl border transition-colors',
+                  isPlaying ? 'border-primary bg-accent/60 animate-pulse-none' : 'border-border/60 bg-card',
+                )}
+                data-ayah={a.number}
+              >
+                <div className="p-4 sm:p-5">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className={cn('h-7 w-7 rounded-full border text-[11px] flex items-center justify-center', isPlaying ? 'bg-primary text-primary-foreground border-primary' : 'border-gold/60 text-gold-foreground text-gold')}>
+                        {a.number}
+                      </span>
+                      {a.sajda && <Badge className="bg-gold text-gold-foreground text-[10px]">Sajda</Badge>}
+                      <span className="text-[10px] text-muted-foreground">Juz {a.juz} · p.{a.page}</span>
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                      <IconBtn label={`Play from ayah ${a.number}`} onClick={() => playFrom(a.number)}>▶</IconBtn>
+                      <IconBtn label={`Bookmark ayah ${a.number}`} active={a.bookmarked} onClick={() => toggleBookmark(a)}>{a.bookmarked ? '★' : '☆'}</IconBtn>
+                      <IconBtn label={`Note on ayah ${a.number}`} active={!!a.note} onClick={() => { setNoteFor(a); setNoteDraft(a.note ?? '') }}>✎</IconBtn>
+                      <IconBtn label={`Tafsir of ayah ${a.number}`} onClick={() => openTafsir(a)}>ت</IconBtn>
+                      <button
+                        onClick={() => toggleVerseTaj(a.number)}
+                        aria-label={`Tajweed colouring for ayah ${a.number}`}
+                        aria-pressed={verseTaj.has(a.number)}
+                        title="Tajweed colouring for this ayah"
+                        className={cn(
+                          'h-8 w-8 rounded-full flex items-center justify-center transition-colors',
+                          verseTaj.has(a.number) ? 'bg-primary text-primary-foreground' : 'hover:bg-accent text-muted-foreground',
+                        )}
+                      >
+                        <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ background: verseTaj.has(a.number) ? 'currentColor' : 'var(--tj-g)' }} />
+                      </button>
+                      <IconBtn label={`Share ayah ${a.number}`} onClick={() => setShareFor(a)}>↗</IconBtn>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    {tajOn ? (
+                      <TajweedAyahText
+                        markup={taj.markup}
+                        ayahNumber={a.number}
+                        bismillahSplit={a.bismillahSplit}
+                        fallbackText={displayText}
+                        onWordTap={(w) => setTajSheet({ type: 'word', word: w })}
+                      />
+                    ) : (
+                      <Arabic text={displayText} />
+                    )}
+                  </div>
+                  {tajOn && !prefs.tajweed && tajSegs && (
+                    <>
+                      <RulesChipsRow
+                        segs={tajSegs}
+                        onPick={(rule) => setTajSheet({ type: 'rule', rule, count: rulesInSegments(tajSegs).find((r) => r.rule === rule)?.count })}
+                        onLegend={() => setTajSheet({ type: 'legend' })}
+                      />
+                      <p className="mt-1 text-[10px] text-muted-foreground">Tap any coloured word to see its rule · this ayah only</p>
+                    </>
+                  )}
+                  {prefs.showTransliteration && a.transliteration && (
+                    <p className="mt-3 text-xs italic text-muted-foreground leading-relaxed">{a.transliteration}</p>
+                  )}
+                  {prefs.showTranslation && a.translation && (
+                    <p className="mt-3 text-sm text-muted-foreground leading-relaxed border-t pt-3">
+                      <span className="text-[10px] uppercase tracking-wide text-gold mr-1.5">Saheeh Int&apos;l</span>
+                      {a.translation}
+                    </p>
+                  )}
+                  {a.note && (
+                    <p className="mt-3 text-xs bg-accent/50 rounded-lg p-2.5">
+                      <span className="font-medium">Your note: </span>{a.note}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {/* prev / next surah */}
+        <div className="flex justify-between mt-6 mb-10">
+          <Button variant="outline" size="sm" disabled={s.id <= 1} onClick={() => navigate(`/quran/${s.id - 1}`)}>← {s.id > 1 ? s.id - 1 : ''}</Button>
+          <Button variant="outline" size="sm" disabled={s.id >= 114} onClick={() => navigate(`/quran/${s.id + 1}`)}>{s.id < 114 ? s.id + 1 : ''} →</Button>
+        </div>
+      </div>
+
+      {/* floating repeat control (authed: also add to hifz) */}
+      <div className="fixed bottom-36 sm:bottom-24 right-4 z-30 flex flex-col gap-2">
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button size="sm" variant="outline" className="rounded-full shadow-md bg-background" aria-label="Repeat settings">⟳ Repeat</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-xs rounded-2xl">
+            <DialogHeader><DialogTitle className="text-base">Repeat ayah</DialogTitle></DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label className="text-xs">Repetitions · {repetition}×</Label>
+                <Slider className="mt-2" value={[repetition]} min={1} max={20} step={1} onValueChange={(v) => setRepetition(v[0])} />
+              </div>
+              <Button
+                className="w-full"
+                onClick={() => {
+                  const start = focusAyah ?? 1
+                  const t = tracksForSurah.find((x) => x.ayahNumber === start) ?? tracksForSurah[0]
+                  player.setRepeat('ayah', repetition)
+                  player.playTracks([t], 0)
+                  toast.success(`Repeating ${s.id}:${start} ${repetition}×`)
+                }}
+              >
+                Repeat current ayah
+              </Button>
+              <Button
+                className="w-full"
+                variant="outline"
+                onClick={() => {
+                  if (!user) { toast('Sign in to track this passage in Hifz'); navigate('/auth/signin'); return }
+                  const from = focusAyah ?? 1
+                  const to = Math.min(s.ayahCount, from + 2)
+                  apiPost('/hifz/passages', { surahId: s.id, fromAyah: from, toAyah: to }).then(() => {
+                    toast.success(`Added ${s.id}:${from}–${to} to Hifz tracker`)
+                  }).catch((e) => toast.error(e.message))
+                }}
+              >
+                Add 3-ayah passage to Hifz
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* tafsir sheet */}
+      <Sheet open={!!tafsirFor} onOpenChange={(o) => !o && setTafsirFor(null)}>
+        <SheetContent side="bottom" className="h-[70vh] overflow-y-auto rounded-t-3xl">
+          <SheetHeader>
+            <SheetTitle className="text-base">
+              Tafsir · {tafsirFor ? `${s.nameEnglish} ${surahId}:${tafsirFor.number}` : ''}
+            </SheetTitle>
+          </SheetHeader>
+          <div className="px-4 pb-10 space-y-4">
+            {tafsirFor && (
+              <div className="rounded-xl bg-accent/40 p-4 text-right">
+                <Arabic text={tafsirFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '')} size={Math.min(28, prefs.arabicFontSize)} />
+              </div>
+            )}
+            {tafsirLoading ? (
+              <Spinner />
+            ) : (
+              <>
+                {tafsir?.text && <p className="text-sm leading-relaxed whitespace-pre-line">{tafsir.text}</p>}
+                {tafsir?.note && <p className="text-sm text-muted-foreground">{tafsir.note}</p>}
+                <p className="text-[10px] text-muted-foreground border-t pt-3">{tafsir?.attribution}</p>
+                <p className="text-[10px] text-muted-foreground">
+                  Tafsir is an interpretation — clearly distinct from the Qur&apos;anic text above.
+                </p>
+              </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* tajweed info sheet: rule detail / legend / word */}
+      <Sheet open={!!tajSheet} onOpenChange={(o) => !o && setTajSheet(null)}>
+        <SheetContent side="bottom" className="h-[78vh] overflow-y-auto rounded-t-3xl">
+          <SheetHeader>
+            <SheetTitle className="text-base">
+              {tajSheet?.type === 'rule'
+                ? `Tajweed rule · ${TAJWEED_RULES[tajSheet.rule].name}`
+                : tajSheet?.type === 'word'
+                  ? 'Tajweed in this word'
+                  : `Tajweed rules & colours (${TAJWEED_RULE_LIST.length} rules)`}
+            </SheetTitle>
+          </SheetHeader>
+          {tajSheet?.type === 'rule' && <TajweedRuleDetailBody rule={tajSheet.rule} count={tajSheet.count} />}
+          {tajSheet?.type === 'legend' && <TajweedLegendBody onPick={(rule) => setTajSheet({ type: 'rule', rule })} />}
+          {tajSheet?.type === 'word' && <TajweedWordBody word={tajSheet.word} onPick={(rule) => setTajSheet({ type: 'rule', rule })} />}
+        </SheetContent>
+      </Sheet>
+
+      {/* share dialog — to the community or outside the app */}
+      <Dialog open={!!shareFor} onOpenChange={(o) => !o && setShareFor(null)}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">Share {s.id}:{shareFor?.number}</DialogTitle>
+          </DialogHeader>
+          {shareFor && (
+            <div dir="rtl" className="rounded-xl bg-accent/40 p-3 text-right">
+              <Arabic text={shareFor.bismillahSplit ? shareFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : shareFor.uthmani} size={Math.min(26, prefs.arabicFontSize)} />
+            </div>
+          )}
+          <div className="space-y-2">
+            <Button className="w-full" onClick={() => shareFor && shareToCommunity(shareFor)}>
+              🤝 Share to the community with my words or recitation
+            </Button>
+            <p className="text-[11px] text-muted-foreground px-1">
+              The verse is attached to your post — add a written reflection, or record your own recitation of it, and share both.
+            </p>
+            <Button variant="outline" className="w-full" onClick={() => { if (shareFor) shareExternal(shareFor); setShareFor(null) }}>
+              ↗ Share outside the app (text + link)
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={() => {
+                if (!shareFor) return
+                copyAyahToClipboard(`${data?.surah.nameEnglish ?? 'Qur\'an'} ${surahId}`, `${surahId}:${shareFor.number}`, shareFor.uthmani, shareFor.translation ?? undefined)
+                setShareFor(null)
+                toast.success('Copied with source attribution')
+              }}
+            >
+              ⧉ Copy text with attribution
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* note dialog */}
+      <Dialog open={!!noteFor} onOpenChange={(o) => !o && setNoteFor(null)}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">{noteFor?.note ? 'Edit' : 'New'} reflection · {s.id}:{noteFor?.number}</DialogTitle>
+          </DialogHeader>
+          <Textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} rows={5} placeholder="A personal reflection, a connection, a du'a…" />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setNoteFor(null)}>Cancel</Button>
+            <Button onClick={saveNote}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function IconBtn({ children, label, onClick, active }: { children: React.ReactNode; label: string; onClick: () => void; active?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={cn('h-8 w-8 rounded-full text-xs flex items-center justify-center transition-colors', active ? 'bg-primary text-primary-foreground' : 'hover:bg-accent text-muted-foreground')}
+    >
+      {children}
+    </button>
+  )
+}

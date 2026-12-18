@@ -1,0 +1,79 @@
+import { NextRequest } from "next/server"
+import { db } from "@/lib/db"
+import { requireUser } from "@/lib/auth"
+import { fail, handleError, ok, readJson } from "@/lib/server-utils"
+
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const passages = await db.hifzPassage.findMany({ where: { userId: user.id }, orderBy: { dueDate: "asc" } })
+    return ok({ passages })
+  } catch (err) {
+    return handleError(err)
+  }
+}
+
+/** Add an ad-hoc passage (e.g. favorite ayah range) to the hifz tracker. */
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const body = await readJson<{ surahId: number; fromAyah: number; toAyah: number }>(req)
+    const surah = await db.surah.findUnique({ where: { id: Number(body.surahId) } })
+    if (!surah) return fail("Invalid surah")
+    const from = Math.max(1, Number(body.fromAyah) || 1)
+    const to = Math.min(surah.ayahCount, Number(body.toAyah) || from)
+    if (from > to) return fail("Invalid range")
+    const passage = await db.hifzPassage.upsert({
+      where: { userId_surahId_fromAyah_toAyah: { userId: user.id, surahId: surah.id, fromAyah: from, toAyah: to } },
+      create: { userId: user.id, surahId: surah.id, fromAyah: from, toAyah: to, status: "NEW", dueDate: new Date() },
+      update: {},
+    })
+    return ok({ passage })
+  } catch (err) {
+    return handleError(err)
+  }
+}
+
+/** Self-declare stability ("I know this passage well") — transparent override. */
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const { id, confidence } = await readJson<{ id: string; confidence?: number }>(req)
+    const passage = await db.hifzPassage.findFirst({ where: { id, userId: user.id } })
+    if (!passage) return fail("Passage not found", 404)
+    const { markStable } = await import("@/lib/srs")
+    const result = markStable({
+      ease: passage.ease,
+      intervalDays: passage.intervalDays,
+      timesReviewed: passage.timesReviewed,
+      lapseCount: passage.lapseCount,
+      confidence: confidence ?? passage.confidence,
+    })
+    const updated = await db.hifzPassage.update({
+      where: { id: passage.id },
+      data: {
+        status: "STABLE",
+        needsRevision: false,
+        ease: result.ease,
+        intervalDays: result.intervalDays,
+        dueDate: result.dueDate,
+        lastReviewedAt: new Date(),
+        confidence: Math.max(1, Math.min(5, Math.round(confidence ?? passage.confidence))),
+      },
+    })
+    return ok({ passage: updated })
+  } catch (err) {
+    return handleError(err)
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const { id } = await readJson<{ id: string }>(req)
+    await db.hifzPassage.deleteMany({ where: { id, userId: user.id } })
+    return ok({ removed: true })
+  } catch (err) {
+    return handleError(err)
+  }
+}

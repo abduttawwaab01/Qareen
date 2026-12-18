@@ -1,0 +1,74 @@
+{
+  "id": "app.qareen.quran",
+  "name": "Qareen — Your Companion in Qur'an Learning",
+  "short_name": "Qareen",
+  "description": "Read, listen, memorize and understand the Qur'an. Offline-first Reading Academy: tajweed-colored mushaf, English Tafsir Ibn Kathir, 25 translations, 570+ reciters, memorization engine.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
+  "orientation": "portrait",
+  "background_color": "#FAF9F4",
+  "theme_color": "#046A38",
+  "lang": "en",
+  "dir": "auto",
+  "categories": [
+    "education",
+    "books",
+    "lifestyle"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Read the Qur'an",
+      "short_name": "Read",
+      "url": "./#/surah"
+    },
+    {
+      "name": "Memorize",
+      "short_name": "Hifz",
+      "url": "./#/hifz"
+    },
+    {
+      "name": "Quiz",
+      "short_name": "Quiz",
+      "url": "./#/quiz"
+    },
+    {
+      "name": "Tajweed Academy",
+      "short_name": "Tajweed",
+      "url": "./#/tajweed"
+    },
+    {
+      "name": "Reviews due",
+      "short_name": "Review",
+      "url": "./#/review"
+    }
+  ]
+}

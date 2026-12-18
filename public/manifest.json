@@ -1,0 +1,17 @@
+{
+  "name": "Qareen — Your Companion in Qur'an Learning",
+  "short_name": "Qareen",
+  "description": "Read, listen, memorize, and understand the Holy Qur'an with verified Uthmani text, recitations, Tajweed Academy, and smart revision.",
+  "start_url": "/#/dashboard",
+  "display": "standalone",
+  "background_color": "#FAF9F4",
+  "theme_color": "#046A38",
+  "icons": [
+    { "src": "/qareen-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Read the Qur'an", "url": "/#/quran" },
+    { "name": "Hifz dashboard", "url": "/#/hifz" },
+    { "name": "Tajweed Academy", "url": "/#/tajweed" }
+  ]
+}
