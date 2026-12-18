@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Slider } from '@/components/ui/slider'
@@ -235,6 +236,8 @@ export function Settings() {
         <Button size="sm" variant="outline" onClick={() => navigate('/feedback')}>✉ Send feedback to the admin</Button>
       </CardContent></Card>
 
+      <QuotaRequestCard />
+
       <Card className="rounded-2xl"><CardContent className="p-4 space-y-4">
         <div className="text-sm font-medium">Appearance</div>
         <div className="flex items-center justify-between">
@@ -319,6 +322,39 @@ export function Settings() {
         </div>
       </CardContent></Card>
     </div>
+  )
+}
+
+function QuotaRequestCard() {
+  const [reason, setReason] = useState('')
+  const [requestedMb, setRequestedMb] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit() {
+    setBusy(true)
+    try {
+      await apiPost('/quota-requests', { reason: reason.trim(), requestedMb: requestedMb ? Number(requestedMb) : undefined })
+      toast.success('Request sent to the super admin — they will review it')
+      setReason(''); setRequestedMb('')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not send the request')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+      <div>
+        <div className="text-sm font-medium">Need more time or upload space?</div>
+        <div className="text-xs text-muted-foreground">Posts last up to 72 hours and uploads are capped. Ask the super admin for a custom allowance — the app stays free either way.</div>
+      </div>
+      <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Tell the super admin what you need and why" />
+      <div className="flex items-center gap-2">
+        <Input inputMode="numeric" value={requestedMb} onChange={(e) => setRequestedMb(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Extra MB (optional)" className="w-40" />
+        <Button size="sm" onClick={submit} disabled={busy || reason.trim().length < 10}>{busy ? 'Sending…' : 'Request allowance'}</Button>
+      </div>
+    </CardContent></Card>
   )
 }
 

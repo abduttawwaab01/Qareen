@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { audioUrlFor, usePlayer } from '../store'
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip } from 'recharts'
+import { SponsoredCard } from '../SponsoredCard'
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -114,6 +115,8 @@ export default function Dashboard() {
           ))}
         </div>
       )}
+
+      <SponsoredCard placement="DASHBOARD" />
 
       {/* daily rings */}
       {s.gamificationEnabled && (

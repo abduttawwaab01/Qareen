@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -20,6 +21,7 @@ import { useRouter } from '../router'
 import { ADMIN_NAME, ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import { takePendingRecitation, takePendingVerse, type PendingVerse } from '../pendingShare'
 import { hrefFor } from '../router'
+import { SponsoredCard } from '../SponsoredCard'
 
 // ─────────── types ───────────
 
@@ -35,6 +37,7 @@ export type FeedPost = {
   status: string
   allowFeedback: 'off' | 'members' | 'teachers'
   media: { id: string; kind: 'audio' | 'video' | 'image'; mimeType: string; sizeBytes: number } | null
+  embed: { url: string; provider: string | null; type: string | null; sourceUrl: string | null } | null
   commentsCount: number
   author: string
   authorRole: string
@@ -53,7 +56,7 @@ export type VerseMeta = {
   translation?: string
 }
 
-type FeedData = { posts: FeedPost[]; maxHoursUser: number; admin: boolean }
+type FeedData = { posts: FeedPost[]; maxHoursUser: number; maxUploadMb: number; maxActiveUploads: number; embedsEnabled: boolean; superAdminEmail: string; admin: boolean }
 type LeaderRow = { rank: number; id: string; name: string; role: string; xp: number; streak: number; ayatCovered: number; stablePassages: number }
 type CommentRow = { id: string; body: string; kind: 'comment' | 'correction'; createdAt: string; author: string; authorRole: string; authorId: string; mine: boolean }
 type CommentsData = { comments: CommentRow[]; canComment: boolean; allowFeedback: string }
@@ -67,7 +70,7 @@ const KIND_LABEL: Record<string, string> = {
   recitation: 'Recitation',
 }
 
-const MAX_MEDIA_BYTES = 15 * 1024 * 1024
+const PROVIDER_LABEL: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram', x: 'X' }
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -150,7 +153,10 @@ export default function Community() {
         <Badge variant="outline" className="text-[10px]">Free · {user.role === 'ADMIN' ? 'admin view' : 'member'}</Badge>
       </div>
 
-      <AdabCard maxHours={feed.data?.maxHoursUser ?? 72} />
+      <AdabCard
+        maxHours={feed.data?.maxHoursUser ?? 72}
+        contactEmail={feed.data?.superAdminEmail ?? 'admin@skoolar.org'}
+      />
 
       <div className="flex gap-1.5">
         <button
@@ -169,7 +175,17 @@ export default function Community() {
 
       {tab === 'feed' ? (
         <>
-          <Composer onPosted={() => feed.refetch()} admin={user.role === 'ADMIN'} myRole={user.role} />
+          <SponsoredCard placement="FEED" />
+          <Composer
+            onPosted={() => feed.refetch()}
+            admin={user.role === 'ADMIN'}
+            myRole={user.role}
+            maxHours={feed.data?.maxHoursUser ?? 72}
+            maxUploadMb={feed.data?.maxUploadMb ?? 15}
+            maxActiveUploads={feed.data?.maxActiveUploads ?? 1}
+            embedsEnabled={feed.data?.embedsEnabled ?? true}
+            contactEmail={feed.data?.superAdminEmail ?? 'admin@skoolar.org'}
+          />
           {feed.loading && !feed.data ? (
             <Spinner />
           ) : feed.error ? (
@@ -179,14 +195,20 @@ export default function Community() {
               {feed.data?.posts.length === 0 && (
                 <EmptyState title="A quiet space, for now" hint="Be the first to share a recitation, a gentle reflection or a milestone." />
               )}
-              {feed.data?.posts.map((p) => (
-                <PostCard key={p.id} post={p} tick={tick} admin={feed.data?.admin ?? false} myRole={user.role} onChange={() => feed.refetch()} />
+              {feed.data?.posts.map((p, i) => (
+                <div key={p.id} className="space-y-3">
+                  <PostCard post={p} tick={tick} admin={feed.data?.admin ?? false} myRole={user.role} onChange={() => feed.refetch()} />
+                  {i > 0 && (i + 1) % 6 === 0 && <SponsoredCard placement="FEED" />}
+                </div>
               ))}
             </div>
           )}
         </>
       ) : (
-        <Leaderboard data={leaders} />
+        <>
+          <SponsoredCard placement="LEADERBOARD" />
+          <Leaderboard data={leaders} />
+        </>
       )}
     </div>
   )
@@ -194,7 +216,7 @@ export default function Community() {
 
 // ─────────── adab & admin contact ───────────
 
-function AdabCard({ maxHours }: { maxHours: number }) {
+function AdabCard({ maxHours, contactEmail }: { maxHours: number; contactEmail: string }) {
   const [open, setOpen] = useState(false)
   return (
     <Card className="rounded-2xl border-gold/30">
@@ -208,10 +230,10 @@ function AdabCard({ maxHours }: { maxHours: number }) {
             <li>Speak gently and begin with salam — “And speak to people kindly” (Qur&apos;an 2:83).</li>
             <li>Share progress with humility and gratitude to Allah, not boasting. Sincerity over show.</li>
             <li>This space is for encouragement, not debate — “argue… in a way that is best” (16:125) belongs elsewhere.</li>
-            <li>Protect privacy: phone numbers, emails, and links are rejected automatically, and never share others&apos; information.</li>
+            <li>Protect privacy: phone numbers, emails, and links other than public video URLs are rejected automatically — never share others&apos; information.</li>
             <li>When correcting a recitation, be brief, kind, and encouraging — a private message is often more respectful than a public one.</li>
             <li>For video recitations, please observe modesty in dress and framing; audio-only is the safest choice in mixed company. The admin may remove what is inappropriate.</li>
-            <li>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you.</li>
+            <li>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you. Need longer? Contact the super admin at {contactEmail}.</li>
           </ul>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">
@@ -244,11 +266,20 @@ function pickRecorderMime(kind: 'audio' | 'video'): string | undefined {
   return undefined
 }
 
-function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: boolean; myRole: string }) {
+function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUploads, embedsEnabled, contactEmail }: {
+  onPosted: () => void
+  admin: boolean
+  myRole: string
+  maxHours: number
+  maxUploadMb: number
+  maxActiveUploads: number
+  embedsEnabled: boolean
+  contactEmail: string
+}) {
   const [body, setBody] = useState('')
   const [kind, setKind] = useState('post')
-  const [preset, setPreset] = useState<'24' | '48' | 'custom'>('24')
-  const [customHours, setCustomHours] = useState('24')
+  const [durationHours, setDurationHours] = useState('24')
+  const [embedUrl, setEmbedUrl] = useState('')
   const [allowFeedback, setAllowFeedback] = useState<'members' | 'teachers' | 'off'>('members')
   const [busy, setBusy] = useState(false)
   const max = admin && kind === 'announcement' ? 1000 : 500
@@ -298,12 +329,9 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
   }, [recording])
 
   const hours = useMemo(() => {
-    if (admin && kind === 'announcement' && preset !== 'custom') return undefined // pinned & permanent
-    if (preset === '24') return 24
-    if (preset === '48') return 48
-    const n = Math.round(Number(customHours) || 0)
-    return n
-  }, [admin, kind, preset, customHours])
+    if (admin && kind === 'announcement') return undefined // pinned & permanent
+    return Math.max(1, Math.min(maxHours, Math.round(Number(durationHours) || 24)))
+  }, [admin, kind, durationHours, maxHours])
 
   function pickMimeType(kind: 'audio' | 'video') {
     return pickRecorderMime(kind)
@@ -357,8 +385,8 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
       toast.error('Please choose an audio or video file')
       return
     }
-    if (f.size > MAX_MEDIA_BYTES) {
-      toast.error(`Recordings are limited to ${Math.round(MAX_MEDIA_BYTES / 1024 / 1024)} MB`)
+    if (f.size > maxUploadMb * 1024 * 1024) {
+      toast.error(`Attachments are limited to ${maxUploadMb} MB — contact ${contactEmail} for a larger allowance`)
       return
     }
     setMedia({ blob: f, kind: kindMatch, mimeType: f.type, source: 'upload' })
@@ -366,7 +394,7 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
   }
 
   async function post() {
-    if (!body.trim()) return
+    if (!body.trim() && !embedUrl.trim()) return
     setBusy(true)
     try {
       const fd = new FormData()
@@ -376,6 +404,7 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
       if (hours !== undefined && Number.isFinite(hours)) fd.append('hours', String(hours))
       if (verse) fd.append('meta', JSON.stringify({ verse })); else fd.append('meta', JSON.stringify({}))
       if (media) fd.append('media', media.blob, media.kind === 'video' ? 'recitation.webm' : 'recitation.webm')
+      if (embedUrl.trim()) fd.append('embedUrl', embedUrl.trim())
       const res = await fetch('/api/community/posts', { method: 'POST', body: fd, credentials: 'same-origin' })
       const out = await res.json().catch(() => ({}) as { ok?: boolean; error?: string })
       if (!res.ok || out.ok === false) throw new ApiError(out.error || 'Could not share right now', res.status)
@@ -383,6 +412,7 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
       setBody('')
       setMedia(null)
       setVerse(null)
+      setEmbedUrl('')
       onPosted()
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not share right now')
@@ -423,6 +453,20 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
           rows={3}
           aria-label="Community post"
         />
+
+        {embedsEnabled && (
+          <div className="space-y-1.5">
+            <Label className="text-xs" htmlFor="community-embed">Attach a video (YouTube, TikTok, Facebook, Instagram, X)</Label>
+            <Input
+              id="community-embed"
+              value={embedUrl}
+              onChange={(e) => setEmbedUrl(e.target.value)}
+              placeholder="https://youtube.com/watch?v=…  — pasted as a video, not a plain link"
+              className="h-9 text-xs"
+            />
+            <p className="text-[10px] text-muted-foreground">Video links may be shared many times; uploaded files are limited to {maxActiveUploads} active at once. Links inside your written reflection stay ordinary text.</p>
+          </div>
+        )}
 
         {/* recitation capture */}
         <div className="rounded-xl border bg-muted/30 p-3 space-y-2.5">
@@ -476,30 +520,21 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
             </SelectContent>
           </Select>
 
-          {!(admin && kind === 'announcement' && preset !== 'custom') && (
-            <Select value={preset} onValueChange={(v) => setPreset(v as '24' | '48' | 'custom')}>
-              <SelectTrigger className="w-44 h-8 text-xs" aria-label="How long it stays"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="24">Deletes after 24 hours</SelectItem>
-                <SelectItem value="48">Deletes after 48 hours</SelectItem>
-                <SelectItem value="custom">Custom (1–72 hours)</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-          {preset === 'custom' && (
-            <div className="flex items-center gap-1.5">
+          {admin && kind === 'announcement' ? (
+            <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">pinned · stays until removed</Badge>
+          ) : (
+            <div className="flex items-center gap-1.5" title={`Custom duration, maximum ${maxHours} hours`}>
+              <span className="text-muted-foreground">Stays for</span>
               <Input
                 inputMode="numeric"
-                value={customHours}
-                onChange={(e) => setCustomHours(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                value={durationHours}
+                onChange={(e) => setDurationHours(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                onBlur={() => setDurationHours(String(hours ?? 24))}
                 className="w-16 h-8 text-xs"
-                aria-label="Custom hours"
+                aria-label="Custom duration in hours"
               />
-              <span className="text-muted-foreground">hours {admin ? '(≤8760)' : '(1–72)'}</span>
+              <span className="text-muted-foreground">hours · max {maxHours}</span>
             </div>
-          )}
-          {admin && kind === 'announcement' && preset !== 'custom' && (
-            <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">pinned · stays until removed</Badge>
           )}
         </div>
 
@@ -519,7 +554,7 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
           <span className={`text-[11px] ${remaining < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
             {remaining < 0 ? `${-remaining} over the limit` : `${remaining} characters left`}
           </span>
-          <Button size="sm" disabled={busy || !body.trim() || remaining < 0} onClick={post}>
+          <Button size="sm" disabled={busy || (!body.trim() && !embedUrl.trim()) || remaining < 0} onClick={post}>
             {busy ? 'Sharing…' : 'Share'}
           </Button>
         </div>
@@ -527,6 +562,7 @@ function Composer({ onPosted, admin, myRole }: { onPosted: () => void; admin: bo
           {myRole === 'TEACHER' || myRole === 'ADMIN'
             ? 'As a teacher, your corrections carry a badge — keep them brief and kind.'
             : 'Members and teachers who view your recitation can comment or correct — exactly as you allow above.'}
+          {!admin && <span className="block">Need more than {maxHours} hours or extra uploads? Contact {contactEmail}.</span>}
         </p>
       </CardContent>
     </Card>
@@ -591,6 +627,7 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
           {post.authorRole === 'TEACHER' && <Badge variant="outline" className="text-[9px]">Teacher</Badge>}
           <Badge variant="outline" className="text-[10px]">{KIND_LABEL[post.kind] ?? post.kind}</Badge>
           {post.media && <Badge variant="outline" className="text-[10px]">{post.media.kind === 'video' ? '🎥' : post.media.kind === 'image' ? '🖼' : '🎙'} {fmtSize(post.media.sizeBytes)}</Badge>}
+          {post.embed && <Badge variant="outline" className="text-[10px]">▶ {PROVIDER_LABEL[post.embed.provider ?? ''] ?? 'Video'} link</Badge>}
           {typeof post.meta.verse === 'object' && post.meta.verse !== null && <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">📖 Verse</Badge>}
           {post.pinned && post.kind !== 'announcement' && <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">📌 pinned</Badge>}
           {post.status === 'HIDDEN' && <Badge variant="outline" className="text-[10px]">hidden</Badge>}
@@ -613,6 +650,25 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
             <div className="qareen-marquee whitespace-nowrap text-xs font-medium px-3 text-gold-foreground">
               {post.meta.marquee} &nbsp;&nbsp;•&nbsp;&nbsp; {post.meta.marquee} &nbsp;&nbsp;•&nbsp;&nbsp; {post.meta.marquee}
             </div>
+          </div>
+        )}
+
+        {post.embed && (
+          <div className="overflow-hidden rounded-xl border bg-black/5">
+            <iframe
+              src={post.embed.url}
+              title={`Shared ${PROVIDER_LABEL[post.embed.provider ?? ''] ?? 'video'} recitation`}
+              className="aspect-video w-full"
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+            {post.embed.sourceUrl && (
+              <div className="px-3 py-1.5 text-[10px] text-muted-foreground truncate">
+                Shared from {PROVIDER_LABEL[post.embed.provider ?? ''] ?? 'a video platform'} · this link can be shared again without using your upload slot
+              </div>
+            )}
           </div>
         )}
 

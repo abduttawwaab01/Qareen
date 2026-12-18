@@ -121,6 +121,7 @@ model User {
   passwordHash    String?
   name            String?
   role            String    @default("LEARNER") // GUEST|LEARNER|HIFZ_STUDENT|TEACHER|PARENT|ADMIN
+  isSuperAdmin    Boolean   @default(false)
   locale          String    @default("en")
   status          String    @default("ACTIVE") // ACTIVE|DELETED
   emailVerifiedAt DateTime?
@@ -498,6 +499,10 @@ model CommunityPost {
   pinned        Boolean   @default(false) // admin announcements / admin-extended posts surface first
   status        String    @default("VISIBLE") // VISIBLE | HIDDEN (admin moderation; hidden posts stay for audit, expire on schedule)
   allowFeedback String    @default("members") // off | members | teachers — author's choice of who may comment or correct
+  embedUrl      String?   // normalized embed URL (YouTube/TikTok/Facebook/etc.)
+  embedProvider String?   // youtube | tiktok | facebook | instagram | x
+  embedType     String?   // video | link
+  sourceUrl     String?   // original URL provided by user
   createdAt     DateTime  @default(now())
 
   user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -620,6 +625,69 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+}
+
+model AppSetting {
+  key       String   @id
+  valueJson String   @default("{}")
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
+model AdCampaign {
+  id          String   @id @default(cuid())
+  title       String
+  sponsorName String?
+  body        String?
+  imageUrl    String?
+  targetUrl   String?
+  placement   String   @default("FEED") // FEED | DASHBOARD | LEADERBOARD
+  status      String   @default("DRAFT") // DRAFT | ACTIVE | PAUSED
+  priority    Int      @default(0)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, placement, priority])
+}
+
+model LiveClass {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  hostName    String?
+  hostUserId  String?
+  provider    String   @default("jitsi") // jitsi | link
+  joinUrl     String
+  embedUrl    String?
+  roomName    String?
+  startsAt    DateTime?
+  endsAt      DateTime?
+  status      String   @default("SCHEDULED") // SCHEDULED | LIVE | ENDED | CANCELLED
+  isPublic    Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, startsAt])
+}
+
+model UploadQuotaRequest {
+  id          String   @id @default(cuid())
+  userId      String
+  reason      String
+  requestedMb Int?
+  status      String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  adminNote   String?
+  createdAt   DateTime @default(now())
+  resolvedAt  DateTime?
+  resolvedBy  String?
+
+  @@index([userId, status])
+  @@index([status, createdAt])
 }
 
 model ImportJob {

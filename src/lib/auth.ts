@@ -42,6 +42,7 @@ export async function createSession(userId: string): Promise<string> {
       locale: user.locale,
       verified: !!user.emailVerifiedAt,
       sv: user.sessionVersion,
+      sa: user.isSuperAdmin,
     },
     secret: SECRET,
     salt: SESSION_COOKIE,
@@ -61,6 +62,7 @@ export type SafeUser = {
   role: string
   locale: string
   emailVerified: boolean
+  isSuperAdmin: boolean
 }
 
 export async function getSessionUser(_req: NextRequest): Promise<SafeUser | null> {
@@ -78,6 +80,7 @@ export async function getSessionUser(_req: NextRequest): Promise<SafeUser | null
       email: true,
       name: true,
       sessionVersion: true,
+      isSuperAdmin: true,
     },
   })
   if (!record || record.status !== "ACTIVE") return null
@@ -89,6 +92,7 @@ export async function getSessionUser(_req: NextRequest): Promise<SafeUser | null
     role: record.role,
     locale: record.locale,
     emailVerified: !!record.emailVerifiedAt,
+    isSuperAdmin: record.isSuperAdmin,
   }
 }
 
@@ -118,6 +122,12 @@ const ROLE_RANK: Record<string, number> = {
   TEACHER: 3,
   PARENT: 3,
   ADMIN: 9,
+}
+
+export async function requireSuperAdmin(req: NextRequest): Promise<SafeUser> {
+  const user = await requireUser(req, "ADMIN")
+  if (!user.isSuperAdmin) throw new AuthError("Super admin access required", 403)
+  return user
 }
 
 export async function requireUser(req: NextRequest, minRole?: string): Promise<SafeUser> {

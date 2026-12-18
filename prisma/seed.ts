@@ -128,23 +128,31 @@ async function main() {
   })
 
   // ── demo accounts ──
-  // Passwords come from SEED_ADMIN_PASSWORD / SEED_DEMO_PASSWORD. When unset,
-  // a random password is generated and printed once; no credentials are stored
-  // in the repository. Re-running the seed never overwrites existing passwords.
+  // Super admin defaults are set for first bootstrap; override via env in production.
+  // Re-running the seed never overwrites existing passwords.
   const { hashPassword } = await import("../src/lib/password")
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || `Admin!${crypto.randomUUID()}`
-  const demoPassword = process.env.SEED_DEMO_PASSWORD || `Demo!${crypto.randomUUID()}`
+  const superAdminEmail = (process.env.SEED_SUPERADMIN_EMAIL || "admin@skoolar.org").toLowerCase()
+  const superAdminPassword = process.env.SEED_SUPERADMIN_PASSWORD || "Successor1*"
+  const superAdminName = process.env.SEED_SUPERADMIN_NAME || "Odebunmi Tawwaab A."
+  const demoPassword = process.env.SEED_DEMO_PASSWORD || "QareenDemo!2026#Setup"
   const admin = await db.user.upsert({
-    where: { email: "admin@qareen.app" },
-    create: { email: "admin@qareen.app", name: "Qareen Administrator", role: "ADMIN", passwordHash: await hashPassword(adminPassword), emailVerifiedAt: new Date() },
-    update: { role: "ADMIN" },
+    where: { email: superAdminEmail },
+    create: {
+      email: superAdminEmail,
+      name: superAdminName,
+      role: "ADMIN",
+      isSuperAdmin: true,
+      passwordHash: await hashPassword(superAdminPassword),
+      emailVerifiedAt: new Date(),
+    },
+    update: { role: "ADMIN", isSuperAdmin: true, name: superAdminName },
   })
   const demo = await db.user.upsert({
     where: { email: "demo@qareen.app" },
     create: { email: "demo@qareen.app", name: "Demo Learner", role: "HIFZ_STUDENT", passwordHash: await hashPassword(demoPassword), emailVerifiedAt: new Date() },
     update: {},
   })
-  console.log(`Seeded accounts: admin@qareen.app / ${adminPassword}  |  demo@qareen.app / ${demoPassword}`)
+  console.log(`Seeded super admin: ${superAdminEmail}  |  demo@qareen.app / ${demoPassword}`)
   for (const u of [admin.id, demo.id]) {
     await db.userPreference.upsert({ where: { userId: u }, create: { userId: u }, update: {} })
     await db.readingProgress.upsert({ where: { userId: u }, create: { userId: u, lastSurahId: 1, lastAyah: 1 }, update: {} })

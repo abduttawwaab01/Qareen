@@ -6,7 +6,7 @@ import { apiGet, apiPost } from './api'
 
 // ───────────────────────── types ─────────────────────────
 
-export type User = { id: string; email: string; name: string | null; role: string; locale: string; emailVerified: boolean }
+export type User = { id: string; email: string; name: string | null; role: string; locale: string; emailVerified: boolean; isSuperAdmin?: boolean }
 
 export type Prefs = {
   theme: 'light' | 'dark' | 'system'

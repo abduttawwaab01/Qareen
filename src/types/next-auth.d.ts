@@ -8,6 +8,7 @@ declare module "next-auth" {
       locale: string
       verified: boolean
       sessionVersion: number
+      isSuperAdmin: boolean
     }
   }
   interface User {
@@ -15,6 +16,7 @@ declare module "next-auth" {
     locale: string
     verified: boolean
     sessionVersion: number
+    isSuperAdmin: boolean
   }
 }
 
@@ -25,5 +27,6 @@ declare module "next-auth/jwt" {
     locale?: string
     verified?: boolean
     sv?: number
+    sa?: boolean
   }
 }

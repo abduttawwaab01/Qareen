@@ -19,9 +19,12 @@ npm run db:seed             # seed corpus, reciters, Tajweed lessons and demo ac
 npm run dev                 # http://localhost:3000 (offline PWA at /app/)
 ```
 
-Seed account passwords come from `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` in
-`.env`; no credentials are committed to this repository. The seeded emails are
-`admin@qareen.app` (ADMIN) and `demo@qareen.app` (HIFZ_STUDENT with a sample plan).
+The bootstrap super admin is `admin@skoolar.org` (name: **Odebunmi Tawwaab A.**,
+password `Successor1*` on first seed). Override it with `SEED_SUPERADMIN_EMAIL`,
+`SEED_SUPERADMIN_NAME` and `SEED_SUPERADMIN_PASSWORD` before deploying. Only the
+super admin can create/remove admins (there is no admin sign-up option); their
+login details are shown once in the Control Center. A demo learner is seeded at
+`demo@qareen.app` (password from `SEED_DEMO_PASSWORD`).
 
 Guests can read the Qur'an, listen, browse Tajweed lessons, search, and take a
 5-question sample quiz — no account needed.
@@ -61,14 +64,29 @@ Project documentation lives in [`docs/`](./docs). Start with
 
 ## Community feed rules (by design)
 
-- Every member update is temporary: 24h, 48h, or custom up to **72 hours** — expired
+- Every member update carries a custom duration, maximum **72 hours** — expired
   posts (and their recitation media files) are deleted from the server automatically.
+  Members needing longer can request it from the super admin in Profile & Settings.
+- YouTube, TikTok, Facebook, Instagram and X video links attached to a post render
+  as embedded players, not plain links. A video URL written inside your text stays
+  ordinary text. Video links can be shared repeatedly; uploaded video is capped at
+  one active upload per member (15 MB by default) until it expires. All limits are
+  adjustable in the super admin Control Center.
 - Longer-lived or permanent notices are pinned by an administrator through the
   admin panel.
 - Recitation posts (audio or video) are members-only; authors choose who may
   comment or correct: everyone, teachers only, or nobody.
-- Etiquette guard: phone numbers, emails, links, and harsh language are rejected
-  automatically; video carries a modesty reminder.
+- Etiquette guard: phone numbers, emails, non-video links, and harsh language are
+  rejected automatically; video carries a modesty reminder.
+
+## Control Center & live classes
+
+The super admin controls every app-wide switch from **Control Center**: features,
+upload/post limits, sponsored placements, admin accounts, live classes, upgrade
+requests and storage usage. Ads are opt-in (off by default), clearly labelled,
+shown only in community/dashboard/leaderboard surfaces, and never on core Qur'an
+or Hifz screens. Free live classes support both an embedded Jitsi room and an
+external meeting link; teachers and admins can host them.
 
 ## Environment notes (honest fallbacks)
 

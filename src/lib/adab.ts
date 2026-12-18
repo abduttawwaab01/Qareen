@@ -1,5 +1,10 @@
 // Qareen — shared etiquette (adab) guard for community text: posts & comments.
 // Etiquette, not surveillance: the goal is a gentle, safe space for everyone.
+import { normalizeEmbed } from "./embeds"
+
+// Video URLs written inside a reflection stay as ordinary text (not embeds).
+// Only allowlisted public video-platform URLs get this exception.
+const VIDEO_URL_IN_TEXT = /https?:\/\/[^\s<>"]+/gi
 
 /** Words that contradict the gentle tone of the space. Deliberately small. */
 const ADAB_BLOCKLIST = [
@@ -13,7 +18,11 @@ const CONTACT_RE = /[\w.+-]+@[\w-]+\.[\w.-]+|(?:https?:\/\/|www\.)\S+|\+?\d[\d\s
 export type AdabResult = { ok: true } | { ok: false; error: string }
 
 export function checkAdab(text: string): AdabResult {
-  const t = (text ?? "").trim()
+  // Keep allowlisted video links in prose (they render as plain text), while
+  // blocking every other URL, email and phone number.
+  const t = (text ?? "")
+    .replace(VIDEO_URL_IN_TEXT, (url) => (normalizeEmbed(url) ? " " : url))
+    .trim()
   if (CONTACT_RE.test(t)) {
     return {
       ok: false,

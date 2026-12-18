@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       ok: true,
       data: {
-        user: { id: user.id, email: user.email, name: user.name, role: user.role, locale: user.locale, emailVerified: !!user.emailVerifiedAt },
+        user: { id: user.id, email: user.email, name: user.name, role: user.role, locale: user.locale, emailVerified: !!user.emailVerifiedAt, isSuperAdmin: user.isSuperAdmin },
         prefs: prefs ? prefsToJson(prefs) : null,
       },
     })

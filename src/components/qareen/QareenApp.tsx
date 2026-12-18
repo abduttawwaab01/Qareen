@@ -24,6 +24,8 @@ import { Bookmarks, Notes, TafsirHub, Progress } from './views/Misc'
 import { Recite, Notifications, Settings, Downloads, Privacy } from './views/Account'
 import { Teacher, Classroom, StudentClasses, ParentDashboard } from './views/Classroom'
 import { Admin as AdminPanel } from './views/AdminPanel'
+import ControlCenter from './views/ControlCenter'
+import LiveClasses from './views/LiveClasses'
 import { DonationNudge } from './DonationNudge'
 import { AnnouncementOverlay } from './AnnouncementOverlay'
 import { Spinner } from './ui'
@@ -41,6 +43,7 @@ const SIDE = [
   ...NAV,
   { path: '/tajweed', label: 'Tajweed Academy', icon: '☾' },
   { path: '/community', label: 'Community', icon: '🤝' },
+  { path: '/live', label: 'Live classes', icon: '🎥' },
   { path: '/feedback', label: 'Feedback', icon: '✉' },
   { path: '/my-classes', label: 'My classes', icon: '🎒' },
   { path: '/tafsir', label: 'Understanding', icon: '◉' },
@@ -52,6 +55,7 @@ const SIDE = [
   { path: '/notifications', label: 'Reminders', icon: '☎' },
   { path: '/downloads', label: 'Offline', icon: '⇩' },
   { path: '/settings', label: 'Settings', icon: '⚙' },
+  { path: '/admin/control', label: 'Control Center', icon: '🛡' },
 ]
 
 function Shell() {
@@ -94,7 +98,7 @@ function Shell() {
   const authed = !!user && user.role !== 'GUEST'
 
   // route guards
-  const needsAuth = ['/hifz', '/quiz/results', '/settings', '/progress', '/bookmarks', '/notes', '/notifications', '/downloads', '/privacy', '/recite', '/onboarding'].some((x) => p.startsWith(x))
+  const needsAuth = ['/hifz', '/quiz/results', '/settings', '/progress', '/bookmarks', '/notes', '/notifications', '/downloads', '/privacy', '/recite', '/onboarding', '/live'].some((x) => p.startsWith(x))
   if (needsAuth && !authed && p !== '/quiz') {
     // gentle redirect for auth-only areas (readers/audio/tajweed/search stay public)
     if (['/settings', '/progress', '/bookmarks', '/notes', '/notifications', '/downloads', '/privacy', '/onboarding'].includes(p)) {
@@ -135,6 +139,7 @@ function Shell() {
     if (p === '/quiz/run') return <Quiz initialType={route.query.type} />
     if (p === '/recite') return <Recite />
     if (p === '/community') return <Community />
+    if (p === '/live') return <LiveClasses />
     if (p === '/feedback') return <Feedback />
     if (p === '/my-classes') return <StudentClasses />
     if (p === '/tajweed') return <Tajweed />
@@ -158,6 +163,7 @@ function Shell() {
     }
     if (p === '/parent') return <ParentDashboard />
     if (p === '/admin') return <AdminPanel />
+    if (p === '/admin/control') return <ControlCenter />
     return <Landing />
   }
 
@@ -200,7 +206,9 @@ function Shell() {
       <div className="flex flex-1">
         {!bareLayout && (
           <nav className="hidden lg:flex flex-col gap-0.5 w-56 shrink-0 border-r p-3" aria-label="Main navigation">
-            {SIDE.map((item) => (
+            {SIDE.filter((item) =>
+              item.path !== '/admin/control' || user?.isSuperAdmin
+            ).map((item) => (
               <a
                 key={item.path}
                 href={hrefFor(item.path)}

@@ -31,6 +31,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           locale: user.locale,
           verified: !!user.emailVerifiedAt,
           sessionVersion: user.sessionVersion,
+          isSuperAdmin: user.isSuperAdmin,
         }
       },
     }),
@@ -44,6 +45,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.locale = user.locale
         token.verified = user.verified
         token.sv = user.sessionVersion
+        token.sa = user.isSuperAdmin
       }
       return token
     },
@@ -54,6 +56,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.locale = (token.locale as string) ?? "en"
         session.user.verified = (token.verified as boolean) ?? false
         session.user.sessionVersion = (token.sv as number) ?? 0
+        session.user.isSuperAdmin = (token.sa as boolean) ?? false
       }
       return session
     },

@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, rateLimit, clientIp } from "@/lib/server-utils"
 import { checkAdab } from "@/lib/adab"
 import { mediaKindFor, saveMediaFile, removeMediaFile, MAX_MEDIA_BYTES, MAX_IMAGE_BYTES } from "@/lib/media"
+import { getSettings } from "@/lib/settings"
+import { normalizeEmbed } from "@/lib/embeds"
 
 /**
  * Community feed — encouragement, milestones, introductions and RECITATIONS
@@ -77,6 +79,7 @@ export async function GET(req: NextRequest) {
       },
     })
     const now = Date.now()
+    const settings = await getSettings()
     return ok({
       posts: posts.map((p) => ({
         id: p.id,
@@ -90,6 +93,7 @@ export async function GET(req: NextRequest) {
         status: p.status,
         allowFeedback: p.allowFeedback,
         media: p.media[0] ?? null,
+        embed: p.embedUrl ? { url: p.embedUrl, provider: p.embedProvider, type: p.embedType, sourceUrl: p.sourceUrl } : null,
         commentsCount: p._count.comments,
         author: p.user.name || "Anonymous learner",
         authorRole: p.user.role,
@@ -100,7 +104,11 @@ export async function GET(req: NextRequest) {
         likedByMe: p.likes.some((l) => l.userId === me.id),
         mine: p.userId === me.id,
       })),
-      maxHoursUser: MAX_HOURS_USER,
+      maxHoursUser: Math.min(MAX_HOURS_USER, settings.limits.maxPostHours),
+      maxUploadMb: settings.limits.maxUploadMb,
+      maxActiveUploads: settings.limits.maxActiveUploadsPerUser,
+      embedsEnabled: settings.features.communityEmbeds,
+      superAdminEmail: settings.contact.superAdminEmail,
       admin: isAdmin,
     })
   } catch (err) {
@@ -114,6 +122,7 @@ export async function POST(req: NextRequest) {
     const me = await requireUser(req)
     if (!rateLimit(`post:${clientIp(req)}:${me.id}`, 10, 60_000)) return fail("Posting too fast — take a breath", 429)
     const isAdmin = me.role === "ADMIN"
+    const settings = await getSettings()
 
     let body = ""
     let kind = "post"
@@ -121,6 +130,7 @@ export async function POST(req: NextRequest) {
     let allowFeedback = "members"
     let meta: Record<string, unknown> = {}
     let mediaFile: File | null = null
+    let embedUrl: string | null = null
 
     const ct = req.headers.get("content-type") ?? ""
     if (ct.includes("multipart/form-data")) {
@@ -136,6 +146,7 @@ export async function POST(req: NextRequest) {
       }
       const f = fd.get("media")
       if (f instanceof File && f.size > 0) mediaFile = f
+      if (fd.get("embedUrl")) embedUrl = String(fd.get("embedUrl"))
     } else {
       const json = await req.json().catch(() => ({}) as Record<string, unknown>)
       body = String(json.body ?? "")
@@ -143,10 +154,14 @@ export async function POST(req: NextRequest) {
       allowFeedback = String(json.allowFeedback ?? "members")
       if (typeof json.hours === "number") hours = json.hours
       if (json.meta && typeof json.meta === "object") meta = json.meta as Record<string, unknown>
+      if (typeof json.embedUrl === "string") embedUrl = json.embedUrl
     }
 
     const text = body.trim()
-    if (!text) return fail("Say something encouraging")
+    const embed = embedUrl ? normalizeEmbed(embedUrl) : null
+    if (embedUrl && !embed) return fail("Use a supported YouTube, TikTok, Facebook, Instagram or X video link")
+    if (!text && !embed) return fail("Say something encouraging or attach a supported video")
+    if (embed && !settings.features.communityEmbeds) return fail("Video embeds are disabled by the admin", 403)
 
     // ── verse attachment (shared from the reader): sanitised into meta.verse ──
     if (meta && typeof meta.verse === "object" && meta.verse !== null) {
@@ -191,8 +206,8 @@ export async function POST(req: NextRequest) {
     if (typeof hours === "number") {
       const h = Math.round(hours)
       if (!Number.isFinite(hours) || h <= 0) return fail("Duration must be a positive number of hours")
-      if (!isAdmin && h > MAX_HOURS_USER) {
-        return fail(`Updates can last at most ${MAX_HOURS_USER} hours (24, 48, or custom). For a longer-lasting update, please contact the admin.`)
+      if (!isAdmin && h > settings.limits.maxPostHours) {
+        return fail(`Updates can last at most ${settings.limits.maxPostHours} hours (custom up to 72h). Contact ${settings.contact.superAdminEmail} if you need longer.`)
       }
       if (isAdmin && h > MAX_HOURS_ADMIN) return fail(`Admin posts may last at most ${MAX_HOURS_ADMIN} hours (or be pinned permanently)`)
       expiresAt = new Date(Date.now() + h * 3600_000)
@@ -208,13 +223,20 @@ export async function POST(req: NextRequest) {
     // ── optional attachment: recitations (audio/video) for members; announcements may also carry overlay art ──
     let mediaRow: { kind: string; mimeType: string; sizeBytes: number; storagePath: string } | null = null
     if (mediaFile) {
+      if (!settings.features.uploads) return fail("Uploads are temporarily disabled by the admin", 403)
+      if (!isAdmin) {
+        const activeCount = await db.postMedia.count({ where: { post: { userId: me.id, expiresAt: { gt: new Date() } } } })
+        if (activeCount >= settings.limits.maxActiveUploadsPerUser) {
+          return fail(`You have ${activeCount} active upload${activeCount === 1 ? "" : "s"}. It frees up automatically at expiry — contact ${settings.contact.superAdminEmail} for extra slots.`)
+        }
+      }
       const mime = (mediaFile.type || "").split(";")[0].trim().toLowerCase()
       const mKind = mediaKindFor(mediaFile.type || mime)
       if (!mKind) return fail("Only audio or video recitations can be attached (webm, mp4, mp3, ogg, wav — images for announcements).")
       const imageOk = mKind === "image" && safeKind === "announcement"
       if (mKind === "image" && !imageOk) return fail("Images are reserved for admin announcements — recitations attach as audio or video.")
-      const cap = mKind === "image" ? MAX_IMAGE_BYTES : MAX_MEDIA_BYTES
-      if (mediaFile.size > cap) return fail(`Attachments are limited to ${Math.round(cap / 1024 / 1024)} MB — keep each one light and beautiful.`)
+      const cap = mKind === "image" ? MAX_IMAGE_BYTES : Math.min(MAX_MEDIA_BYTES, settings.limits.maxUploadMb * 1024 * 1024)
+      if (mediaFile.size > cap) return fail(`Attachments are limited to ${Math.round(cap / 1024 / 1024)} MB — keep each one light and beautiful. Contact ${settings.contact.superAdminEmail} for a larger allowance.`)
       if (mediaFile.size < 512) return fail("That file seems empty — please try again.")
       const buf = Buffer.from(await mediaFile.arrayBuffer())
       const storagePath = await saveMediaFile(buf, mime || (mKind === "video" ? "video/webm" : "audio/webm"))
@@ -229,6 +251,10 @@ export async function POST(req: NextRequest) {
           kind: safeKind,
           metaJson: JSON.stringify(meta ?? {}),
           expiresAt,
+          embedUrl: embed?.embedUrl ?? null,
+          embedProvider: embed?.provider ?? null,
+          embedType: embed?.type ?? null,
+          sourceUrl: embed?.sourceUrl ?? null,
           pinned,
           status: "VISIBLE",
           allowFeedback,

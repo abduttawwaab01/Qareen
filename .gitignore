@@ -38,3 +38,6 @@ coverage/
 *.swp
 .idea/
 .vscode/
+
+# Next.js generated agent help (do not commit)
+AGENTS.md
