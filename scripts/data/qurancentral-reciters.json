@@ -1,0 +1,5715 @@
+[
+ {
+  "id": 2612,
+  "slug": "aaar-al-hudhoudi",
+  "name": "Aaar Al Hudhoudi",
+  "post_count": 111,
+  "country": "Saudi Arabia",
+  "dialect": "Abu al Haarith"
+ },
+ {
+  "id": 2931,
+  "slug": "abdallah-azab",
+  "name": "Abdallah Azab",
+  "post_count": 105,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2748,
+  "slug": "abdallah-humeid",
+  "name": "Abdallah Humeid",
+  "post_count": 28,
+  "country": "Kenya",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2137,
+  "slug": "abdallah-kamel",
+  "name": "Abdallah Kamel",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2466,
+  "slug": "abdel-aziz-al-ahmed",
+  "name": "Abdel Aziz Al Ahmed",
+  "post_count": 115,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2613,
+  "slug": "abdel-kawi-abdul-majid",
+  "name": "Abdel Kawi Abdul Majid",
+  "post_count": 110,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2937,
+  "slug": "abdelaziz-sheim",
+  "name": "Abdelaziz Sheim",
+  "post_count": 29,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2139,
+  "slug": "abdelhamid-hssain",
+  "name": "Abdelhamid Hssain - Warsh",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2938,
+  "slug": "abdelmoughit-maarouf-warsh",
+  "name": "Abdelmoughit Maarouf - Warsh",
+  "post_count": 7,
+  "country": "Morocco",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2141,
+  "slug": "abdelmoujib-benkirane",
+  "name": "Abdelmoujib Benkirane - Warsh",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2614,
+  "slug": "abdul-azeez-ar-rawdhaan",
+  "name": "Abdul Azeez Ar Rawdhaan",
+  "post_count": 33,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2616,
+  "slug": "abdul-aziz-abdullah-al-hamri",
+  "name": "Abdul Aziz Abdullah Al Hamri",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1962,
+  "slug": "abdul-aziz-brown",
+  "name": "Abdul Aziz Brown",
+  "post_count": 9,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2142,
+  "slug": "abdul-bari-mohammed",
+  "name": "Abdul Bari Mohammed",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2007,
+  "slug": "abdul-basit-abd-us-samad",
+  "name": "Abdul Basit",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2580,
+  "slug": "abdul-basit-english-translation-pickthall-naeem-sultan",
+  "name": "Abdul Basit - English Translation - Pickthall - Naeem Sultan",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2581,
+  "slug": "abdul-basit-english-translation-saheeh-ibrahim-walk",
+  "name": "Abdul Basit - English Translation - Saheeh - Ibrahim Walk",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2124,
+  "slug": "abdul-basit-mujawwad",
+  "name": "Abdul Basit - Mujawwad",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2563,
+  "slug": "abdul-basit-warsh",
+  "name": "Abdul Basit - Warsh",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2161,
+  "slug": "abdul-fattah-shashaey",
+  "name": "Abdul Fattah Shashaey",
+  "post_count": 30,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2542,
+  "slug": "abdul-kabeer-haidari",
+  "name": "Abdul Kabeer Haidari",
+  "post_count": 114,
+  "country": "Afghanistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2619,
+  "slug": "abdul-latif-ismail-abdul-rahman",
+  "name": "Abdul Latif Ismail Abdul Rahman",
+  "post_count": 7,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2620,
+  "slug": "abdul-majid-rahman",
+  "name": "Abdul Majid Rahman",
+  "post_count": 90,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2140,
+  "slug": "abdul-mohsen-al-obeikan",
+  "name": "Abdul Mohsen Al Obeikan",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2467,
+  "slug": "abdul-muhsin-al-qasim",
+  "name": "Abdul Muhsin Al Qasim",
+  "post_count": 115,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2561,
+  "slug": "abdul-muttalib-ibn-achoura-asbahani",
+  "name": "Abdul Muttalib Ibn Achoura - Asbahani",
+  "post_count": 39,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2162,
+  "slug": "abdul-rahman-al-yusuf",
+  "name": "Abdul Rahman Al Yusuf",
+  "post_count": 111,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2143,
+  "slug": "abdul-rahman-jamal-aloosi",
+  "name": "Abdul Rahman Jamal Aloosi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2935,
+  "slug": "abdul-rahman-mossad",
+  "name": "Abdul Rahman Mossad",
+  "post_count": 7,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2981,
+  "slug": "abdul-rasheed",
+  "name": "Abdul Rasheed",
+  "post_count": 7,
+  "country": "Pakistan",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2468,
+  "slug": "abdul-wadood-haneef",
+  "name": "Abdul Wadood Haneef",
+  "post_count": 115,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2163,
+  "slug": "abdul-wali-al-arkani",
+  "name": "Abdul Wali Al Arkani",
+  "post_count": 24,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2018,
+  "slug": "abdul-kareem-al-hazmi",
+  "name": "Abdul-Kareem Al Hazmi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2123,
+  "slug": "abdul-munim-abdul-mubdi",
+  "name": "Abdul-Munim Abdul-Mubdi",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2164,
+  "slug": "abdulaziz-al-suwaidan",
+  "name": "Abdulaziz Al Suwaidan",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2165,
+  "slug": "abdulaziz-az-zahrani",
+  "name": "Abdulaziz Az-Zahrani",
+  "post_count": 113,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2863,
+  "slug": "abdulaziz-mansoor-al-garadi",
+  "name": "Abdulaziz Mansoor Al Garadi",
+  "post_count": 26,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2013,
+  "slug": "abdulbari-ath-thubaity",
+  "name": "AbdulBari ath-Thubaity",
+  "post_count": 115,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2950,
+  "slug": "abdulbaset-abulazm",
+  "name": "Abdulbaset Abulazm",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2166,
+  "slug": "abdulghani-abdullah",
+  "name": "Abdulghani Abdullah",
+  "post_count": 13,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2167,
+  "slug": "abdulhadi-kanakeri",
+  "name": "Abdulhadi Kanakeri",
+  "post_count": 37,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2168,
+  "slug": "abdulkabir-al-hadidi",
+  "name": "Abdulkabir Al Hadidi",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2169,
+  "slug": "abdullah-al-buajan",
+  "name": "Abdullah Al Buajan",
+  "post_count": 5,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2170,
+  "slug": "abdullah-al-buraimi",
+  "name": "Abdullah Al Buraimi",
+  "post_count": 41,
+  "country": "Oman",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2915,
+  "slug": "abdullah-al-khalaf",
+  "name": "Abdullah Al Khalaf",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2136,
+  "slug": "abdullah-al-matrood",
+  "name": "Abdullah Al Matrood",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2975,
+  "slug": "abdullah-al-qarafi",
+  "name": "Abdullah Al Qarafi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3063,
+  "slug": "abdullah-al-maliki",
+  "name": "Abdullah Al-Maliki",
+  "post_count": 27,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2914,
+  "slug": "abdullah-al-musa",
+  "name": "Abdullah Al-Musa",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2008,
+  "slug": "abdullah-ali-jabir",
+  "name": "Abdullah Ali Jabir",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1991,
+  "slug": "abdullah-awad-al-juhani",
+  "name": "Abdullah Awad al-Juhani",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2012,
+  "slug": "abdullah-basfar",
+  "name": "Abdullah Basfar",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2138,
+  "slug": "abdullah-basfar-translation-ibrahim-walk",
+  "name": "Abdullah Basfar - English Translation [Ibrahim Walk]",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2171,
+  "slug": "abdullah-fahmi",
+  "name": "Abdullah Fahmi",
+  "post_count": 4,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3049,
+  "slug": "abdullah-forbes",
+  "name": "Abdullah Forbes",
+  "post_count": 2,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2172,
+  "slug": "abdullah-ghailan",
+  "name": "Abdullah Ghailan",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2014,
+  "slug": "abdullah-khayat",
+  "name": "Abdullah Khayat",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2600,
+  "slug": "abdullah-khulaifi",
+  "name": "Abdullah Khulaifi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2173,
+  "slug": "abdullah-salah-abou-al-fotouh",
+  "name": "Abdullah Salah Abou Al Fotouh",
+  "post_count": 34,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2565,
+  "slug": "abdullahi-abba-zaria",
+  "name": "Abdullahi Abba Zaria",
+  "post_count": 114,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2837,
+  "slug": "abdullahi-abba-zaria-khalaf",
+  "name": "Abdullahi Abba Zaria - [Khalaf]",
+  "post_count": 107,
+  "country": "Nigeria",
+  "dialect": "Khalaf"
+ },
+ {
+  "id": 2174,
+  "slug": "abdulmohsen-al-askar",
+  "name": "Abdulmohsen Al-Askar",
+  "post_count": 4,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2175,
+  "slug": "abdulmohsen-al-harthy",
+  "name": "Abdulmohsen Al-Harthy",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2026,
+  "slug": "abdur-rahman-as-sudais",
+  "name": "Abdur Rahman As-Sudais",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2587,
+  "slug": "abdur-rasheed-sufi-abi-al-haarith-an-al-kasaaee",
+  "name": "Abdur Rasheed Sufi - [Abi al-Haarith an al-Kasaaee]",
+  "post_count": 114,
+  "country": "Somalia",
+  "dialect": "Abu al Haarith"
+ },
+ {
+  "id": 2588,
+  "slug": "abdur-rasheed-sufi-ad-doori-an-abi-amr",
+  "name": "Abdur Rasheed Sufi - [ad-Doori an Abi Amr]",
+  "post_count": 114,
+  "country": "Somalia",
+  "dialect": "Doori Basri"
+ },
+ {
+  "id": 2469,
+  "slug": "abdu-rasheed-as-sufi",
+  "name": "Abdur Rasheed Sufi - [Khalaf]",
+  "post_count": 115,
+  "country": "Somalia",
+  "dialect": "Khalaf"
+ },
+ {
+  "id": 2589,
+  "slug": "abdur-rasheed-sufi-shubah-an-asim",
+  "name": "Abdur Rasheed Sufi - [Shubah an Asim]",
+  "post_count": 114,
+  "country": "Somalia",
+  "dialect": "Shu'bah"
+ },
+ {
+  "id": 2590,
+  "slug": "abdur-rasheed-sufi-soosi",
+  "name": "Abdur Rasheed Sufi - [Soosi]",
+  "post_count": 114,
+  "country": "Somalia",
+  "dialect": "Soosi"
+ },
+ {
+  "id": 2176,
+  "slug": "abdur-razaq-bin-abtan-al-dulaimi",
+  "name": "Abdur Razaq Bin Abtan Al Dulaimi",
+  "post_count": 114,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2177,
+  "slug": "abdurrahim-abdussalam-an-nabulsi",
+  "name": "Abdurrahim Abdussalam An-Nabulsi",
+  "post_count": 50,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1943,
+  "slug": "abdurrahmaan-sadien",
+  "name": "Abdurrahmaan Sadien",
+  "post_count": 24,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2178,
+  "slug": "abu-abdullah-munir-al-tounsi",
+  "name": "Abu Abdullah Munir Al Tounsi",
+  "post_count": 114,
+  "country": "Tunisia",
+  "dialect": "Qaalun"
+ },
+ {
+  "id": 1974,
+  "slug": "abu-aynayn-shaeesha",
+  "name": "Abu Aynayn Shaeesha",
+  "post_count": 10,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2850,
+  "slug": "abu-bakr-al-dhabi",
+  "name": "Abu Bakr al Dhabi",
+  "post_count": 114,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2025,
+  "slug": "abu-bakr-al-shatri",
+  "name": "Abu Bakr al-Shatri",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2858,
+  "slug": "abu-hafs-jamat-ud-dawah",
+  "name": "Abu Hafs Jamat Ud Dawah",
+  "post_count": 4,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3052,
+  "slug": "abu-taymiyyah",
+  "name": "Abu Taymiyyah",
+  "post_count": 42,
+  "country": "England",
+  "dialect": "Mixed"
+ },
+ {
+  "id": 2559,
+  "slug": "abu-usamah-syamsul-hadi",
+  "name": "Abu Usamah Syamsul Hadi",
+  "post_count": 16,
+  "country": "Indonesia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2905,
+  "slug": "abubakar-sadiq-zakariyya",
+  "name": "Abubakar-Sadiq Zakariyya",
+  "post_count": 37,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1958,
+  "slug": "abubakr-abduraouf",
+  "name": "Abubakr Abduraouf",
+  "post_count": 3,
+  "country": "South Africa",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2984,
+  "slug": "adi-amar-haikal-husin",
+  "name": "Adi Amar Haikal Husin",
+  "post_count": 3,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2470,
+  "slug": "adil-kalbani",
+  "name": "Adil Kalbani",
+  "post_count": 115,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2179,
+  "slug": "adil-rayane",
+  "name": "Adil Rayane",
+  "post_count": 38,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2898,
+  "slug": "afif-muhammad-taj",
+  "name": "Afif Muhammad Taj",
+  "post_count": 9,
+  "country": "Ethiopia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2180,
+  "slug": "ahmad-al-hawashy",
+  "name": "Ahmad Al Hawashy",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2597,
+  "slug": "ahmad-alnufais",
+  "name": "Ahmad Alnufais",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2181,
+  "slug": "ahmad-khader-al-tarabulsi",
+  "name": "Ahmad Khader Al-Tarabulsi",
+  "post_count": 113,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2901,
+  "slug": "ahmad-khalil-shaheen",
+  "name": "Ahmad Khalil Shaheen",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1960,
+  "slug": "ahmad-naina",
+  "name": "Ahmad Naina",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2598,
+  "slug": "ahmad-sulaiman",
+  "name": "Ahmad Sulaiman",
+  "post_count": 114,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2601,
+  "slug": "ahmad-taleb-hameed",
+  "name": "Ahmad Taleb Hameed",
+  "post_count": 63,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3071,
+  "slug": "ahmed-abdelrazek-nasr",
+  "name": "Ahmed Abdelrazek Nasr",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2182,
+  "slug": "ahmed-abou-kasmi",
+  "name": "Ahmed Abou Kasmi",
+  "post_count": 12,
+  "country": "Iran",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2183,
+  "slug": "ahmed-aissa-el-masarawi",
+  "name": "Ahmed Aissa El Masarawi",
+  "post_count": 63,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2184,
+  "slug": "ahmed-akl",
+  "name": "Ahmed Akl",
+  "post_count": 60,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2471,
+  "slug": "ahmed-al-ajmi",
+  "name": "Ahmed Al Ajmi",
+  "post_count": 115,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2856,
+  "slug": "ahmed-al-habib",
+  "name": "Ahmed Al Habib",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2803,
+  "slug": "ahmed-al-hammad",
+  "name": "Ahmed Al Hammad",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2186,
+  "slug": "ahmed-al-misbahi",
+  "name": "Ahmed Al Misbahi",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2666,
+  "slug": "ahmed-al-qattani",
+  "name": "Ahmed Al Qattani",
+  "post_count": 34,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2185,
+  "slug": "ahmed-al-hodaifi",
+  "name": "Ahmed Al-Huthaify",
+  "post_count": 65,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2187,
+  "slug": "ahmed-amir",
+  "name": "Ahmed Amir",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2188,
+  "slug": "ahmed-mohamed-salama",
+  "name": "Ahmed Mohamed Salama",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2969,
+  "slug": "ahmed-neinaa",
+  "name": "Ahmed Neinaa",
+  "post_count": 11,
+  "country": "Egypt",
+  "dialect": "Mixed",
+  "mujawwad": true
+ },
+ {
+  "id": 2189,
+  "slug": "ahmed-ragab",
+  "name": "Ahmed Ragab",
+  "post_count": 69,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2190,
+  "slug": "ahmed-saber",
+  "name": "Ahmed Saber",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2191,
+  "slug": "ahmed-saeed-mandour",
+  "name": "Ahmed Saeed Mandour",
+  "post_count": 32,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2192,
+  "slug": "ahmed-saoud",
+  "name": "Ahmed Saoud",
+  "post_count": 30,
+  "country": "Bahrain",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2948,
+  "slug": "aiman-ridhwan",
+  "name": "Aiman Ridhwan",
+  "post_count": 1,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2993,
+  "slug": "aisha-muhammad-auwal",
+  "name": "Aisha Muhammad Auwal",
+  "post_count": 1,
+  "country": "Nigeria",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2194,
+  "slug": "akhil-abdulhay-rawa",
+  "name": "Akhil Abdulhay Rawa",
+  "post_count": 4,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2195,
+  "slug": "akram-al-aalakmi",
+  "name": "Akram Al Aalakmi",
+  "post_count": 113,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2360,
+  "slug": "al-ashry-omran",
+  "name": "Al Ashry Omran",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2198,
+  "slug": "al-fateh-muhammad-zubair",
+  "name": "Al Fateh Muhammad Zubair",
+  "post_count": 114,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2197,
+  "slug": "al-husayni-al-azazi",
+  "name": "Al Husayni Al Azazi",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2572,
+  "slug": "al-husayni-al-azazi-children",
+  "name": "Al Husayni Al Azazi - Children",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1993,
+  "slug": "ali-abdur-rahman-al-huthaify",
+  "name": "Ali Abdur-Rahman al-Huthaify",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2591,
+  "slug": "ali-abdur-rahman-al-huthaify-qaloon",
+  "name": "Ali Abdur-Rahman al-Huthaify - [Qaloon]",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Qaalun"
+ },
+ {
+  "id": 2199,
+  "slug": "ali-abu-hashem",
+  "name": "Ali Abu Hashem",
+  "post_count": 8,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2201,
+  "slug": "ali-hajjaj-souissi",
+  "name": "Ali Hajjaj Souissi",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2974,
+  "slug": "ali-salah-omar",
+  "name": "Ali Salah Omar",
+  "post_count": 48,
+  "country": "Bahrain",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3072,
+  "slug": "alijon-qori-haydarov",
+  "name": "Alijon Qori Haydarov",
+  "post_count": 114,
+  "country": "Uzbekistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2202,
+  "slug": "alzain-mohamed-ahmed",
+  "name": "Alzain Mohamed Ahmed",
+  "post_count": 114,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2203,
+  "slug": "amir-al-mohalhal",
+  "name": "Amir Al Mohalhal",
+  "post_count": 40,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2204,
+  "slug": "anas-al-emadi",
+  "name": "Anas Al Emadi",
+  "post_count": 114,
+  "country": "Bahrain",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2607,
+  "slug": "anas-almiman",
+  "name": "Anas Almiman",
+  "post_count": 91,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2205,
+  "slug": "anas-el-ghamidi",
+  "name": "Anas El Ghamidi",
+  "post_count": 5,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2206,
+  "slug": "antar-muslim",
+  "name": "Antar Muslim",
+  "post_count": 3,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2982,
+  "slug": "anuar-hasin",
+  "name": "Anuar Hasin",
+  "post_count": 1,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2996,
+  "slug": "asma-huda-zubair",
+  "name": "Asma Huda Zubair",
+  "post_count": 1,
+  "country": "Pakistan",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2997,
+  "slug": "assiatou-jallow",
+  "name": "Assiatou Jallow",
+  "post_count": 1,
+  "country": "The Gambia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2991,
+  "slug": "atiiqah-suhaimi",
+  "name": "Atiiqah Suhaimi",
+  "post_count": 1,
+  "country": "Singapore",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2207,
+  "slug": "ayman-swed",
+  "name": "Ayman Swed",
+  "post_count": 113,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2959,
+  "slug": "ayoob-brenner",
+  "name": "Ayoob Brenner",
+  "post_count": 1,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2536,
+  "slug": "ayoob-essack",
+  "name": "Ayoob Essack",
+  "post_count": 120,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true,
+  "juz": true
+ },
+ {
+  "id": 1994,
+  "slug": "aziz-alili",
+  "name": "Aziz Alili",
+  "post_count": 114,
+  "country": "Bosnia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2923,
+  "slug": "baasem-bin-muhammad-as-subayee",
+  "name": "Baasem bin Muhammad As-Subayee",
+  "post_count": 9,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2622,
+  "slug": "badawi-al-kahlawi",
+  "name": "Badawi Al Kahlawi",
+  "post_count": 110,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2609,
+  "slug": "badr-al-ali",
+  "name": "Badr Al Ali",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2918,
+  "slug": "badr-al-turki",
+  "name": "Badr Al-Turki",
+  "post_count": 112,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2624,
+  "slug": "bahauddin-tualbh",
+  "name": "Bahauddin Tualbh",
+  "post_count": 68,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2623,
+  "slug": "bandar-al-yousr",
+  "name": "Bandar Al Yousr",
+  "post_count": 8,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2208,
+  "slug": "bandar-balila",
+  "name": "Bandar Baleela",
+  "post_count": 113,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2209,
+  "slug": "bassel-abdul-rahman-raoui",
+  "name": "Bassel Abdul Rahman Raoui",
+  "post_count": 114,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2625,
+  "slug": "bilal-yousef",
+  "name": "Bilal Yousef",
+  "post_count": 8,
+  "country": "Bahrain",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3000,
+  "slug": "chaima-belmerabta",
+  "name": "Chaima Belmerabta",
+  "post_count": 3,
+  "country": "Algeria",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3001,
+  "slug": "chaimae-zaroual",
+  "name": "Chaimae Zaroual",
+  "post_count": 4,
+  "country": "Morocco",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3002,
+  "slug": "chaymae-belhadri",
+  "name": "Chaymae Belhadri",
+  "post_count": 4,
+  "country": "Morocco",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3003,
+  "slug": "chaymae-yousfi",
+  "name": "Chaymae Yousfi",
+  "post_count": 2,
+  "country": "Morocco",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2626,
+  "slug": "cheikhna-ould-sayed-el-hajj",
+  "name": "Cheikhna Ould Sayed El Hajj",
+  "post_count": 109,
+  "country": "Mauritania",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2628,
+  "slug": "daoud-al-jabarti",
+  "name": "Daoud Al Jabarti",
+  "post_count": 16,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2627,
+  "slug": "darwish-faraj-darwish-al-attar",
+  "name": "Darwish Faraj Darwish Al Attar",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2210,
+  "slug": "dawood-hamza",
+  "name": "Dawood Hamza",
+  "post_count": 87,
+  "country": "Libya",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2956,
+  "slug": "eesa-leak",
+  "name": "Eesa Leak",
+  "post_count": 1,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2953,
+  "slug": "egzon-ibrahimi",
+  "name": "Egzon Ibrahimi",
+  "post_count": 25,
+  "country": "Albania",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2193,
+  "slug": "eid-hassan-abu-aachra",
+  "name": "Eid Hassan Abu Aachra",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2954,
+  "slug": "eidi-shaban",
+  "name": "Eidi Shaban",
+  "post_count": 1,
+  "country": "Tanzania",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2211,
+  "slug": "emad-al-mansary",
+  "name": "Emad Al Mansary",
+  "post_count": 113,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2629,
+  "slug": "esmail-hafez",
+  "name": "Esmail Hafez",
+  "post_count": 3,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2630,
+  "slug": "ezzat-al-enani-mujawwad",
+  "name": "Ezzat Al Enani - Mujawwad",
+  "post_count": 5,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 3053,
+  "slug": "ezzat-rashed",
+  "name": "Ezzat Rashed",
+  "post_count": 2,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2631,
+  "slug": "ezzat-sabri",
+  "name": "Ezzat Sabri",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2632,
+  "slug": "ezzeddine-amarneh",
+  "name": "Ezzeddine Amarneh",
+  "post_count": 96,
+  "country": "Palestine",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2634,
+  "slug": "fadi-saoud-al-jabbour",
+  "name": "Fadi Saoud Al Jabbour",
+  "post_count": 77,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2635,
+  "slug": "fadl-hassan-abbas",
+  "name": "Fadl Hassan Abbas",
+  "post_count": 36,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2212,
+  "slug": "fahad-al-otaibi",
+  "name": "Fahad Al-Otaibi",
+  "post_count": 4,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2636,
+  "slug": "fahad-wasel-almutairi",
+  "name": "Fahad Wasel Almutairi",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2637,
+  "slug": "fahd-abdullah-al-mohammadi",
+  "name": "Fahd Abdullah Al Mohammadi",
+  "post_count": 7,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2639,
+  "slug": "fahd-al-ghurab",
+  "name": "Fahd Al Ghurab",
+  "post_count": 76,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2638,
+  "slug": "fahd-al-jarboo",
+  "name": "Fahd Al Jarboo",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2213,
+  "slug": "fahd-al-kandari",
+  "name": "Fahd Al Kandari",
+  "post_count": 36,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2640,
+  "slug": "fahd-bin-ali-qahl",
+  "name": "Fahd bin Ali Qahl",
+  "post_count": 7,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2641,
+  "slug": "fahd-saqr-al-hilal",
+  "name": "Fahd Saqr Al Hilal",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2603,
+  "slug": "faisal-al-ghazzawi",
+  "name": "Faisal Al Ghazzawi",
+  "post_count": 27,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2672,
+  "slug": "faisal-al-humayd",
+  "name": "Faisal Al Humayd",
+  "post_count": 5,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2644,
+  "slug": "faisal-al-jammaz",
+  "name": "Faisal Al Jammaz",
+  "post_count": 28,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2642,
+  "slug": "faisal-al-rashood",
+  "name": "Faisal Al Rashood",
+  "post_count": 6,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2214,
+  "slug": "faisal-al-halabi",
+  "name": "Faisal Al-Halabi",
+  "post_count": 31,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2643,
+  "slug": "faisal-alshedi",
+  "name": "Faisal Alshedi",
+  "post_count": 11,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2646,
+  "slug": "faisal-hasan-salehi",
+  "name": "Faisal Hasan Salehi",
+  "post_count": 96,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2647,
+  "slug": "faisal-mohammed-bin-rashid",
+  "name": "Faisal Mohammed bin Rashid",
+  "post_count": 89,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2648,
+  "slug": "faleh-al-hajri",
+  "name": "Faleh Al Hajri",
+  "post_count": 77,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3004,
+  "slug": "farah-amchichou",
+  "name": "Farah Amchichou",
+  "post_count": 3,
+  "country": "Morocco",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3005,
+  "slug": "farah-el-bakkali",
+  "name": "Farah El Bakkali",
+  "post_count": 1,
+  "country": "Morocco",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2028,
+  "slug": "fares-abbad",
+  "name": "Fares Abbad",
+  "post_count": 114,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3006,
+  "slug": "farhatul-fairuzah",
+  "name": "Farhatul Fairuzah",
+  "post_count": 3,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3007,
+  "slug": "faridah-mat-saman",
+  "name": "Faridah Mat Saman",
+  "post_count": 14,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2649,
+  "slug": "faris-hussein",
+  "name": "Faris Hussein",
+  "post_count": 1,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2650,
+  "slug": "farouk-el-mahi",
+  "name": "Farouk El Mahi",
+  "post_count": 4,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2652,
+  "slug": "fathi-al-melaiji",
+  "name": "Fathi Al Melaiji",
+  "post_count": 3,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2653,
+  "slug": "fathi-kandeel",
+  "name": "Fathi Kandeel",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1981,
+  "slug": "fatih-seferagic",
+  "name": "Fatih Seferagic",
+  "post_count": 125,
+  "country": "USA",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 3008,
+  "slug": "fatima-ezzahrae-zabouga",
+  "name": "Fatima Ezzahrae Zabouga",
+  "post_count": 1,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3009,
+  "slug": "fatima-umar-harun",
+  "name": "Fatima Umar Harun",
+  "post_count": 1,
+  "country": "Nigeria",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3010,
+  "slug": "fatima-zahrae-elmrabta",
+  "name": "Fatima Zahrae Elmrabta",
+  "post_count": 1,
+  "country": "Morocco",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2215,
+  "slug": "fawaz-al-kaabi",
+  "name": "Fawaz Al Kaabi",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2654,
+  "slug": "fawaz-farhan-dumaini",
+  "name": "Fawaz Farhan Dumaini",
+  "post_count": 20,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2645,
+  "slug": "faysal-al-khalaaqi",
+  "name": "Faysal Al Khalaaqi",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2216,
+  "slug": "faysal-wizar",
+  "name": "Faysal Wizar",
+  "post_count": 21,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2217,
+  "slug": "fouad-al-khamiri",
+  "name": "Fouad Al Khamiri",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2656,
+  "slug": "fouad-juma",
+  "name": "Fouad Juma",
+  "post_count": 10,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1949,
+  "slug": "fuad-isaacs",
+  "name": "Fuad Isaacs",
+  "post_count": 9,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2865,
+  "slug": "geith-aljyash",
+  "name": "Geith Aljyash",
+  "post_count": 2,
+  "country": "Libya",
+  "dialect": "Qaalun"
+ },
+ {
+  "id": 2658,
+  "slug": "ghassan-abu-khadhrah",
+  "name": "Ghassan Abu Khadhrah",
+  "post_count": 11,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2659,
+  "slug": "ghassan-al-shorbagy",
+  "name": "Ghassan Al Shorbagy",
+  "post_count": 111,
+  "country": "Palestine",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2743,
+  "slug": "hafizu-abubakar-rogo",
+  "name": "Hafizu Abubakar Rogo",
+  "post_count": 112,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2920,
+  "slug": "haitham-al-dokhin",
+  "name": "Haitham Al Dokhin",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2927,
+  "slug": "haitham-al-rifai",
+  "name": "Haitham Al-Rifai",
+  "post_count": 4,
+  "country": "Lebanon",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2660,
+  "slug": "haitham-aljdani",
+  "name": "Haitham AlJdani",
+  "post_count": 15,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2985,
+  "slug": "hajar-boussaq",
+  "name": "Hajar Boussaq",
+  "post_count": 10,
+  "country": "Morocco",
+  "dialect": "Warsh",
+  "female": true
+ },
+ {
+  "id": 3011,
+  "slug": "hajar-hniti",
+  "name": "Hajar Hniti",
+  "post_count": 1,
+  "country": "Spain",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3012,
+  "slug": "hajer-ben-saleh",
+  "name": "Hajer Ben Saleh",
+  "post_count": 1,
+  "country": "Tunisia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 1973,
+  "slug": "hajjaj-ramadan-al-hindawi",
+  "name": "Hajjaj Ramadan Al Hindawi",
+  "post_count": 3,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2218,
+  "slug": "hamad-al-daghriri",
+  "name": "Hamad Al Daghriri",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1996,
+  "slug": "hamad-sinan",
+  "name": "Hamad Sinan",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2661,
+  "slug": "hamada-ismail-fouda",
+  "name": "Hamada Ismail Fouda",
+  "post_count": 13,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2662,
+  "slug": "hamdi-al-zamil",
+  "name": "Hamdi Al Zamil",
+  "post_count": 3,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2663,
+  "slug": "hamdy-al-sayed-tolba-saad",
+  "name": "Hamdy Al Sayed Tolba Saad",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3060,
+  "slug": "hamed-shakernejad",
+  "name": "Hamed Shakernejad",
+  "post_count": 114,
+  "country": "Iran",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3069,
+  "slug": "hamed-shakernejad-mujawwad",
+  "name": "Hamed Shakernejad - Mujawwad",
+  "post_count": 6,
+  "country": "Iran",
+  "dialect": "Mixed",
+  "mujawwad": true
+ },
+ {
+  "id": 2664,
+  "slug": "hamid-hooti",
+  "name": "Hamid Hooti",
+  "post_count": 8,
+  "country": "UAE",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2219,
+  "slug": "hammam-abdel-fattah-tawfiq",
+  "name": "Hammam Abdel Fattah Tawfiq",
+  "post_count": 100,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2665,
+  "slug": "hammam-al-rayyan",
+  "name": "Hammam Al Rayyan",
+  "post_count": 29,
+  "country": "Palestine",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3014,
+  "slug": "hanan-fikri",
+  "name": "Hanan Fikri",
+  "post_count": 1,
+  "country": "France",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2220,
+  "slug": "hani-abdallah",
+  "name": "Hani Abdallah",
+  "post_count": 111,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2668,
+  "slug": "hani-al-jasser",
+  "name": "Hani Al-Jasser",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1999,
+  "slug": "hani-ar-rifai",
+  "name": "Hani Ar Rifai",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2670,
+  "slug": "hani-mohamed-nasr",
+  "name": "Hani Mohamed Nasr",
+  "post_count": 5,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2671,
+  "slug": "hani-zaabalawy",
+  "name": "Hani Zaabalawy",
+  "post_count": 4,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2849,
+  "slug": "harun-bukenya",
+  "name": "Harun Bukenya",
+  "post_count": 8,
+  "country": "Uganda",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2673,
+  "slug": "harun-hussein-ahmed",
+  "name": "Harun Hussein Ahmed",
+  "post_count": 13,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1945,
+  "slug": "harun-moos",
+  "name": "Harun Moos",
+  "post_count": 5,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2221,
+  "slug": "hasan-al-husaini",
+  "name": "Hasan Al-Husaini",
+  "post_count": 13,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2222,
+  "slug": "hasan-ali-moraib",
+  "name": "Hasan Ali Moraib",
+  "post_count": 58,
+  "country": "Lebanon",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2674,
+  "slug": "hasan-ghaalib",
+  "name": "Hasan Ghaalib",
+  "post_count": 3,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2675,
+  "slug": "hasan-hashem",
+  "name": "Hasan Hashem",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2676,
+  "slug": "hasan-qari",
+  "name": "Hasan Qari",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2677,
+  "slug": "hassan-adly",
+  "name": "Hassan Adly",
+  "post_count": 80,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2945,
+  "slug": "hassan-mahmoud-al-kholi",
+  "name": "Hassan Mahmoud Al Kholi",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2223,
+  "slug": "hassan-saleh",
+  "name": "Hassan Saleh",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2224,
+  "slug": "hatem-fareed-alwaer",
+  "name": "Hatem Fareed Alwaer",
+  "post_count": 61,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2002,
+  "slug": "hatem-farid",
+  "name": "Hatem Farid",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3056,
+  "slug": "hazem-saif",
+  "name": "Hazem Saif",
+  "post_count": 3,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2537,
+  "slug": "hazza-al-balushi",
+  "name": "Hazza Al Balushi",
+  "post_count": 7,
+  "country": "Oman",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2225,
+  "slug": "hesham-abdelbary",
+  "name": "Hesham Abdelbary",
+  "post_count": 74,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2860,
+  "slug": "hisham-al-haraz",
+  "name": "Hisham Al Haraz",
+  "post_count": 26,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2226,
+  "slug": "hossein-bousseksso",
+  "name": "Hossein Bousseksso",
+  "post_count": 21,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1971,
+  "slug": "husain-dalvie",
+  "name": "Husain Dalvie",
+  "post_count": 3,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2569,
+  "slug": "hussam-siddiq-khoja",
+  "name": "Hussam Siddiq Khoja",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2227,
+  "slug": "hussein-al-sheikh",
+  "name": "Hussein Al-Sheikh",
+  "post_count": 15,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2955,
+  "slug": "ibi-idris",
+  "name": "Ibi Idris",
+  "post_count": 34,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2687,
+  "slug": "ibraheem-al-bedaiwi",
+  "name": "Ibraheem Al Bedaiwi",
+  "post_count": 4,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2682,
+  "slug": "ibraheem-al-marzuqi",
+  "name": "Ibraheem Al Marzuqi",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2689,
+  "slug": "ibraheem-al-thuwaini",
+  "name": "Ibraheem Al Thuwaini",
+  "post_count": 2,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2685,
+  "slug": "ibraheem-borahiq",
+  "name": "Ibraheem Borahiq",
+  "post_count": 41,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2683,
+  "slug": "ibraheem-kaddaaf",
+  "name": "Ibraheem Kaddaaf",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2465,
+  "slug": "ibraheem-menk",
+  "name": "Ibraheem Menk",
+  "post_count": 14,
+  "country": "Zimbabwe",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2228,
+  "slug": "ibrahem-assadan",
+  "name": "Ibrahem Assadan",
+  "post_count": 4,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2690,
+  "slug": "ibrahim-abdel-moneim",
+  "name": "Ibrahim Abdel Moneim",
+  "post_count": 63,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2229,
+  "slug": "ibrahim-abdelfatah-al-chaachai",
+  "name": "Ibrahim Abdelfatah Al Chaachai",
+  "post_count": 6,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2691,
+  "slug": "ibrahim-abdullah-almas",
+  "name": "Ibrahim Abdullah Almas",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1998,
+  "slug": "ibrahim-al-akhdar",
+  "name": "Ibrahim Al Akhdar",
+  "post_count": 113,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2230,
+  "slug": "ibrahim-al-asiri",
+  "name": "Ibrahim Al Asiri",
+  "post_count": 13,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2680,
+  "slug": "ibrahim-al-busaily",
+  "name": "Ibrahim Al Busaily",
+  "post_count": 18,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2681,
+  "slug": "ibrahim-al-mansouri",
+  "name": "Ibrahim Al Mansouri",
+  "post_count": 2,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2684,
+  "slug": "ibrahim-al-zayat",
+  "name": "Ibrahim Al Zayat",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2231,
+  "slug": "ibrahim-al-dossari",
+  "name": "Ibrahim Al-Dossari",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2232,
+  "slug": "ibrahim-al-jibreen",
+  "name": "Ibrahim Al-Jibreen",
+  "post_count": 42,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2688,
+  "slug": "ibrahim-alhagory",
+  "name": "Ibrahim Alhagory",
+  "post_count": 60,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2233,
+  "slug": "ibrahim-aljormy",
+  "name": "Ibrahim Aljormy",
+  "post_count": 114,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2788,
+  "slug": "ibrahim-bakeer",
+  "name": "Ibrahim Bakeer",
+  "post_count": 6,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2692,
+  "slug": "ibrahim-bin-nayef-al-jubouri",
+  "name": "Ibrahim Bin Nayef Al Jubouri",
+  "post_count": 11,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2693,
+  "slug": "ibrahim-dardasawi",
+  "name": "Ibrahim Dardasawi",
+  "post_count": 5,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2694,
+  "slug": "ibrahim-ghassan-alnagi",
+  "name": "Ibrahim Ghassan Alnagi",
+  "post_count": 3,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2695,
+  "slug": "ibrahim-jamal-alfaragawi",
+  "name": "Ibrahim Jamal Alfaragawi",
+  "post_count": 108,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2696,
+  "slug": "ibrahim-kishidan",
+  "name": "Ibrahim Kishidan",
+  "post_count": 50,
+  "country": "Libya",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2234,
+  "slug": "ibrahim-ramadan-shaaban",
+  "name": "Ibrahim Ramadan Shaaban",
+  "post_count": 4,
+  "country": "Tanzania",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3057,
+  "slug": "ibrahim-ramadhan-mitigo",
+  "name": "Ibrahim Ramadhan Mitigo",
+  "post_count": 1,
+  "country": "Tanzania",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2544,
+  "slug": "ibrahim-walk-english-only",
+  "name": "Ibrahim Walk - English Only",
+  "post_count": 114,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2939,
+  "slug": "idris-shihiro-warsh",
+  "name": "Idris Shihiro - Warsh",
+  "post_count": 14,
+  "country": "Morocco",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2235,
+  "slug": "idriss-abkar",
+  "name": "Idriss Abkar",
+  "post_count": 107,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2236,
+  "slug": "ilhan-tok",
+  "name": "Ilhan Tok",
+  "post_count": 114,
+  "country": "Tunisia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2987,
+  "slug": "ilyaas-badr",
+  "name": "Ilyaas Badr",
+  "post_count": 1,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1995,
+  "slug": "imad-zuhair-hafez",
+  "name": "Imad Zuhair Hafez",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2527,
+  "slug": "ishaaq-jasat",
+  "name": "IsHaaq Jasat",
+  "post_count": 37,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2599,
+  "slug": "islam-sobhi",
+  "name": "Islam Sobhi",
+  "post_count": 48,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2556,
+  "slug": "ismail-annuri",
+  "name": "Ismail Annuri",
+  "post_count": 18,
+  "country": "Indonesia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1942,
+  "slug": "ismail-londt",
+  "name": "Ismail Londt",
+  "post_count": 145,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2567,
+  "slug": "jaafar-mahmud-adam",
+  "name": "Ja'afar Mahmud Adam",
+  "post_count": 114,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2237,
+  "slug": "jaber-abdul-hameed",
+  "name": "Jaber Abdul Hameed",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2697,
+  "slug": "jalibib-muhammad",
+  "name": "Jalibib Muhammad",
+  "post_count": 1,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2238,
+  "slug": "jamaan-alosaimi",
+  "name": "Jamaan Alosaimi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2239,
+  "slug": "jamal-addeen-alzailaie",
+  "name": "Jamal Addeen Alzailaie",
+  "post_count": 4,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2240,
+  "slug": "jamal-shaker-abdullah",
+  "name": "Jamal Shaker Abdullah",
+  "post_count": 114,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2241,
+  "slug": "jazza-alswaileh",
+  "name": "Jazza Al Swaileh",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2942,
+  "slug": "jennifer-grout",
+  "name": "Jennifer Grout",
+  "post_count": 1,
+  "country": "USA",
+  "dialect": "Hafs",
+  "female": true,
+  "mujawwad": true
+ },
+ {
+  "id": 2699,
+  "slug": "joseph-aldgosh",
+  "name": "Joseph Aldgosh",
+  "post_count": 9,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2700,
+  "slug": "jumah-subhi-faraj",
+  "name": "Jumah Subhi Faraj",
+  "post_count": 53,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2702,
+  "slug": "kamal-al-marzouqi",
+  "name": "Kamal Al Marzouqi",
+  "post_count": 1,
+  "country": "Tunisia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2701,
+  "slug": "kamal-almroch",
+  "name": "Kamal Almroch",
+  "post_count": 18,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2703,
+  "slug": "kamel-ali-al-alala",
+  "name": "Kamel Ali Al Alala",
+  "post_count": 2,
+  "country": "Oman",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2704,
+  "slug": "kamil-jaballah-alshani",
+  "name": "Kamil Jaballah Alshani",
+  "post_count": 109,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2242,
+  "slug": "karim-mansouri",
+  "name": "Karim Mansouri",
+  "post_count": 114,
+  "country": "Iran",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2705,
+  "slug": "khaalid-abdul-lateef",
+  "name": "Khaalid Abdul Lateef",
+  "post_count": 3,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2706,
+  "slug": "khaalid-al-hammoodi",
+  "name": "Khaalid Al Hammoodi",
+  "post_count": 9,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2707,
+  "slug": "khaalid-an-nahaari",
+  "name": "Khaalid An Nahaari",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2708,
+  "slug": "khaalid-ar-rumayh",
+  "name": "Khaalid Ar Rumayh",
+  "post_count": 4,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2709,
+  "slug": "khaalid-ash-shuraydah",
+  "name": "Khaalid Ash Shuraydah",
+  "post_count": 2,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2710,
+  "slug": "khaalid-salaah-ajlaan",
+  "name": "Khaalid Salaah Ajlaan",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3017,
+  "slug": "khadija-azdad",
+  "name": "Khadija Azdad",
+  "post_count": 3,
+  "country": "Spain",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2712,
+  "slug": "khaldoon-ath-theeb",
+  "name": "Khaldoon Ath Theeb",
+  "post_count": 37,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2713,
+  "slug": "khaled-aalghembashawi",
+  "name": "Khaled Aalghembashawi",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2243,
+  "slug": "khaled-abu-shady",
+  "name": "Khaled Abu Shady",
+  "post_count": 113,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1997,
+  "slug": "khaled-al-qahtani",
+  "name": "Khaled Al Qahtani",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2714,
+  "slug": "khaled-alzenbaa",
+  "name": "Khaled Alzenbaa",
+  "post_count": 3,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2715,
+  "slug": "khaled-barakat",
+  "name": "Khaled Barakat",
+  "post_count": 114,
+  "country": "Lebanon",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2716,
+  "slug": "khaled-hassan-asalaawi",
+  "name": "Khaled Hassan Asalaawi",
+  "post_count": 11,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2717,
+  "slug": "khaled-mohammed-bakri",
+  "name": "Khaled Mohammed Bakri",
+  "post_count": 109,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2719,
+  "slug": "khaled-nvadi-azhari",
+  "name": "Khaled Nvadi Azhari",
+  "post_count": 5,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2720,
+  "slug": "khaled-youssef-aljahim",
+  "name": "Khaled Youssef Aljahim",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2721,
+  "slug": "khaleel-al-ansi",
+  "name": "Khaleel Al Ansi",
+  "post_count": 22,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2244,
+  "slug": "khalid-abdulkafi",
+  "name": "Khalid Abdulkafi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2722,
+  "slug": "khalid-abu-bakr-bawazeer",
+  "name": "Khalid Abu Bakr Bawazeer",
+  "post_count": 99,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2245,
+  "slug": "khalid-al-ghamdi",
+  "name": "Khalid Al Ghamdi",
+  "post_count": 21,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2723,
+  "slug": "khalid-al-hosni",
+  "name": "Khalid Al Hosni",
+  "post_count": 28,
+  "country": "Oman",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2246,
+  "slug": "khalid-al-jalil",
+  "name": "Khalid Al Jalil",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2247,
+  "slug": "khalid-al-mohanna",
+  "name": "Khalid Al Mohanna",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2724,
+  "slug": "khalid-al-saeedi",
+  "name": "Khalid Al Saeedi",
+  "post_count": 57,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2248,
+  "slug": "khalid-al-wahaibi",
+  "name": "Khalid Al-Wahaibi",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2932,
+  "slug": "khalid-ar-rashid",
+  "name": "Khalid Ar-Rashid",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2249,
+  "slug": "khalifa-al-tunaiji",
+  "name": "Khalifa Al Tunaiji",
+  "post_count": 114,
+  "country": "UAE",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2711,
+  "slug": "khaldaluhebe",
+  "name": "Kholdar Ali Obe",
+  "post_count": 6,
+  "country": "Kazakhstan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2250,
+  "slug": "laayoun-el-kouchi",
+  "name": "Laayoun El Kouchi",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2251,
+  "slug": "lafi-al-oni",
+  "name": "Lafi Al Oni",
+  "post_count": 52,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2252,
+  "slug": "le-saint-coran-traduit-en-francais",
+  "name": "Le Saint Coran traduit en francais - French Translation",
+  "post_count": 114,
+  "country": "France",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2725,
+  "slug": "lotfi-ibrahim-ahmed",
+  "name": "Lotfi Ibrahim Ahmed",
+  "post_count": 109,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2726,
+  "slug": "lutfullaah-haatim",
+  "name": "Lutfullaah Haatim",
+  "post_count": 4,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2727,
+  "slug": "maad-almazin",
+  "name": "Maad Almazin",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2728,
+  "slug": "maajid-zibin",
+  "name": "Maajid Zibin",
+  "post_count": 2,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2729,
+  "slug": "maalik-al-amoodi",
+  "name": "Maalik Al Amoodi",
+  "post_count": 8,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2730,
+  "slug": "magdi-salem",
+  "name": "Magdi Salem",
+  "post_count": 105,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2978,
+  "slug": "mahdi-ash-shishani",
+  "name": "Mahdi ash-Shishani",
+  "post_count": 64,
+  "country": null,
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 1989,
+  "slug": "maher-al-mueaqly",
+  "name": "Maher Al Mueaqly",
+  "post_count": 228,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2253,
+  "slug": "maher-shakhashiro",
+  "name": "Maher Shakhashiro",
+  "post_count": 114,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2254,
+  "slug": "mahmood-al-rifai",
+  "name": "Mahmood Al Rifai",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2255,
+  "slug": "mahmood-al-tabib",
+  "name": "Mahmood Al-Tabib",
+  "post_count": 66,
+  "country": "Libya",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2594,
+  "slug": "mahmood-khaleel-al-qari",
+  "name": "Mahmood Khaleel Al Qari",
+  "post_count": 77,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1980,
+  "slug": "mahmood-shahat",
+  "name": "Mahmood Shahat",
+  "post_count": 9,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2256,
+  "slug": "mahmoud-abu-al-wafa-al-saidi",
+  "name": "Mahmoud Abu Al-Wafa al-Saidi",
+  "post_count": 23,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2257,
+  "slug": "mahmoud-ali-al-banna",
+  "name": "Mahmoud Ali Al Banna",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2258,
+  "slug": "mahmoud-el-sheimy",
+  "name": "Mahmoud El Sheimy",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2855,
+  "slug": "mahmoud-hussein-mansour",
+  "name": "Mahmoud Hussein Mansour",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2259,
+  "slug": "mahmoud-idriss",
+  "name": "Mahmoud Idriss",
+  "post_count": 4,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2009,
+  "slug": "mahmoud-khalil-al-husary",
+  "name": "Mahmoud Khalil Al-Husary",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2592,
+  "slug": "mahmoud-khalil-al-husary-doori",
+  "name": "Mahmoud Khalil Al-Husary - [Doori]",
+  "post_count": 113,
+  "country": "Egypt",
+  "dialect": "Doori Basri"
+ },
+ {
+  "id": 2564,
+  "slug": "mahmoud-khalil-al-husary-warsh",
+  "name": "Mahmoud Khalil Al-Husary - Warsh",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2260,
+  "slug": "mahmoud-moujahid",
+  "name": "Mahmoud Moujahid",
+  "post_count": 27,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2261,
+  "slug": "mahmoud-saad-darouich",
+  "name": "Mahmoud Saad Darouich",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2262,
+  "slug": "mahmoud-sayed-eltayeb",
+  "name": "Mahmoud Sayed Eltayeb",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2263,
+  "slug": "majed-al-zamil",
+  "name": "Majed Al-Zamil",
+  "post_count": 73,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2264,
+  "slug": "malek-shaiba-alhamd",
+  "name": "Malek Shaiba Alhamd",
+  "post_count": 37,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2608,
+  "slug": "mansour-al-salimi",
+  "name": "Mansour Al Salimi",
+  "post_count": 42,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2718,
+  "slug": "mansour-mohiuddin",
+  "name": "Mansour Mohiuddin",
+  "post_count": 5,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2553,
+  "slug": "maria-ulfah",
+  "name": "Maria Ulfah",
+  "post_count": 60,
+  "country": "Indonesia",
+  "dialect": "Hafs",
+  "female": true,
+  "juz": true
+ },
+ {
+  "id": 2265,
+  "slug": "marwan-salam",
+  "name": "Marwan Salam",
+  "post_count": 35,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3020,
+  "slug": "maryam-amir",
+  "name": "Maryam Amir",
+  "post_count": 2,
+  "country": "USA",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3022,
+  "slug": "meriem-guerroumi",
+  "name": "Meriem Guerroumi",
+  "post_count": 10,
+  "country": "Algeria",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2851,
+  "slug": "miqdam-al-hadary",
+  "name": "Miqdam Al Hadary",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2386,
+  "slug": "mishary-rashid-alafasy",
+  "name": "Mishary Rashid Alafasy",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2583,
+  "slug": "mishary-rashid-alafasy-english-translation-muhsin-khan-saabir",
+  "name": "Mishary Rashid Alafasy - English Translation - [Muhsin Khan] - Saabir",
+  "post_count": 84,
+  "country": "Kuwait",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2584,
+  "slug": "mishary-rashid-alafasy-english-translation-saheeh-ibrahim-walk",
+  "name": "Mishary Rashid Alafasy - English Translation - [Saheeh] - Ibrahim Walk",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2120,
+  "slug": "moamen-sharaf-ud-deen",
+  "name": "Moamen Sharaf ud deen",
+  "post_count": 13,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2266,
+  "slug": "moeedh-alharthi",
+  "name": "Moeedh Alharthi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2267,
+  "slug": "mohamad-al-arefe",
+  "name": "Mohamad al-Arefe",
+  "post_count": 12,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2268,
+  "slug": "mohamed-abdel-hakim-saad-al-abdullah",
+  "name": "Mohamed Abdel Hakim Saad Al Abdullah",
+  "post_count": 114,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2269,
+  "slug": "mohamed-abdel-samia-raslan",
+  "name": "Mohamed Abdel Samia Raslan",
+  "post_count": 101,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2270,
+  "slug": "mohamed-abdelaziz",
+  "name": "Mohamed Abdelaziz",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2271,
+  "slug": "mohamed-al-mohisni",
+  "name": "Mohamed Al Mohisni",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2472,
+  "slug": "mohamed-al-tayeb-hamdan",
+  "name": "Mohamed Al Tayeb Hamdan",
+  "post_count": 109,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2273,
+  "slug": "mohamed-al-ghurbani",
+  "name": "Mohamed Al-Ghurbani",
+  "post_count": 29,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2274,
+  "slug": "mohamed-aljabery-al-heyani",
+  "name": "Mohamed Aljabery Al Heyani",
+  "post_count": 114,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2941,
+  "slug": "mohamed-awad-al-harbawi",
+  "name": "Mohamed Awad Al-Harbawi",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2275,
+  "slug": "mohamed-chahboun",
+  "name": "Mohamed Chahboun",
+  "post_count": 112,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2276,
+  "slug": "mohamed-el-barak",
+  "name": "Mohamed El Barak",
+  "post_count": 62,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2277,
+  "slug": "mohamed-el-iraoui",
+  "name": "Mohamed El Iraoui",
+  "post_count": 4,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2278,
+  "slug": "mohamed-el-kantaoui",
+  "name": "Mohamed El Kantaoui",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2279,
+  "slug": "mohamed-emad-abdel-fattah",
+  "name": "Mohamed Emad Abdel Fattah",
+  "post_count": 49,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2280,
+  "slug": "mohamed-farid-alsendiony",
+  "name": "Mohamed Farid Alsendiony",
+  "post_count": 2,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2020,
+  "slug": "mohamed-hassan",
+  "name": "Mohamed Hassan",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2281,
+  "slug": "mohamed-maabad",
+  "name": "Mohamed Maabad",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2282,
+  "slug": "mohamed-osman-khan",
+  "name": "Mohamed Osman Khan",
+  "post_count": 114,
+  "country": "India",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2283,
+  "slug": "mohamed-shaaban-abu-qarn",
+  "name": "Mohamed Shaaban Abu Qarn",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2526,
+  "slug": "mohamed-shaheem-ali-saeed",
+  "name": "Mohamed Shaheem Ali Saeed",
+  "post_count": 38,
+  "country": "Maldives",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2015,
+  "slug": "mohamed-tablawi",
+  "name": "Mohamed Tablawi",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2284,
+  "slug": "mohammad-almonshed",
+  "name": "Mohammad Almonshed",
+  "post_count": 110,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2862,
+  "slug": "mohammad-ayyub-asif",
+  "name": "Mohammad Ayyub Asif",
+  "post_count": 12,
+  "country": "England",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2001,
+  "slug": "mohammad-ismaeel-al-muqaddim",
+  "name": "Mohammad Ismaeel Al-Muqaddim",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2285,
+  "slug": "mohammad-moussa-hamdan",
+  "name": "Mohammad Moussa Hamdan",
+  "post_count": 47,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2286,
+  "slug": "mohammad-rachad-al-shareef",
+  "name": "Mohammad Rachad Al Shareef",
+  "post_count": 114,
+  "country": "Palestine",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2287,
+  "slug": "mohammed-ayoub-abu-mazen",
+  "name": "Mohammed Ayoub Abu Mazen",
+  "post_count": 80,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2288,
+  "slug": "mohammed-bin-saleh-abu-zaid",
+  "name": "Mohammed Bin Saleh Abu Zaid",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2289,
+  "slug": "mohammed-hafas-ali",
+  "name": "Mohammed Hafas Ali",
+  "post_count": 5,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2290,
+  "slug": "mohammed-hashim-abdul-aziz",
+  "name": "Mohammed Hashim Abdul Aziz",
+  "post_count": 73,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2291,
+  "slug": "mohammed-mustafa-al-zayat",
+  "name": "Mohammed Mustafa Al Zayat",
+  "post_count": 59,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2836,
+  "slug": "mohammed-salahuddin-kabbara",
+  "name": "Mohammed Salahuddin Kabbara",
+  "post_count": 114,
+  "country": "Lebanon",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2292,
+  "slug": "mohanad-salem",
+  "name": "Mohanad Salem",
+  "post_count": 35,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2293,
+  "slug": "mohy-el-din-al-kourdi",
+  "name": "Mohy El-Din Al Kourdi",
+  "post_count": 113,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2539,
+  "slug": "mouhamad-hady-toure",
+  "name": "Mouhamad Hady Toure",
+  "post_count": 8,
+  "country": "Senegal",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2294,
+  "slug": "moussa-hassan-mayan",
+  "name": "Moussa Hassan Mayan",
+  "post_count": 71,
+  "country": "Niger",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2899,
+  "slug": "moutasem-al-hameedy",
+  "name": "Moutasem al-Hameedy",
+  "post_count": 46,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2295,
+  "slug": "muammar-al-indonesi",
+  "name": "Muammar Zainal Asyikini",
+  "post_count": 8,
+  "country": "Indonesia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2296,
+  "slug": "muayyid-al-mazen",
+  "name": "Muayyid Al Mazen",
+  "post_count": 19,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2554,
+  "slug": "muflih-safitra",
+  "name": "Muflih Safitra",
+  "post_count": 44,
+  "country": "Indonesia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2297,
+  "slug": "muftah-alsaltany",
+  "name": "Muftah Alsaltany",
+  "post_count": 114,
+  "country": "Libya",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1951,
+  "slug": "mufti-ismail-menk",
+  "name": "Mufti Ismail Menk",
+  "post_count": 422,
+  "country": "Zimbabwe",
+  "dialect": "Hafs",
+  "juz": true
+ },
+ {
+  "id": 2928,
+  "slug": "muhamad-abu-snina",
+  "name": "Muhamad Abu Snina",
+  "post_count": 7,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2019,
+  "slug": "muhammad-abdul-kareem",
+  "name": "Muhammad Abdul Kareem",
+  "post_count": 114,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2940,
+  "slug": "muhammad-abdul-qadir-al-hassan",
+  "name": "Muhammad Abdul Qadir Al-Hassan",
+  "post_count": 3,
+  "country": "Lebanon",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2847,
+  "slug": "muhammad-al-raghban",
+  "name": "Muhammad Al Raghban",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2604,
+  "slug": "muhammad-al-subayyil",
+  "name": "Muhammad Al Subayyil",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2298,
+  "slug": "muhammad-al-aalim-al-dokali",
+  "name": "Muhammad Al-Aalim Al-Dokali",
+  "post_count": 114,
+  "country": "Libya",
+  "dialect": "Qaalun"
+ },
+ {
+  "id": 2919,
+  "slug": "muhammad-al-faqih",
+  "name": "Muhammad Al-Faqih",
+  "post_count": 114,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2299,
+  "slug": "muhammad-al-hafiz",
+  "name": "Muhammad Al-Hafiz",
+  "post_count": 3,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2030,
+  "slug": "muhammad-al-luhaidan",
+  "name": "Muhammad Al-Luhaidan",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2904,
+  "slug": "muhammad-al-mehysni",
+  "name": "Muhammad al-Mehysni",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3054,
+  "slug": "muhammad-al-muqatil-al-ibrahimi-warsh",
+  "name": "Muhammad Al-Muqatil Al-Ibrahimi - Warsh",
+  "post_count": 114,
+  "country": "Algeria",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2300,
+  "slug": "muhammad-anwar-shahat",
+  "name": "Muhammad Anwar Shahat",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2913,
+  "slug": "muhammad-ashfaq",
+  "name": "Muhammad Ashfaq",
+  "post_count": 30,
+  "country": "Pakistan",
+  "dialect": "Hafs",
+  "juz": true
+ },
+ {
+  "id": 2017,
+  "slug": "muhammad-ayyub",
+  "name": "Muhammad Ayyub",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2582,
+  "slug": "muhammad-ayyub-english-translation-muhsin-khan-mikaal-waters",
+  "name": "Muhammad Ayyub - English Translation - Muhsin Khan - Mikaal Waters",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2977,
+  "slug": "muhammad-barhaji",
+  "name": "Muhammad Barhaji",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2926,
+  "slug": "muhammad-dibirov",
+  "name": "Muhammad Dibirov",
+  "post_count": 27,
+  "country": "Azerbaijan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2579,
+  "slug": "muhammad-ghazali",
+  "name": "Muhammad Ghazali",
+  "post_count": 37,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3065,
+  "slug": "muhammad-ibrahim-kali",
+  "name": "Muhammad Ibrahim Kali",
+  "post_count": 11,
+  "country": "Ghana",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2986,
+  "slug": "muhammad-ibrahim-kasi",
+  "name": "Muhammad Ibrahim Kasi",
+  "post_count": 1,
+  "country": "Pakistan",
+  "dialect": "Mixed"
+ },
+ {
+  "id": 1990,
+  "slug": "muhammad-jibreel",
+  "name": "Muhammad Jibreel",
+  "post_count": 115,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2577,
+  "slug": "muhammad-khaleel",
+  "name": "Muhammad Khaleel Al-Qari",
+  "post_count": 64,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3070,
+  "slug": "muhammad-othman-haj-ali",
+  "name": "Muhammad Othman Haj Ali",
+  "post_count": 114,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2301,
+  "slug": "muhammad-saleh-alim-shah",
+  "name": "Muhammad Saleh Alim Shah",
+  "post_count": 114,
+  "country": "Pakistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2011,
+  "slug": "muhammad-siddiq-al-minshawi",
+  "name": "Muhammad Siddiq al-Minshawi",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2909,
+  "slug": "muhammad-siddiq-al-minshawi-child-repeat",
+  "name": "Muhammad Siddiq al-Minshawi - Child Repeat",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2576,
+  "slug": "muhammad-siddiq-al-minshawi-mujawwad",
+  "name": "Muhammad Siddiq al-Minshawi - Mujawwad",
+  "post_count": 113,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2578,
+  "slug": "muhammad-sulaiman-patel",
+  "name": "Muhammad Sulaiman Patel",
+  "post_count": 114,
+  "country": "New Zealand",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2302,
+  "slug": "muhammad-taha-al-junaid",
+  "name": "Muhammad Taha Al Junaid",
+  "post_count": 64,
+  "country": "Bahrain",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2568,
+  "slug": "muhammad-zarami",
+  "name": "Muhammad Zarami",
+  "post_count": 114,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2303,
+  "slug": "muhammed-khairul-anour",
+  "name": "Muhammed Khairul Anour",
+  "post_count": 4,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2464,
+  "slug": "muiz-bukhary",
+  "name": "Muiz Bukhary",
+  "post_count": 5,
+  "country": "Sri Lanka",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2970,
+  "slug": "mujaahied-de-vries",
+  "name": "Mujaahied de Vries",
+  "post_count": 1,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2859,
+  "slug": "mujahid-al-khalidi",
+  "name": "Mujahid al Khalidi",
+  "post_count": 26,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2854,
+  "slug": "mukhtar-al-hajj",
+  "name": "Mukhtar Al Hajj",
+  "post_count": 15,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2946,
+  "slug": "mumin-ainul-mubarak",
+  "name": "Mumin Ainul Mubarak",
+  "post_count": 2,
+  "country": "Indonesia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2989,
+  "slug": "muna-abdifatah-abdifarah",
+  "name": "Muna Abdifatah Abdifarah",
+  "post_count": 1,
+  "country": "Kenya",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2763,
+  "slug": "murtada-ahmed-bakour",
+  "name": "Murtada Ahmed Bakour",
+  "post_count": 6,
+  "country": "UAE",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2304,
+  "slug": "musa-bilal",
+  "name": "Musa Bilal",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2006,
+  "slug": "mustafa-al-lahouni",
+  "name": "Mustafa Al Lahouni",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2933,
+  "slug": "mustafa-al-ardy",
+  "name": "Mustafa Al-Ardy",
+  "post_count": 6,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2029,
+  "slug": "mustafa-ismail",
+  "name": "Mustafa Ismail",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2003,
+  "slug": "mustafa-raad-al-azzawi",
+  "name": "Mustafa Raad Al Azzawi",
+  "post_count": 114,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2305,
+  "slug": "mustapha-gharbi",
+  "name": "Mustapha Gharbi",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3058,
+  "slug": "mustaqeem-wanza",
+  "name": "Mustaqeem Wanza",
+  "post_count": 10,
+  "country": "South Africa",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2021,
+  "slug": "nabil-ar-rifai",
+  "name": "Nabil Ar Rifai",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2529,
+  "slug": "nadeem-dawood",
+  "name": "Nadeem Dawood",
+  "post_count": 6,
+  "country": "South Africa",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2731,
+  "slug": "nadim-khattab",
+  "name": "Nadim Khattab",
+  "post_count": 49,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2732,
+  "slug": "nadr-alqlaoa",
+  "name": "Nadr Alqlaoa",
+  "post_count": 107,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2916,
+  "slug": "nafiu-usman-bauchi",
+  "name": "Nafiu Usman Bauchi",
+  "post_count": 114,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2900,
+  "slug": "nafiu-usman-ibrahim",
+  "name": "Nafiu Usman Ibrahim",
+  "post_count": 46,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2733,
+  "slug": "naif-al-faisal",
+  "name": "Naif Al Faisal",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2306,
+  "slug": "nasir-bin-ali-al-ghamdi",
+  "name": "Nasir Bin Ali Al Ghamdi",
+  "post_count": 62,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2734,
+  "slug": "nasr-addein-tobar",
+  "name": "Nasr Addein Tobar",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2735,
+  "slug": "nasser-al-hamad",
+  "name": "Nasser Al Hamad",
+  "post_count": 2,
+  "country": "Bahrain",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2307,
+  "slug": "nasser-al-obaid",
+  "name": "Nasser Al Obaid",
+  "post_count": 9,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2022,
+  "slug": "nasser-al-qatami",
+  "name": "Nasser Al Qatami",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2736,
+  "slug": "nayef-salem",
+  "name": "Nayef Salem",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2308,
+  "slug": "neamah-al-hassan",
+  "name": "Neamah Al-Hassan",
+  "post_count": 114,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2737,
+  "slug": "noor-addeen-ahmed",
+  "name": "Noor Addeen Ahmed",
+  "post_count": 6,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3025,
+  "slug": "nor-azrah-ayub",
+  "name": "Nor Azrah Ayub",
+  "post_count": 4,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2560,
+  "slug": "noreen-muhammad-siddique-al-duri-via-abu-amr",
+  "name": "Noreen Muhammad Siddique - Al-Duri via Abu Amr",
+  "post_count": 114,
+  "country": "Sudan",
+  "dialect": "Doori Basri"
+ },
+ {
+  "id": 2309,
+  "slug": "nurdin-hamza-al-maghriby",
+  "name": "Nourddine Amzil",
+  "post_count": 15,
+  "country": "France",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2848,
+  "slug": "obaida-muafaq",
+  "name": "Obaida Muafaq",
+  "post_count": 65,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2738,
+  "slug": "oimao-qataris",
+  "name": "Oimao Qataris",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2861,
+  "slug": "okasha-kameny",
+  "name": "Okasha Kameny",
+  "post_count": 9,
+  "country": "Ghana",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2739,
+  "slug": "omar-abdul-basir",
+  "name": "Omar Abdul Basir",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2740,
+  "slug": "omar-ahmed-abdul-rahman",
+  "name": "Omar Ahmed Abdul Rahman",
+  "post_count": 58,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2550,
+  "slug": "omar-al-darweez",
+  "name": "Omar al Darweez",
+  "post_count": 43,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2310,
+  "slug": "omar-al-kazabri",
+  "name": "Omar Al Kazabri",
+  "post_count": 114,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2741,
+  "slug": "omar-al-salal",
+  "name": "Omar Al Salal",
+  "post_count": 4,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2951,
+  "slug": "omar-hassan-saleh",
+  "name": "Omar Hassan Saleh",
+  "post_count": 9,
+  "country": "USA",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2541,
+  "slug": "omar-hisham-al-arabi",
+  "name": "Omar Hisham Al Arabi",
+  "post_count": 40,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2543,
+  "slug": "omar-jabbie",
+  "name": "Omar Jabbie",
+  "post_count": 35,
+  "country": "USA",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2742,
+  "slug": "omar-shlby",
+  "name": "Omar Shlby",
+  "post_count": 6,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2745,
+  "slug": "osama-abdel-hadi-abu-al-kheir",
+  "name": "Osama Abdel Hadi Abu Al Kheir",
+  "post_count": 66,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2311,
+  "slug": "osama-alsafi",
+  "name": "Osama Alsafi",
+  "post_count": 16,
+  "country": "UAE",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2746,
+  "slug": "osama-bin-ali-al-ghanim",
+  "name": "Osama Bin Ali Al Ghanim",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2749,
+  "slug": "osama-rashid",
+  "name": "Osama Rashid",
+  "post_count": 20,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2750,
+  "slug": "osama-sobhy-hussein",
+  "name": "Osama Sobhy Hussein",
+  "post_count": 75,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2979,
+  "slug": "osman-bostanci",
+  "name": "Osman Bostanci",
+  "post_count": 11,
+  "country": "Turkey",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2751,
+  "slug": "qaasim-al-maaliki",
+  "name": "Qaasim Al Maaliki",
+  "post_count": 1,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2752,
+  "slug": "qasim-shibli",
+  "name": "Qasim Shibli",
+  "post_count": 21,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2753,
+  "slug": "qassem-ridaie",
+  "name": "Qassem Ridaie",
+  "post_count": 111,
+  "country": "Iran",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2754,
+  "slug": "qays-haail",
+  "name": "Qays Haail",
+  "post_count": 12,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2135,
+  "slug": "raad-mohammad-al-kurdi",
+  "name": "Raad Mohammad al Kurdi",
+  "post_count": 108,
+  "country": "Iraq",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2755,
+  "slug": "raadi-ibraaheem-as-sayd",
+  "name": "Raadi Ibraaheem As Sayd",
+  "post_count": 7,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2756,
+  "slug": "raafat-ghitani",
+  "name": "Raafat Ghitani",
+  "post_count": 105,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2758,
+  "slug": "rabee-othman-hassan-mahmoud",
+  "name": "Rabee Othman Hassan Mahmoud",
+  "post_count": 113,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2312,
+  "slug": "rachid-belaachya",
+  "name": "Rachid Belaachya",
+  "post_count": 113,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2313,
+  "slug": "rachid-belalia",
+  "name": "Rachid Belalia",
+  "post_count": 114,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2314,
+  "slug": "rachid-ifrad",
+  "name": "Rachid Ifrad",
+  "post_count": 15,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2759,
+  "slug": "raed-mohamed",
+  "name": "Raed Mohamed",
+  "post_count": 4,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2757,
+  "slug": "rafat-husain",
+  "name": "Rafat Husain",
+  "post_count": 10,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2760,
+  "slug": "rafea-al-amri",
+  "name": "Rafea Al Amri",
+  "post_count": 69,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2761,
+  "slug": "rahman-zaini",
+  "name": "Rahman Zaini",
+  "post_count": 10,
+  "country": "Singapore",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3027,
+  "slug": "rahmas-abdullah",
+  "name": "Rahmas Abdullah",
+  "post_count": 1,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2762,
+  "slug": "rajab-saber",
+  "name": "Rajab Saber",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2764,
+  "slug": "ramadan-al-sabbagh",
+  "name": "Ramadan Al Sabbagh",
+  "post_count": 50,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2315,
+  "slug": "ramadan-chakour-hussein",
+  "name": "Ramadan Chakour Hussein",
+  "post_count": 55,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2765,
+  "slug": "rami-ahmed-aldeis",
+  "name": "Rami Ahmed Aldeis",
+  "post_count": 8,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2766,
+  "slug": "ramy-hassan",
+  "name": "Ramy Hassan",
+  "post_count": 30,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2767,
+  "slug": "raza-ahmad-jamal",
+  "name": "Raza Ahmad Jamal",
+  "post_count": 1,
+  "country": "Bahrain",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2768,
+  "slug": "reda-ali-khulaki",
+  "name": "Reda Ali Khulaki",
+  "post_count": 50,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2769,
+  "slug": "reza-abdel-mohsen",
+  "name": "Reza Abdel Mohsen",
+  "post_count": 106,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2770,
+  "slug": "riad-aldzairey",
+  "name": "Riad Aldzairey",
+  "post_count": 107,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2316,
+  "slug": "rodziah-abdulrahman",
+  "name": "Rodziah Abdulrahman",
+  "post_count": 4,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2317,
+  "slug": "rogayah-sulong",
+  "name": "Rogayah Sulong",
+  "post_count": 6,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3031,
+  "slug": "ruweyda-kassim-mohamed",
+  "name": "Ruweyda Kassim Mohamed",
+  "post_count": 1,
+  "country": "USA",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2771,
+  "slug": "sad-al-braik",
+  "name": "Sa'd Al Braik",
+  "post_count": 20,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2538,
+  "slug": "saad-al-qureshi",
+  "name": "Saad Al Qureshi",
+  "post_count": 22,
+  "country": "Pakistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2772,
+  "slug": "saad-al-shall",
+  "name": "Saad Al Shall",
+  "post_count": 110,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2010,
+  "slug": "saad-al-ghamdi",
+  "name": "Saad al-Ghamdi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2773,
+  "slug": "saad-bin-nasser-almajdouie",
+  "name": "Saad bin Nasser Almajdouie",
+  "post_count": 100,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2774,
+  "slug": "saad-hassan-abdel-kawi",
+  "name": "Saad Hassan Abdel Kawi",
+  "post_count": 98,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2776,
+  "slug": "saalih-al-habdaan",
+  "name": "Saalih Al Habdaan",
+  "post_count": 22,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2777,
+  "slug": "saalih-ash-shamraani",
+  "name": "Saalih Ash Shamraani",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3050,
+  "slug": "saalim-peck",
+  "name": "Saalim Peck",
+  "post_count": 2,
+  "country": "South Africa",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3033,
+  "slug": "sabaha-salik",
+  "name": "Sabaha Salik",
+  "post_count": 2,
+  "country": "Philippines",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2318,
+  "slug": "saber-abdul-hakam",
+  "name": "Saber Abdul Hakam",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2005,
+  "slug": "sadaqat-ali",
+  "name": "Sadaqat Ali",
+  "post_count": 114,
+  "country": "Pakistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2779,
+  "slug": "sadiq-abdullah-al-nahari",
+  "name": "Sadiq Abdullah Al Nahari",
+  "post_count": 54,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2917,
+  "slug": "saeed-qalqily",
+  "name": "Saeed Qalqily",
+  "post_count": 1,
+  "country": "Palestine",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2990,
+  "slug": "safa-ghoulem",
+  "name": "Safa Ghoulem",
+  "post_count": 1,
+  "country": "Tunisia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2319,
+  "slug": "safwat-ash-shawadfy",
+  "name": "Safwat Ash-Shawadfy",
+  "post_count": 2,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2004,
+  "slug": "sahl-yasin",
+  "name": "Sahl Yasin",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2320,
+  "slug": "said-al-shaalan",
+  "name": "Said Al-Shaalan",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2781,
+  "slug": "said-aljazaery",
+  "name": "Said Aljazaery",
+  "post_count": 14,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2902,
+  "slug": "sajjad-gul",
+  "name": "Sajjad Gul",
+  "post_count": 29,
+  "country": "Pakistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3036,
+  "slug": "sakina-hassan",
+  "name": "Sakina Hassan",
+  "post_count": 2,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2782,
+  "slug": "salaah-ar-raashid",
+  "name": "Salaah Ar Raashid",
+  "post_count": 69,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2031,
+  "slug": "salah-al-hashem",
+  "name": "Salah Al Hashem",
+  "post_count": 113,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2783,
+  "slug": "salah-al-iraqi",
+  "name": "Salah Al Iraqi",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2784,
+  "slug": "salah-al-jamal",
+  "name": "Salah Al Jamal",
+  "post_count": 46,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2785,
+  "slug": "salah-al-najjar-al-iskandari",
+  "name": "Salah Al Najjar Al IskandarI",
+  "post_count": 36,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1992,
+  "slug": "salah-al-budair",
+  "name": "Salah Al-Budair",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2571,
+  "slug": "salah-ba-uthman",
+  "name": "Salah Ba-Uthman",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2787,
+  "slug": "salah-baothman",
+  "name": "Salah Baothman",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2027,
+  "slug": "salah-bukhatir",
+  "name": "Salah Bukhatir",
+  "post_count": 114,
+  "country": "UAE",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1947,
+  "slug": "saleem-gaibie",
+  "name": "Saleem Gaibie",
+  "post_count": 8,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2322,
+  "slug": "saleh-alsahood",
+  "name": "Saleh Al Sahood",
+  "post_count": 109,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2321,
+  "slug": "saleh-al-taleb",
+  "name": "Saleh Al Taleb",
+  "post_count": 32,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2605,
+  "slug": "saleh-bin-humaid",
+  "name": "Saleh bin Humaid",
+  "post_count": 37,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2857,
+  "slug": "salem-alruwaili",
+  "name": "Salem Alruwaili",
+  "post_count": 20,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1582,
+  "slug": "salman-al-utaybi",
+  "name": "Salman Al-Utaybi",
+  "post_count": 92,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2323,
+  "slug": "sami-al-dosari",
+  "name": "Sami Al Dosari",
+  "post_count": 41,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2324,
+  "slug": "sami-al-hassan",
+  "name": "Sami Al Hassan",
+  "post_count": 12,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2325,
+  "slug": "samih-taha-kandil",
+  "name": "Samih Taha Kandil",
+  "post_count": 58,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2778,
+  "slug": "samir-al-maliki",
+  "name": "Samir Al Maliki",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2326,
+  "slug": "samir-belaachya",
+  "name": "Samir Belaachya",
+  "post_count": 113,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2327,
+  "slug": "sapinah-mamat",
+  "name": "Sapinah Mamat",
+  "post_count": 4,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3059,
+  "slug": "saud-al-juma",
+  "name": "Saud Al-Juma",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2016,
+  "slug": "saud-al-shuraim",
+  "name": "Saud Al-Shuraim",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2328,
+  "slug": "sayed-ramadan",
+  "name": "Sayed Ramadan",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2329,
+  "slug": "shaban-abdul-aziz-sayyad",
+  "name": "Shaban Abdul Aziz Sayyad",
+  "post_count": 18,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2698,
+  "slug": "shady-sayed",
+  "name": "Shady Sayed",
+  "post_count": 11,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2330,
+  "slug": "shahriar-parhizgar",
+  "name": "Shahriar Parhizgar",
+  "post_count": 114,
+  "country": "Iran",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2903,
+  "slug": "shakir-qasami-pickthall-translation-narrator-aslam-athar",
+  "name": "Shakir Qasami - Pickthall Translation - Narrator: Aslam Athar",
+  "post_count": 114,
+  "country": "Pakistan",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2988,
+  "slug": "sharifah-khasif",
+  "name": "Sharifah Khasif",
+  "post_count": 2,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2593,
+  "slug": "shawqy-hamed",
+  "name": "Shawqy Hamed",
+  "post_count": 72,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2936,
+  "slug": "sherif-mostafa",
+  "name": "Sherif Mostafa",
+  "post_count": 16,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2331,
+  "slug": "shirazad-taher",
+  "name": "Shirazad Taher",
+  "post_count": 113,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2957,
+  "slug": "shukri-frydie",
+  "name": "Shukri Frydie",
+  "post_count": 1,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2332,
+  "slug": "siratullo-raupov",
+  "name": "Siratullo Raupov",
+  "post_count": 18,
+  "country": "Tajikistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2585,
+  "slug": "sudais-and-shuraym-english-translation-pickthall-aslam-athar",
+  "name": "Sudais and Shuraym - English Translation - [Pickthall] - Aslam Athar",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2552,
+  "slug": "sudais-shuraym-naeem-sultan",
+  "name": "Sudais and Shuraym - English Translation - [Pickthall] - Naeem Sultan",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2930,
+  "slug": "sulaiman-bin-ahmad-al-aouda",
+  "name": "Sulaiman Bin Ahmad Al Aouda",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2333,
+  "slug": "sultan-bin-ahmed-al-owaid",
+  "name": "Sultan Bin Ahmed Al-Owaid",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2949,
+  "slug": "syamsuri-firdaus",
+  "name": "Syamsuri Firdaus",
+  "post_count": 1,
+  "country": "Indonesia",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2789,
+  "slug": "taa-haa-al-fashni",
+  "name": "Taa Haa Al Fashni",
+  "post_count": 12,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2334,
+  "slug": "taha-mohamed-abdulrahman-al-fahad",
+  "name": "Taha Mohamed Abdulrahman Al-Fahad",
+  "post_count": 113,
+  "country": "Libya",
+  "dialect": "Qaalun"
+ },
+ {
+  "id": 2922,
+  "slug": "taha-nomani",
+  "name": "Taha Nomani",
+  "post_count": 3,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2791,
+  "slug": "talaal-al-matar",
+  "name": "Talaal Al Matar",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2335,
+  "slug": "talaat-afifi",
+  "name": "Talaat Afifi",
+  "post_count": 66,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2792,
+  "slug": "talal-alhadr",
+  "name": "Talal Alhadr",
+  "post_count": 1,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2793,
+  "slug": "talhaa-ibn-abdul-muttalib",
+  "name": "Talhaa Ibn Abdul Muttalib",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2794,
+  "slug": "tamer-ali-issa",
+  "name": "Tamer Ali Issa",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2795,
+  "slug": "tamer-islam",
+  "name": "Tamer Islam",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2796,
+  "slug": "tamer-mohammed-khatib",
+  "name": "Tamer Mohammed Khatib",
+  "post_count": 1,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2797,
+  "slug": "tamer-timor-hassan",
+  "name": "Tamer Timor Hassan",
+  "post_count": 5,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2798,
+  "slug": "tamim-al-raymi",
+  "name": "Tamim Al Raymi",
+  "post_count": 19,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2799,
+  "slug": "taoufik-ben-shaaban",
+  "name": "Taoufik Ben Shaaban",
+  "post_count": 39,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2801,
+  "slug": "tarek-fathi",
+  "name": "Tarek Fathi",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2336,
+  "slug": "tarek-ibn-abdul-rahman-al-hawass",
+  "name": "Tarek Ibn Abdul Rahman Al-Hawass",
+  "post_count": 15,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2800,
+  "slug": "tarek-ibraheem",
+  "name": "Tarek Ibraheem",
+  "post_count": 113,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2337,
+  "slug": "tareq-abdulgani-daawob",
+  "name": "Tareq Abdulgani Daawob",
+  "post_count": 114,
+  "country": "Libya",
+  "dialect": "Qaalun"
+ },
+ {
+  "id": 2790,
+  "slug": "tareq-al-husayn",
+  "name": "Tareq Al Husayn",
+  "post_count": 2,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2835,
+  "slug": "tareq-mohammad",
+  "name": "Tareq Mohammad",
+  "post_count": 66,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2802,
+  "slug": "tarik-yousef-arafa",
+  "name": "Tarik Yousef Arafa",
+  "post_count": 22,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2804,
+  "slug": "tariq-abdul-hakim-abdul-sattar",
+  "name": "Tariq Abdul Hakim Abdul Sattar",
+  "post_count": 41,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2023,
+  "slug": "tawfeeq-as-sayegh",
+  "name": "Tawfeeq As Sayegh",
+  "post_count": 114,
+  "country": "Eritrea",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2805,
+  "slug": "tawfiq-shaqroun",
+  "name": "Tawfiq Shaqroun",
+  "post_count": 102,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2806,
+  "slug": "thamer-mubarak-al-aamer",
+  "name": "Thamer Mubarak Al Aamer",
+  "post_count": 32,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2807,
+  "slug": "turki-al-khulaywi",
+  "name": "Turki Al Khulaywi",
+  "post_count": 1,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2338,
+  "slug": "turki-al-rumaih",
+  "name": "Turki Al Rumaih",
+  "post_count": 29,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2808,
+  "slug": "turki-ebeid-al-marri",
+  "name": "Turki Ebeid Al Marri",
+  "post_count": 114,
+  "country": "Qatar",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2853,
+  "slug": "umar-idris",
+  "name": "Umar Idris",
+  "post_count": 113,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2906,
+  "slug": "urdu-translation-abdul-basit",
+  "name": "Urdu Translation - Abdul Basit",
+  "post_count": 113,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2912,
+  "slug": "urdu-translation-ali-bin-abdur-rahman-al-huthaify",
+  "name": "Urdu Translation - Ali Bin Abdur Rahman Al Huthaify",
+  "post_count": 112,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2908,
+  "slug": "urdu-translation-mishary-rashid-alafasy",
+  "name": "Urdu Translation - Mishary Rashid Alafasy",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2586,
+  "slug": "sudais-and-shuraym-urdu-translation",
+  "name": "Urdu Translation - Sudais and Shuraym",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2907,
+  "slug": "urdu-translation-only",
+  "name": "Urdu Translation Only",
+  "post_count": 114,
+  "country": "Pakistan",
+  "dialect": "Hafs",
+  "translation": true
+ },
+ {
+  "id": 2809,
+  "slug": "usaama-fakhri",
+  "name": "Usaama Fakhri",
+  "post_count": 4,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2606,
+  "slug": "usaamah-khayyat",
+  "name": "Usaamah Khayyat",
+  "post_count": 19,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2339,
+  "slug": "ustaz-zamri",
+  "name": "Ustaz Zamri",
+  "post_count": 7,
+  "country": "Malaysia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2943,
+  "slug": "uzair-abdussamad",
+  "name": "Uzair Abdussamad",
+  "post_count": 1,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2947,
+  "slug": "veve-zulfikar",
+  "name": "Veve Zulfikar",
+  "post_count": 1,
+  "country": "Indonesia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2810,
+  "slug": "wadah-khader-hussein",
+  "name": "Wadah Khader Hussein",
+  "post_count": 17,
+  "country": "Sudan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2534,
+  "slug": "wadee-hammadi-al-yamani",
+  "name": "Wadee Hammadi Al Yamani",
+  "post_count": 114,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2811,
+  "slug": "wael-desouky",
+  "name": "Wael Desouky",
+  "post_count": 113,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2812,
+  "slug": "wael-radwan-qureshi",
+  "name": "Wael Radwan Qureshi",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2921,
+  "slug": "waleed-al-shamsan",
+  "name": "Waleed Al Shamsan",
+  "post_count": 23,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2340,
+  "slug": "waleed-atif",
+  "name": "Waleed Atif",
+  "post_count": 82,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2341,
+  "slug": "waleed-idrees-al-maneese",
+  "name": "Waleed Idrees Al-Maneese",
+  "post_count": 114,
+  "country": "USA",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2342,
+  "slug": "waleed-naehi",
+  "name": "Waleed Naehi",
+  "post_count": 114,
+  "country": "Libya",
+  "dialect": "Qaalun"
+ },
+ {
+  "id": 2813,
+  "slug": "waleed-samir-ali-abdul-majid-sorour",
+  "name": "Waleed Samir Ali Abdul Majid Sorour",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2814,
+  "slug": "walid-abdullah-alves",
+  "name": "Walid Abdullah Alves",
+  "post_count": 36,
+  "country": "Brazil",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2343,
+  "slug": "walid-al-dulaimi",
+  "name": "Walid Al Dulaimi",
+  "post_count": 50,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2815,
+  "slug": "walid-al-shatti",
+  "name": "Walid Al Shatti",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2816,
+  "slug": "walid-batrawih",
+  "name": "Walid Batrawih",
+  "post_count": 94,
+  "country": "Palestine",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2817,
+  "slug": "walid-fathi-bashta",
+  "name": "Walid Fathi Bashta",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2818,
+  "slug": "walid-hamad",
+  "name": "Walid Hamad",
+  "post_count": 90,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2819,
+  "slug": "walid-hussein",
+  "name": "Walid Hussein",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2820,
+  "slug": "walid-marei-al-shehri",
+  "name": "Walid Marei Al Shehri",
+  "post_count": 113,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3067,
+  "slug": "walid-mehsas",
+  "name": "Walid Mehsas",
+  "post_count": 78,
+  "country": "Algeria",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2821,
+  "slug": "waqar-younis-bin-amir-hamzah",
+  "name": "Waqar Younis bin Amir Hamzah",
+  "post_count": 3,
+  "country": "Singapore",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3045,
+  "slug": "wardatun-nisa-hasan",
+  "name": "Wardatun Nisa Hasan",
+  "post_count": 2,
+  "country": "Indonesia",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3051,
+  "slug": "waseem-hendricks",
+  "name": "Waseem Hendricks",
+  "post_count": 5,
+  "country": "South Africa",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2344,
+  "slug": "wassel-almethen",
+  "name": "Wassel Almethen",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2822,
+  "slug": "wisam-al-uthman",
+  "name": "Wisam Al Uthman",
+  "post_count": 2,
+  "country": "Jordan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2345,
+  "slug": "wishear-hayder-arbili",
+  "name": "Wishear Hayder Arbili",
+  "post_count": 2,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2825,
+  "slug": "yahya-ebad",
+  "name": "Yahya Abbad",
+  "post_count": 6,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2828,
+  "slug": "yahya-abu-karam",
+  "name": "Yahya Abu Karam",
+  "post_count": 8,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2823,
+  "slug": "yahya-ahmed",
+  "name": "Yahya Ahmed",
+  "post_count": 1,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2824,
+  "slug": "yahya-al-jahraani",
+  "name": "Yahya Al Jahraani",
+  "post_count": 1,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3055,
+  "slug": "yahya-ali",
+  "name": "Yahya Ali",
+  "post_count": 13,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2346,
+  "slug": "yahya-bin-abdul-aziz-al-yahya",
+  "name": "Yahya Bin Abdul Aziz Al-Yahya",
+  "post_count": 2,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3064,
+  "slug": "yahya-daud",
+  "name": "Yahya Daud",
+  "post_count": 1,
+  "country": "Malaysia",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2826,
+  "slug": "yahya-hawbani",
+  "name": "Yahya Hawbani",
+  "post_count": 3,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2347,
+  "slug": "yahya-hawwa",
+  "name": "Yahya Hawwa",
+  "post_count": 114,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2973,
+  "slug": "yahya-ibrahim-muhammad",
+  "name": "Yahya Ibrahim Muhammad",
+  "post_count": 114,
+  "country": "Nigeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2827,
+  "slug": "yahya-noah",
+  "name": "Yahya Noah",
+  "post_count": 6,
+  "country": "Somalia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2864,
+  "slug": "yahya-raaby",
+  "name": "Yahya Raaby",
+  "post_count": 19,
+  "country": "Somalia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2348,
+  "slug": "yamani-mohamed-saleh",
+  "name": "Yamani Mohamed Saleh",
+  "post_count": 6,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2829,
+  "slug": "yaseen-darweesh",
+  "name": "Yaseen Darweesh",
+  "post_count": 1,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2830,
+  "slug": "yaser-sabri",
+  "name": "Yaser Sabri",
+  "post_count": 6,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2980,
+  "slug": "yasir-sharqawi",
+  "name": "Yasir Sharqawi",
+  "post_count": 5,
+  "country": "Egypt",
+  "dialect": "Hafs",
+  "mujawwad": true
+ },
+ {
+  "id": 2349,
+  "slug": "yassen-al-jazairi",
+  "name": "Yassen Al Jazairi",
+  "post_count": 114,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2831,
+  "slug": "yasser-abdullah-al-houri",
+  "name": "Yasser Abdullah Al Houri",
+  "post_count": 17,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2832,
+  "slug": "yasser-abdullah-al-masri",
+  "name": "Yasser Abdullah Al Masri",
+  "post_count": 112,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2032,
+  "slug": "yasser-al-dossari",
+  "name": "Yasser Al Dossari",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs",
+  "popular": true
+ },
+ {
+  "id": 2350,
+  "slug": "yasser-al-mazroyee",
+  "name": "Yasser Al Mazroyee",
+  "post_count": 114,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2351,
+  "slug": "yasser-al-faylakawi",
+  "name": "Yasser Al-Faylakawi",
+  "post_count": 52,
+  "country": "Kuwait",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2833,
+  "slug": "yasser-ashour-ismail",
+  "name": "Yasser Ashour Ismail",
+  "post_count": 31,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2911,
+  "slug": "yasser-mamdouh",
+  "name": "Yasser Mamdouh",
+  "post_count": 110,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2352,
+  "slug": "yasser-qureshi",
+  "name": "Yasser Qureshi",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2353,
+  "slug": "yasser-salama",
+  "name": "Yasser Salama",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2834,
+  "slug": "yasser-salim",
+  "name": "Yasser Salim",
+  "post_count": 1,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2354,
+  "slug": "yasser-sarhan-eldeeb",
+  "name": "Yasser Sarhan Eldeeb",
+  "post_count": 114,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2838,
+  "slug": "yassin-alassaf",
+  "name": "Yassin Alassaf",
+  "post_count": 9,
+  "country": "Iraq",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2839,
+  "slug": "yassin-saeed-asfour",
+  "name": "Yassin Saeed Asfour",
+  "post_count": 2,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2840,
+  "slug": "yoosuf-al-haqqaas",
+  "name": "Yoosuf Al Haqqaas",
+  "post_count": 3,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2841,
+  "slug": "yoosuf-al-qaradhaawi",
+  "name": "Yoosuf Al Qaradhaawi",
+  "post_count": 5,
+  "country": "Egypt",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3068,
+  "slug": "younus-gharbi",
+  "name": "Younus Gharbi",
+  "post_count": 1,
+  "country": "Morocco",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 2842,
+  "slug": "yousef-abkar",
+  "name": "Yousef Abkar",
+  "post_count": 15,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2355,
+  "slug": "youssef-edghouch",
+  "name": "Youssef Edghouch",
+  "post_count": 22,
+  "country": "Morocco",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2356,
+  "slug": "yousuf-alshoaey",
+  "name": "Yousuf Alshoaey",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2357,
+  "slug": "yousuf-bin-noah-ahmad",
+  "name": "Yousuf Bin Noah Ahmad",
+  "post_count": 114,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1987,
+  "slug": "yousuf-noorbhai",
+  "name": "Yousuf Noorbhai",
+  "post_count": 11,
+  "country": "South Africa",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2595,
+  "slug": "yunus-aswailis-warsh",
+  "name": "Yunus Aswailis [Warsh]",
+  "post_count": 11,
+  "country": "Morocco",
+  "dialect": "Warsh"
+ },
+ {
+  "id": 3062,
+  "slug": "yusuf-badr",
+  "name": "Yusuf Badr",
+  "post_count": 1,
+  "country": "England",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2843,
+  "slug": "zafarrer-al-qulaib",
+  "name": "Zafarrer Al Qulaib",
+  "post_count": 110,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2844,
+  "slug": "zaid-ali-abbasi",
+  "name": "Zaid Ali Abbasi",
+  "post_count": 1,
+  "country": "Pakistan",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2983,
+  "slug": "zaid-shanti",
+  "name": "Zaid Shanti",
+  "post_count": 1,
+  "country": null,
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2558,
+  "slug": "zain-abu-kautsar",
+  "name": "Zain Abu Kautsar",
+  "post_count": 4,
+  "country": "Indonesia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 3047,
+  "slug": "zainab-tanimu-zailani",
+  "name": "Zainab Tanimu Zailani",
+  "post_count": 1,
+  "country": "Nigeria",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2358,
+  "slug": "zakaria-hamama",
+  "name": "Zakaria Hamama",
+  "post_count": 7,
+  "country": "Algeria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2359,
+  "slug": "zaki-daghistani",
+  "name": "Zaki Daghistani",
+  "post_count": 113,
+  "country": "Saudi Arabia",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2845,
+  "slug": "zayed-al-attiya",
+  "name": "Zayed Al Attiya",
+  "post_count": 20,
+  "country": "Yemen",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2896,
+  "slug": "zaynab-talha",
+  "name": "Zaynab Talha",
+  "post_count": 87,
+  "country": "Algeria",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 3048,
+  "slug": "zeina-chewaf",
+  "name": "Zeina Chewaf",
+  "post_count": 1,
+  "country": "Mauritania",
+  "dialect": "Hafs",
+  "female": true
+ },
+ {
+  "id": 2929,
+  "slug": "ziad-ahmad-alhaj",
+  "name": "Ziad Ahmad Alhaj",
+  "post_count": 85,
+  "country": "Lebanon",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 2846,
+  "slug": "ziad-al-mansour",
+  "name": "Ziad Al Mansour",
+  "post_count": 71,
+  "country": "Syria",
+  "dialect": "Hafs"
+ },
+ {
+  "id": 1972,
+  "slug": "ziyaad-patel",
+  "name": "Ziyaad Patel",
+  "post_count": 137,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "juz": true
+ },
+ {
+  "id": 2958,
+  "slug": "zuhair-isaacs",
+  "name": "Zuhair Isaacs",
+  "post_count": 1,
+  "country": "South Africa",
+  "dialect": "Hafs",
+  "mujawwad": true
+ }
+]
