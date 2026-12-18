@@ -46,11 +46,12 @@ export default function Onboarding() {
         defaultReciter: reciter,
         showTranslation,
         showTransliteration,
+        onboardedAt: new Date().toISOString(),
       })
-      await apiPost('/prefs', { ...prefs, onboardedAt: true })
-      await refreshPrefs()
       toast.success('Your learning preferences are set')
       navigate('/dashboard')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not save preferences')
     } finally {
       setBusy(false)
     }

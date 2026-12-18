@@ -93,8 +93,10 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
     const tracks = ayat.map((a) => ({ surahId: passage.surahId, ayahNumber: a.number, label: `${surah.surah.nameEnglish} ${passage.surahId}:${a.number}` }))
     if (times > 1) {
       player.setRepeat('queue', times)
+    } else {
+      player.setRepeat('off')
     }
-    player.playTracks(times > 1 ? [...tracks, ...tracks] : tracks, 0)
+    player.playTracks(tracks, 0)
   }
 
   async function grade(g: 'AGAIN' | 'HARD' | 'GOOD' | 'EASY') {
@@ -195,34 +197,48 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
           )}
 
           {/* Step 5 — Recall exercise */}
-          {step === 4 && recallWord && (
+          {step === 4 && (
             <>
-              <p className="text-sm text-muted-foreground">Complete the missing word from the passage.</p>
-              <div className="text-right"><Arabic text={recallWord.shown.join(' ')} size={28} /></div>
-              <div className="grid grid-cols-2 gap-2">
-                {recallChoices.map((w, i) => (
-                  <button
-                    key={i}
-                    onClick={() => { setRecallAnswer([w]); const ok = w === recallWord.answer; setChecked(ok); if (!ok) setTimeout(() => setChecked(null), 1800); }}
-                    className={cn('rounded-xl border py-3 text-right px-3', checked !== null && w === recallWord.answer ? 'border-primary bg-accent' : 'hover:bg-muted/50')}
-                  >
-                    <span dir="rtl" className="quran-text font-scheherazade text-xl">{w}</span>
-                  </button>
-                ))}
-              </div>
-              {checked !== null && (
-                <p className={cn('text-xs', checked ? 'text-primary' : 'text-destructive')}>
-                  {checked ? 'Correct — well recalled.' : `The verified word is: ${recallWord.answer}`}
-                </p>
+              {recallWord ? (
+                <>
+                  <p className="text-sm text-muted-foreground">Complete the missing word from the passage. (You can continue either way.)</p>
+                  <div className="text-right"><Arabic text={recallWord.shown.join(' ')} size={28} /></div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {recallChoices.map((w, i) => {
+                      const picked = recallAnswer.includes(w)
+                      const isCorrect = w === recallWord.answer
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => { setRecallAnswer([w]); setChecked(w === recallWord.answer) }}
+                          className={cn(
+                            'rounded-xl border py-3 text-right px-3 transition-colors',
+                            checked !== null && isCorrect ? 'border-primary bg-accent' : picked && checked === false ? 'border-destructive/50 bg-destructive/5' : 'hover:bg-muted/50',
+                          )}
+                        >
+                          <span dir="rtl" className="quran-text font-scheherazade text-xl">{w}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {checked !== null && (
+                    <p className={cn('text-xs', checked ? 'text-primary' : 'text-destructive')}>
+                      {checked ? 'Correct — well recalled.' : `Not quite — the verified word is highlighted. You can try again or continue.`}
+                    </p>
+                  )}
+                  {checked === null && <p className="text-xs text-muted-foreground">Pick an answer, or skip ahead if you prefer.</p>}
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">This passage is short — continue to the verification step.</p>
               )}
-              <Button className="w-full" disabled={checked === null} onClick={() => setStep(5)}>Continue</Button>
+              <Button className="w-full" variant={checked === null ? 'outline' : 'default'} onClick={() => setStep(5)}>{checked === null ? 'Continue without answering' : 'Continue'}</Button>
             </>
           )}
 
           {/* Step 6 — Verify against text, with voice recording & recitation check */}
           {step === 5 && (
             <>
-              <p className="text-sm text-muted-foreground">Record your voice, compare with the reciter, and confirm every word of your recitation.</p>
+              <p className="text-sm text-muted-foreground">Record your voice, compare with the reciter, and confirm every word of your recitation. Recording/verification is optional — you can continue when ready.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
                 label={`${passage.surahId}:${passage.fromAyah}–${passage.toAyah}`}
@@ -236,6 +252,7 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
                   </div>
                 ))}
               </div>
+              <Button className="w-full" onClick={() => setStep(6)}>Continue to rating</Button>
             </>
           )}
 
@@ -270,10 +287,13 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
       </Card>
 
       {/* nav */}
-      <div className="flex justify-between mt-4">
+      <div className="flex justify-between mt-4 gap-2">
         <Button variant="ghost" disabled={step === 0} onClick={() => setStep(Math.max(0, step - 1))}>Back</Button>
-        {step < 6 && <Button disabled={(step === 4 && checked === null)} onClick={() => setStep(step + 1)}>{step === 3 ? 'Reveal' : 'Continue'}</Button>}
-        <Button variant="ghost" className="text-muted-foreground" onClick={next}>Skip passage</Button>
+        {step < 6 && step !== 3 && step !== 4 && step !== 5 && (
+          <Button onClick={() => setStep(step + 1)}>Continue</Button>
+        )}
+        {step === 5 && <Button onClick={() => setStep(6)}>Continue to rating</Button>}
+        {step < 7 && <Button variant="ghost" className="text-muted-foreground" onClick={next}>Skip passage</Button>}
       </div>
     </div>
   )

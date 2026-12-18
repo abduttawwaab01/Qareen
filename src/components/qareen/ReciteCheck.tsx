@@ -100,22 +100,37 @@ export function ReciteCheck({
     if (phase !== 'idle') return
     setResult(null)
     setPartial('')
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      toast.error('Recording is not supported in this browser/context. Use a modern browser over HTTPS.')
+      return
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      toast.error('Audio recording is not supported in this browser.')
+      return
+    }
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true })
       beginRecorder(false)
-    } catch {
+    } catch (err) {
+      console.warn('[ReciteCheck] record failed', err)
       toast.error('Microphone permission is needed to record your recitation')
+      cleanupStream()
     }
   }
 
   async function stopRecorder(): Promise<void> {
     clearTimer()
-    try {
-      mrRef.current?.stop()
-    } catch {
-      /* already stopped */
-    }
+    const mr = mrRef.current
     mrRef.current = null
+    if (mr && mr.state !== 'inactive') {
+      try {
+        mr.stop()
+      } catch {
+        /* already stopped */
+      }
+    } else {
+      cleanupStream()
+    }
     setPhase('done')
   }
 
@@ -131,15 +146,23 @@ export function ReciteCheck({
       setGuidedOpen(true)
       return
     }
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setGuidedOpen(true)
+      toast('Live speech check unavailable here — use guided self-check below.')
+      return
+    }
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true })
       const session = startSpeechSession(setPartial, (m) => toast.error(m))
       speechRef.current = session
       await session.start()
       beginRecorder(true)
-    } catch {
-      toast.error('Microphone permission is needed to verify recitation')
+    } catch (err) {
+      console.warn('[ReciteCheck] verify failed', err)
       cleanupStream()
+      speechRef.current = null
+      setGuidedOpen(true)
+      toast.error('Could not start live verification. You can use guided self-check instead.')
     }
   }
 
@@ -185,9 +208,9 @@ export function ReciteCheck({
         <Button size="sm" variant="outline" onClick={onPlayReference}>▶ Play the reciter</Button>
         {phase === 'idle' && (
           <>
-            <Button size="sm" onClick={record}>● Record my recitation</Button>
+            <Button size="sm" onClick={record}>● Record (listen back)</Button>
             <Button size="sm" variant="outline" className="border-gold/50 text-gold-foreground" onClick={verify}>
-              {supported ? '🎙 Verify my recitation' : '🧮 Guided self-check'}
+              {supported ? '🎙 Verify recitation' : '🧮 Self-check words'}
             </Button>
           </>
         )}

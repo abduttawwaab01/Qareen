@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { toast } from 'sonner'
 import { Link } from '../router'
@@ -22,7 +21,6 @@ export default function Auth({ mode }: { mode: Mode }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
-  const [role, setRole] = useState('LEARNER')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'info' | 'success' | 'error'; text: string } | null>(null)
   const [devToken, setDevToken] = useState<string | null>(null)
@@ -39,7 +37,7 @@ export default function Auth({ mode }: { mode: Mode }) {
         toast.success(`Welcome back${data.user.name ? `, ${data.user.name}` : ''}`)
         navigate('/dashboard')
       } else if (mode === 'register') {
-        const data = await apiPost<{ user: User; verifyToken?: string; emailDelivery: string }>('/auth/register', { email, password, name, role })
+        const data = await apiPost<{ user: User; verifyToken?: string; emailDelivery: string }>('/auth/register', { email, password, name, role: 'LEARNER' })
         if (data.verifyToken) {
           // email delivery not configured in this environment — documented dev fallback
           setDevToken(data.verifyToken)
@@ -133,18 +131,9 @@ export default function Auth({ mode }: { mode: Mode }) {
                   </div>
                 )}
                 {mode === 'register' && (
-                  <div className="space-y-1.5">
-                    <Label>I am joining as</Label>
-                    <Select value={role} onValueChange={setRole}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="LEARNER">Learner</SelectItem>
-                        <SelectItem value="HIFZ_STUDENT">Hifz student</SelectItem>
-                        <SelectItem value="TEACHER">Teacher</SelectItem>
-                        <SelectItem value="PARENT">Parent</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <p className="text-xs text-muted-foreground rounded-lg border bg-muted/30 p-3">
+                    You&apos;ll start as a <span className="font-medium text-foreground">Learner</span>. Teacher/parent roles are assigned by an admin when needed.
+                  </p>
                 )}
                 {mode !== 'reset' && <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}</Button>}
                 {mode === 'reset' && !devToken && <Button type="submit" className="w-full" disabled={busy}>Send reset token</Button>}
