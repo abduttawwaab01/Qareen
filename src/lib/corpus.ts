@@ -62,7 +62,7 @@ export async function getCorpus(): Promise<CachedAyah[]> {
 export async function getSurahMeta(): Promise<SurahMeta[]> {
   if (surahMeta) return surahMeta
   const surahs = await db.surah.findMany({ orderBy: { id: "asc" } })
-  surahMeta = surahs.map((s) => ({
+  const built: SurahMeta[] = surahs.map((s) => ({
     id: s.id,
     nameArabic: s.nameArabic,
     nameEnglish: s.nameEnglish,
@@ -70,7 +70,8 @@ export async function getSurahMeta(): Promise<SurahMeta[]> {
     ayahCount: s.ayahCount,
     revelationType: s.revelationType,
   }))
-  return surahMeta
+  surahMeta = built
+  return built
 }
 
 export async function getSurahAyat(surahId: number): Promise<CachedAyah[]> {
