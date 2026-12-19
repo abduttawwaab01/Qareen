@@ -25,21 +25,22 @@ type Campaign = { id: string; title: string; sponsorName: string | null; body: s
 type LiveClass = { id: string; title: string; provider: string; joinUrl: string; status: string; isPublic: boolean; startsAt: string | null }
 type Quota = { id: string; reason: string; requestedMb: number | null; status: string; createdAt: string; user: { email: string; name: string | null } }
 
-const TABS = ['Settings', 'Admins', 'Sponsored ads', 'Live classes', 'Requests', 'Storage'] as const
+const TABS = ['Settings', 'Users', 'Admins', 'Sponsored ads', 'Live classes', 'Requests', 'Storage'] as const
 type Tab = typeof TABS[number]
 
 export default function ControlCenter() {
   const { user } = useSession()
   const [tab, setTab] = useState<Tab>('Settings')
-  const settings = useApiData<{ settings: Settings; defaults: Settings }>(user?.isSuperAdmin ? '/admin/settings' : null)
+  const settings = useApiData<{ settings: Settings; defaults: Settings }>((user?.role==='ADMIN'||user?.isSuperAdmin) ? '/admin/settings' : null)
   const admins = useApiData<{ admins: AdminUser[] }>(user?.isSuperAdmin && tab === 'Admins' ? '/admin/admins' : null)
-  const ads = useApiData<{ campaigns: Campaign[] }>(user?.isSuperAdmin && tab === 'Sponsored ads' ? '/admin/ads' : null)
-  const classes = useApiData<{ classes: LiveClass[] }>(user?.isSuperAdmin && tab === 'Live classes' ? '/admin/live-classes' : null)
-  const quotas = useApiData<{ requests: Quota[] }>(user?.isSuperAdmin && tab === 'Requests' ? '/admin/quota-requests' : null)
-  const storage = useApiData<{ uploads: number; activeUploads: number; totalBytes: number; pendingRequests: number }>(user?.isSuperAdmin && tab === 'Storage' ? '/admin/uploads' : null)
+  const users = useApiData<{ users: any[] }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Users' ? '/admin/users' : null)
+  const ads = useApiData<{ campaigns: Campaign[] }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Sponsored ads' ? '/admin/ads' : null)
+  const classes = useApiData<{ classes: LiveClass[] }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Live classes' ? '/admin/live-classes' : null)
+  const quotas = useApiData<{ requests: Quota[] }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Requests' ? '/admin/quota-requests' : null)
+  const storage = useApiData<{ uploads: number; activeUploads: number; totalBytes: number; pendingRequests: number }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Storage' ? '/admin/uploads' : null)
 
   if (!user) return <EmptyState icon="🔐" title="Sign in first" />
-  if (!user.isSuperAdmin) return <EmptyState icon="⛔" title="Super admin only" hint="This control surface is reserved for the super administrator." />
+  if (user.role !== 'ADMIN' && !user.isSuperAdmin) return <EmptyState icon="⛔" title="Admin only" hint="This control surface is reserved for administrators." />
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto pb-32 space-y-4">
@@ -48,7 +49,7 @@ export default function ControlCenter() {
           <h1 className="text-xl font-semibold">Control Center</h1>
           <p className="text-xs text-muted-foreground">Absolute app-wide control — features, limits, ads, admins, live classes and requests.</p>
         </div>
-        <Badge variant="outline" className="border-gold text-gold-foreground">SUPER ADMIN</Badge>
+        <Badge variant="outline" className="border-gold text-gold-foreground">{user.isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN'}</Badge>
       </div>
       <div className="flex gap-1.5 overflow-x-auto scroll-elegant">
         {TABS.map((t) => (
@@ -57,6 +58,7 @@ export default function ControlCenter() {
       </div>
 
       {tab === 'Settings' && (settings.loading ? <Spinner /> : settings.data ? <SettingsPanel s={settings.data.settings} refetch={settings.refetch} /> : null)}
+      {tab === 'Users' && (users.loading ? <Spinner /> : <UsersPanel users={users.data?.users ?? []} refetch={users.refetch} />)}
       {tab === 'Admins' && (admins.loading ? <Spinner /> : <AdminPanel admins={admins.data?.admins ?? []} me={user} refetch={admins.refetch} />)}
       {tab === 'Sponsored ads' && (ads.loading ? <Spinner /> : <AdsPanel ads={ads.data?.campaigns ?? []} refetch={ads.refetch} />)}
       {tab === 'Live classes' && (classes.loading ? <Spinner /> : <ClassesPanel classes={classes.data?.classes ?? []} refetch={classes.refetch} />)}
@@ -211,4 +213,62 @@ function RequestsPanel({ requests, refetch }: { requests: Quota[]; refetch: () =
       <div className="flex gap-2 justify-end"><Button size="sm" variant="outline" onClick={async () => { await apiPatch('/admin/quota-requests', { id: r.id, status: 'REJECTED' }); refetch() }}>Reject</Button><Button size="sm" onClick={async () => { await apiPatch('/admin/quota-requests', { id: r.id, status: 'APPROVED' }); toast.success('Approved — contact the member with the details'); refetch() }}>Approve</Button></div>
     </CardContent></Card>
   ))}</div>
+}
+
+function UsersPanel({ users, refetch }: { users: any[]; refetch: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  async function act(userId: string, action: string, extra?: Record<string, unknown>) {
+    setBusy(userId + action)
+    try {
+      await apiPost('/admin/users', { userId, action, ...extra })
+      toast.success('Updated')
+      refetch()
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
+  }
+  async function resetFocus(userId: string) {
+    setBusy(userId + 'focus')
+    try {
+      await apiPost('/admin/hifz-focus/reset', { userId, reason: 'Admin/support reset from control center' })
+      toast.success('Active Hifz focus session reset')
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
+  }
+  return (
+    <div className="space-y-3">
+      <Card className="rounded-2xl"><CardContent className="p-4 text-sm text-muted-foreground">
+        Manage teacher approvals, upgraded member badges, and active Hifz focus locks. Super admin can also change roles via API.
+      </CardContent></Card>
+      {users.length === 0 && <EmptyState icon="👥" title="No users found" />}
+      {users.map((u) => (
+        <Card key={u.id} className="rounded-2xl">
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <div className="font-medium text-sm flex items-center gap-2">{u.name || 'Unnamed'} <span className="text-xs text-muted-foreground">{u.email}</span></div>
+                <div className="text-xs text-muted-foreground mt-1">Role: {u.role} · Teacher: {u.teacherStatus || 'NONE'} · Member: {u.memberTier || 'STANDARD'}{u.isSuperAdmin ? ' · SUPER ADMIN' : ''}</div>
+                {u.teacherCredentials && <div className="text-xs mt-2"><span className="font-medium">Credentials:</span> {u.teacherCredentials}</div>}
+                {u.teacherCvUrl && <div className="text-xs"><span className="font-medium">CV:</span> <a className="text-primary underline" href={u.teacherCvUrl} target="_blank" rel="noreferrer">{u.teacherCvUrl}</a></div>}
+                {u.teacherCertificateUrl && <div className="text-xs"><span className="font-medium">Certificate:</span> <a className="text-primary underline" href={u.teacherCertificateUrl} target="_blank" rel="noreferrer">{u.teacherCertificateUrl}</a></div>}
+                {u.teacherBio && <div className="text-xs text-muted-foreground mt-1">{u.teacherBio}</div>}
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {u.teacherStatus === 'PENDING' && (
+                  <>
+                    <Button size="sm" disabled={busy===u.id+'approve_teacher'} onClick={() => act(u.id, 'approve_teacher')}>Approve teacher</Button>
+                    <Button size="sm" variant="outline" disabled={busy===u.id+'reject_teacher'} onClick={() => act(u.id, 'reject_teacher')}>Reject</Button>
+                  </>
+                )}
+                {u.teacherStatus === 'APPROVED' && u.role === 'TEACHER' && (
+                  <Button size="sm" variant="outline" disabled={busy===u.id+'reject_teacher'} onClick={() => act(u.id, 'reject_teacher', { note: 'Access removed by admin' })}>Revoke teacher</Button>
+                )}
+                <Button size="sm" variant="outline" disabled={busy===u.id+'set_member_tier'} onClick={() => act(u.id, 'set_member_tier', { memberTier: u.memberTier === 'UPGRADED' ? 'STANDARD' : 'UPGRADED' })}>
+                  {u.memberTier === 'UPGRADED' ? 'Remove upgraded badge' : 'Mark as upgraded'}
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy===u.id+'focus'} onClick={() => resetFocus(u.id)}>Reset Hifz focus</Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
 }

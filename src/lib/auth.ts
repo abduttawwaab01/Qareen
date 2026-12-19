@@ -63,6 +63,8 @@ export type SafeUser = {
   locale: string
   emailVerified: boolean
   isSuperAdmin: boolean
+  teacherStatus: string
+  memberTier: string
 }
 
 export async function getSessionUser(_req: NextRequest): Promise<SafeUser | null> {
@@ -81,6 +83,8 @@ export async function getSessionUser(_req: NextRequest): Promise<SafeUser | null
       name: true,
       sessionVersion: true,
       isSuperAdmin: true,
+      teacherStatus: true,
+      memberTier: true,
     },
   })
   if (!record || record.status !== "ACTIVE") return null
@@ -93,6 +97,8 @@ export async function getSessionUser(_req: NextRequest): Promise<SafeUser | null
     locale: record.locale,
     emailVerified: !!record.emailVerifiedAt,
     isSuperAdmin: record.isSuperAdmin,
+    teacherStatus: record.teacherStatus ?? "NONE",
+    memberTier: record.memberTier ?? "STANDARD",
   }
 }
 
@@ -114,13 +120,13 @@ export class AuthError extends Error {
   }
 }
 
-/** RBAC guard: role hierarchy with ADMIN allowed everywhere. */
+/** RBAC guard. ADMIN is allowed everywhere. */
 const ROLE_RANK: Record<string, number> = {
   GUEST: 0,
   LEARNER: 1,
   HIFZ_STUDENT: 2,
-  TEACHER: 3,
   PARENT: 3,
+  TEACHER: 4,
   ADMIN: 9,
 }
 
@@ -130,12 +136,32 @@ export async function requireSuperAdmin(req: NextRequest): Promise<SafeUser> {
   return user
 }
 
+export async function requireAdmin(req: NextRequest): Promise<SafeUser> {
+  return requireUser(req, "ADMIN")
+}
+
+export async function requireApprovedTeacher(req: NextRequest): Promise<SafeUser> {
+  const user = await getSessionUser(req)
+  if (!user) throw new AuthError("Sign in required", 401)
+  if (user.role === "ADMIN") return user
+  if (user.role !== "TEACHER" || user.teacherStatus !== "APPROVED") {
+    throw new AuthError("Approved teacher access required", 403)
+  }
+  return user
+}
+
 export async function requireUser(req: NextRequest, minRole?: string): Promise<SafeUser> {
   const user = await getSessionUser(req)
   if (!user) throw new AuthError("Sign in required", 401)
   if (minRole) {
-    const rank = Math.max(ROLE_RANK[user.role] ?? 0, user.role === "TEACHER" ? 3 : 0)
-    if (rank < (ROLE_RANK[minRole] ?? 0)) throw new AuthError("Not permitted for your role", 403)
+    const rank = ROLE_RANK[user.role] ?? 0
+    const min = ROLE_RANK[minRole] ?? 0
+    // Explicit allow: admins always pass; otherwise rank must meet minimum and
+    // TEACHER/PARENT are not interchangeable.
+    if (user.role !== "ADMIN" && rank < min) throw new AuthError("Not permitted for your role", 403)
+    // Prevent cross-access where same/lower rank was previously ambiguous.
+    if (user.role !== "ADMIN" && minRole === "TEACHER" && user.role !== "TEACHER") throw new AuthError("Teacher access required", 403)
+    if (user.role !== "ADMIN" && minRole === "PARENT" && user.role !== "PARENT") throw new AuthError("Parent access required", 403)
   }
   return user
 }

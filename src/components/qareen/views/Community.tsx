@@ -41,6 +41,9 @@ export type FeedPost = {
   commentsCount: number
   author: string
   authorRole: string
+  authorIsSuperAdmin?: boolean
+  authorTeacherStatus?: string
+  authorMemberTier?: string
   authorId: string
   authorXp: number
   authorStreak: number
@@ -56,10 +59,10 @@ export type VerseMeta = {
   translation?: string
 }
 
-type FeedData = { posts: FeedPost[]; maxHoursUser: number; maxUploadMb: number; maxActiveUploads: number; embedsEnabled: boolean; superAdminEmail: string; admin: boolean }
+type FeedData = { posts: FeedPost[]; maxHoursUser: number; maxUploadMb: number; maxActiveUploads: number; embedsEnabled: boolean; superAdminEmail: string; admin: boolean; viewerSignedIn?: boolean }
 type LeaderRow = { rank: number; id: string; name: string; role: string; xp: number; streak: number; ayatCovered: number; stablePassages: number }
-type CommentRow = { id: string; body: string; kind: 'comment' | 'correction'; createdAt: string; author: string; authorRole: string; authorId: string; mine: boolean }
-type CommentsData = { comments: CommentRow[]; canComment: boolean; allowFeedback: string }
+type CommentRow = { id: string; body: string; kind: 'comment' | 'correction'; createdAt: string; author: string; authorRole: string; authorIsSuperAdmin?: boolean; authorTeacherStatus?: string; authorMemberTier?: string; authorId: string; mine: boolean }
+type CommentsData = { comments: CommentRow[]; canComment: boolean; allowFeedback: string; viewerSignedIn?: boolean }
 type DraftMedia = { blob: Blob; kind: 'audio' | 'video'; mimeType: string; source: string }
 
 const KIND_LABEL: Record<string, string> = {
@@ -72,6 +75,26 @@ const KIND_LABEL: Record<string, string> = {
 
 const PROVIDER_LABEL: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram', x: 'X' }
 
+
+function RoleBadges({ role, isSuperAdmin, teacherStatus, memberTier, size = 'sm' }: { role?: string; isSuperAdmin?: boolean; teacherStatus?: string; memberTier?: string; size?: 'sm' | 'xs' }) {
+  const icons: { color: string; label: string; bg: string }[] = []
+  if (isSuperAdmin) icons.push({ color: '#D4AF37', bg: 'rgba(212,175,55,0.15)', label: 'Super Admin' })
+  else if (role === 'ADMIN') icons.push({ color: '#A7B0B7', bg: 'rgba(167,176,183,0.18)', label: 'Admin' })
+  if (role === 'TEACHER' && teacherStatus === 'APPROVED') icons.push({ color: '#1F8F5F', bg: 'rgba(31,143,95,0.14)', label: 'Approved Teacher' })
+  if (memberTier === 'UPGRADED' || isSuperAdmin || role === 'ADMIN') icons.push({ color: '#3B82F6', bg: 'rgba(59,130,246,0.14)', label: 'Upgraded member' })
+  if (!icons.length) return null
+  const px = size === 'xs' ? 14 : 16
+  return <span className="inline-flex items-center gap-0.5 ml-1 align-middle">
+    {icons.map((ic, i) => (
+      <span key={i} title={ic.label} aria-label={ic.label} className="inline-flex items-center justify-center rounded-full" style={{ width: px, height: px, background: ic.bg }}>
+        <svg width={px-6} height={px-6} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill={ic.color} fillOpacity="0.18" stroke={ic.color} strokeWidth="1.5" />
+          <path d="M7.5 12.2l2.7 2.8 6.3-6.5" stroke={ic.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    ))}
+  </span>
+}
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
   const m = Math.floor(diff / 60000)
@@ -582,8 +605,8 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
       const r = await apiPost<{ liked: boolean; likes: number }>(`/community/posts/${post.id}/like`)
       setLiked(r.liked)
       setLikes(r.likes)
-    } catch {
-      toast.error('Could not save that')
+    } catch (e) {
+      toast.error(e instanceof ApiError && e.status === 401 ? 'Sign in to like posts' : 'Could not save that')
     }
   }
 
@@ -622,9 +645,7 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
     <Card className={`rounded-2xl ${isAnnouncement || post.pinned ? 'border-gold/50 bg-gold/[0.04]' : ''}`}>
       <CardContent className="p-4 space-y-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="font-medium">{post.author}</span>
-          {post.authorRole === 'ADMIN' && <Badge className="bg-gold text-gold-foreground text-[9px] px-1.5">Admin</Badge>}
-          {post.authorRole === 'TEACHER' && <Badge variant="outline" className="text-[9px]">Teacher</Badge>}
+          <span className="font-medium inline-flex items-center">{post.author}<RoleBadges role={post.authorRole} isSuperAdmin={post.authorIsSuperAdmin} teacherStatus={post.authorTeacherStatus} memberTier={post.authorMemberTier} /></span>
           <Badge variant="outline" className="text-[10px]">{KIND_LABEL[post.kind] ?? post.kind}</Badge>
           {post.media && <Badge variant="outline" className="text-[10px]">{post.media.kind === 'video' ? '🎥' : post.media.kind === 'image' ? '🖼' : '🎙'} {fmtSize(post.media.sizeBytes)}</Badge>}
           {post.embed && <Badge variant="outline" className="text-[10px]">▶ {PROVIDER_LABEL[post.embed.provider ?? ''] ?? 'Video'} link</Badge>}
@@ -776,8 +797,9 @@ function CommentsThread({ postId, canComment, isTeacher }: { postId: string; can
   const [busy, setBusy] = useState(false)
 
   const comments = thread.data?.comments ?? []
-  const mayComment = canComment && (thread.data?.canComment ?? canComment)
-  const mayCorrect = isTeacher
+  const viewerSignedIn = thread.data?.viewerSignedIn ?? false
+  const mayComment = (thread.data?.canComment ?? canComment) && viewerSignedIn
+  const mayCorrect = isTeacher && viewerSignedIn
 
   async function submit() {
     if (!text.trim()) return
@@ -816,9 +838,7 @@ function CommentsThread({ postId, canComment, isTeacher }: { postId: string; can
       {comments.map((c) => (
         <div key={c.id} className={`rounded-lg border px-3 py-2 text-xs ${c.kind === 'correction' ? 'border-gold/50 bg-gold/[0.06]' : ''}`}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1">
-            <span className="font-medium">{c.author}</span>
-            {c.authorRole === 'TEACHER' && <Badge variant="outline" className="text-[9px]">Teacher</Badge>}
-            {c.authorRole === 'ADMIN' && <Badge className="bg-gold text-gold-foreground text-[9px] px-1.5">Admin</Badge>}
+            <span className="font-medium inline-flex items-center">{c.author}<RoleBadges role={c.authorRole} isSuperAdmin={c.authorIsSuperAdmin} teacherStatus={c.authorTeacherStatus} memberTier={c.authorMemberTier} size="xs" /></span>
             {c.kind === 'correction' && <Badge variant="outline" className="border-gold/50 text-gold text-[9px]">Correction</Badge>}
             <span className="text-[10px] text-muted-foreground ml-auto">{timeAgo(c.createdAt)}</span>
             {c.mine && (
@@ -829,7 +849,9 @@ function CommentsThread({ postId, canComment, isTeacher }: { postId: string; can
         </div>
       ))}
 
-      {mayComment ? (
+      {!viewerSignedIn ? (
+        <div className="text-[11px] text-muted-foreground pt-1">Sign in to like or comment. <a href="#/auth/signin" className="text-primary font-medium">Sign in</a></div>
+      ) : mayComment ? (
         <div className="space-y-1.5 pt-1">
           <div className="flex gap-2">
             <Input

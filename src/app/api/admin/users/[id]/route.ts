@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireSuperAdmin, requireUser } from "@/lib/auth"
+import { requireAdmin, requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { removeMediaFile } from "@/lib/media"
 
@@ -21,7 +21,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
     const target = await db.user.findUnique({ where: { id } })
     if (!target) return fail("User not found", 404)
-    if ((role === "ADMIN" && target.role !== "ADMIN") || target.isSuperAdmin) await requireSuperAdmin(req)
+    if ((role === "ADMIN" && target.role !== "ADMIN") || target.isSuperAdmin) await requireAdmin(req)
 
     const data: Record<string, unknown> = {}
     if (role !== undefined) data.role = role

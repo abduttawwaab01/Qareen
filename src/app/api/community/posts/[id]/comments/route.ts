@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, getSessionUser } from "@/lib/auth"
 import { fail, handleError, ok, rateLimit, clientIp } from "@/lib/server-utils"
 import { checkAdab } from "@/lib/adab"
 
@@ -16,8 +16,9 @@ const TEACHER_ROLES = ["TEACHER", "ADMIN"]
 
 function canCommentOn(
   post: { allowFeedback: string; userId: string },
-  me: { id: string; role: string },
+  me: { id: string; role: string } | null,
 ): boolean {
+  if (!me) return false
   if (post.userId === me.id) return true // the author may always speak in their own thread
   if (post.allowFeedback === "off") return false
   if (post.allowFeedback === "teachers") return TEACHER_ROLES.includes(me.role)
@@ -26,7 +27,7 @@ function canCommentOn(
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const me = await requireUser(req)
+    const me = await getSessionUser(req)
     const { id } = await ctx.params
     const post = await db.communityPost.findUnique({ where: { id }, select: { id: true, status: true, userId: true, allowFeedback: true, expiresAt: true } })
     if (!post || post.status !== "VISIBLE" || (post.expiresAt && post.expiresAt.getTime() < Date.now())) {
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       where: { postId: id },
       orderBy: { createdAt: "asc" },
       take: 100,
-      include: { user: { select: { id: true, name: true, role: true } } },
+      include: { user: { select: { id: true, name: true, role: true, isSuperAdmin: true, teacherStatus: true, memberTier: true } } },
     })
     return ok({
       comments: comments.map((c) => ({
@@ -46,11 +47,15 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         createdAt: c.createdAt,
         author: c.user.name || "Anonymous learner",
         authorRole: c.user.role,
+        authorIsSuperAdmin: c.user.isSuperAdmin,
+        authorTeacherStatus: c.user.teacherStatus,
+        authorMemberTier: c.user.memberTier,
         authorId: c.user.id,
-        mine: c.userId === me.id,
+        mine: !!me && c.userId === me.id,
       })),
       allowFeedback: post.allowFeedback,
       canComment: canCommentOn(post, me),
+      viewerSignedIn: !!me,
     })
   } catch (err) {
     return handleError(err)
@@ -78,16 +83,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return fail(
         post.allowFeedback === "off"
           ? "The author has closed feedback on this post."
-          : "Only teachers may comment or correct on this recitation — the author chose to receive feedback from teachers only.",
+          : "Only teachers may comment on this post.",
         403,
       )
     }
-    if (kind === "correction" && !TEACHER_ROLES.includes(me.role) && post.userId !== me.id) {
-      // corrections carry weight; keep them with teachers unless it's the author's own note
-      return fail("Corrections are reserved for teachers. You can leave a regular comment instead.", 403)
+    if (kind === "correction" && !TEACHER_ROLES.includes(me.role)) {
+      return fail("Corrections are reserved for teachers.", 403)
     }
+
     const comment = await db.postComment.create({ data: { postId: id, userId: me.id, body, kind } })
-    return ok({ id: comment.id, createdAt: comment.createdAt })
+    return ok({ comment })
   } catch (err) {
     return handleError(err)
   }

@@ -1,9 +1,10 @@
 'use client'
 
 // Qareen app shell — theme, session bootstrap, hash routing, nav, persistent player.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { RouterProvider, useRouter, hrefFor } from './router'
 import { useSession } from './store'
+import { readFocusLock, isFocusActive } from './hifzFocus'
 import PlayerDock from './PlayerDock'
 import Landing from './views/Landing'
 import Auth from './views/Auth'
@@ -61,6 +62,14 @@ const SIDE = [
 function Shell() {
   const { route, navigate, replace } = useRouter()
   const { ready, user, prefs, reciters } = useSession()
+  const [focusLocked, setFocusLocked] = useState(false)
+  useEffect(() => {
+    const sync = () => setFocusLocked(isFocusActive(readFocusLock()))
+    sync()
+    window.addEventListener('qareen:focus-lock', sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener('qareen:focus-lock', sync); window.removeEventListener('storage', sync) }
+  }, [])
 
   // theme sync (light/dark/system)
   useEffect(() => {
@@ -204,10 +213,10 @@ function Shell() {
       )}
 
       <div className="flex flex-1">
-        {!bareLayout && (
+        {!bareLayout && !focusLocked && (
           <nav className="hidden lg:flex flex-col gap-0.5 w-56 shrink-0 border-r p-3" aria-label="Main navigation">
             {SIDE.filter((item) =>
-              item.path !== '/admin/control' || user?.isSuperAdmin
+              item.path !== '/admin/control' || user?.isSuperAdmin || user?.role === 'ADMIN'
             ).map((item) => (
               <a
                 key={item.path}
@@ -240,7 +249,14 @@ function Shell() {
           </nav>
         )}
 
-        <main className="flex-1 min-w-0" role="main">{view()}</main>
+        <main className="flex-1 min-w-0" role="main">
+          {focusLocked && (
+            <div className="sticky top-0 z-30 border-b bg-gold/10 px-4 py-2 text-xs text-foreground">
+              <span className="font-medium">Focus mode active.</span> Finish this memorization session to unlock navigation. If you are stuck, an admin/support can reset this active session.
+            </div>
+          )}
+          {view()}
+        </main>
       </div>
 
       <PlayerDock />
@@ -248,7 +264,7 @@ function Shell() {
       <DonationNudge />
       {authed && <AnnouncementOverlay />}
 
-      {!bareLayout && (
+      {!bareLayout && !focusLocked && (
         <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur" aria-label="Bottom navigation" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
           <div className="grid grid-cols-5 h-16">
             {NAV.map((item) => (

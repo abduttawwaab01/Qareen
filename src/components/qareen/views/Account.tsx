@@ -242,7 +242,7 @@ export function Settings() {
         <div className="text-sm font-medium">Appearance</div>
         <div className="flex items-center justify-between">
           <Label className="text-xs">Theme</Label>
-          <Select value={prefs.theme} onValueChange={(v) => { void savePrefs({ theme: v as 'light' | 'dark' | 'system' }); document.documentElement.classList.toggle('dark', v === 'dark') }}>
+          <Select value={prefs.theme} onValueChange={(v) => { void savePrefs({ theme: v as 'light' | 'dark' | 'system' }).catch(() => {}); document.documentElement.classList.toggle('dark', v === 'dark') }}>
             <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="light">Light (ivory)</SelectItem>
@@ -276,7 +276,7 @@ export function Settings() {
         <div className="text-sm font-medium">Audio</div>
         <div>
           <Label className="text-xs">Default reciter</Label>
-          <Select value={prefs.defaultReciter} onValueChange={(v) => { const r = reciters.find((x) => x.id === v); void savePrefs({ defaultReciter: v }); if (r) usePlayer.getState().setReciter(r.id, r.name) }}>
+          <Select value={prefs.defaultReciter} onValueChange={(v) => { const r = reciters.find((x) => x.id === v); void savePrefs({ defaultReciter: v }).catch(() => {}); if (r) usePlayer.getState().setReciter(r.id, r.name) }}>
             <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
             <SelectContent className="max-h-56">{reciters.map((r) => <SelectItem key={r.id} value={r.id}>{r.name} · {r.style}</SelectItem>)}</SelectContent>
           </Select>
@@ -302,7 +302,7 @@ export function Settings() {
         ] as const).map(([key, label, min, max, step]) => (
           <div key={key}>
             <Label className="text-xs">{label} · {prefs[key]}</Label>
-            <Slider className="mt-2" value={[prefs[key]]} min={min} max={max} step={step} onValueChange={(v) => void savePrefs({ [key]: v[0] })} />
+            <Slider className="mt-2" value={[prefs[key]]} min={min} max={max} step={step} onValueChange={(v) => { void savePrefs({ [key]: v[0] } as any).catch(() => {}) }} />
           </div>
         ))}
         <div className="flex items-center justify-between">
@@ -317,7 +317,7 @@ export function Settings() {
       <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
         <div className="text-sm font-medium">Session</div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={async () => { await logout(); toast.success('Signed out — peace be with you'); navigate('/') }}>Sign out</Button>
+          <Button variant="outline" onClick={async () => { await logout().catch(() => {}); toast.success('Signed out — peace be with you'); navigate('/') }}>Sign out</Button>
           <Button variant="ghost" onClick={async () => { await refreshPrefs(); toast.success('Preferences re-synced') }}>Re-sync prefs</Button>
         </div>
       </CardContent></Card>

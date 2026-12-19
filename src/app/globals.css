@@ -297,3 +297,40 @@
 [dir='rtl'] .qareen-marquee {
   animation-direction: reverse;
 }
+
+/* Qareen calm motion + holographic accents (respect reduced motion) */
+@keyframes qareen-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes qareen-shimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.qareen-fade-up { animation: qareen-fade-up 220ms ease-out both; }
+.qareen-holo {
+  position: relative;
+}
+.qareen-holo::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(120deg, rgba(4,106,56,.35), rgba(212,175,55,.35), rgba(4,106,56,.15));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.qareen-sheen {
+  background-image: linear-gradient(110deg, rgba(4,106,56,0.06), rgba(212,175,55,0.10), rgba(4,106,56,0.06));
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qareen-sheen { animation: qareen-shimmer 8s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qareen-fade-up { animation: none; }
+  .qareen-sheen { animation: none; }
+}

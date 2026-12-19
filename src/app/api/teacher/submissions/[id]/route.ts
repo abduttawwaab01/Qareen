@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError, ok } from "@/lib/server-utils"
 import { checkAdab } from "@/lib/adab"
 import { removeMediaFile } from "@/lib/media"
@@ -23,7 +23,7 @@ async function loadForTeacherOrAdmin(id: string, userId: string, isAdmin: boolea
 /** Teacher (or admin) reviews a take: verdict + gentle written feedback. */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const me = await requireUser(req, "TEACHER")
+    const me = await requireApprovedTeacher(req)
     const { id } = await ctx.params
     const { verdict, feedback } = (await req.json().catch(() => ({}))) as { verdict?: string; feedback?: string }
     if (!verdict || !VERDICTS.includes(verdict)) return fail("Verdict must be APPROVED or NEEDS_WORK")

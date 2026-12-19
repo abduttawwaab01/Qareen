@@ -3,8 +3,9 @@
 // Hifz session — the 8-step memorization flow with spaced-repetition scheduling.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from '../router'
-import { apiPost, apiGet, useApiData } from '../api'
+import { apiPost, apiGet, apiDelete, useApiData } from '../api'
 import { useSession, usePlayer } from '../store'
+import { readFocusLock, writeFocusLock, isFocusActive, type HifzFocusLock } from '../hifzFocus'
 import { Arabic, Spinner, EmptyState } from '../ui'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -48,6 +49,29 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
   const [confidence, setConfidence] = useState(3)
   const [schedule, setSchedule] = useState<{ nextReviewIn: string; status: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [focusMode, setFocusMode] = useState(false)
+  const [focusReady, setFocusReady] = useState(false)
+
+  // Restore active focus lock (this session only)
+  useEffect(() => {
+    const local = readFocusLock()
+    if (isFocusActive(local)) {
+      setFocusMode(true)
+      setFocusReady(true)
+      // best-effort sync check: if server cleared it, unlock locally
+      void apiGet<{ lock: (HifzFocusLock & { clearedAt?: string | null }) | null }>('/hifz/focus').then((r) => {
+        if (!r.lock) { writeFocusLock(null); setFocusMode(false); setFocusReady(false) }
+      }).catch(() => {})
+    }
+  }, [])
+
+  // Warn before closing/refreshing while locked
+  useEffect(() => {
+    if (!focusMode || !focusReady) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [focusMode, focusReady])
 
   const passage = queue[idx]
 
@@ -99,12 +123,41 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
     player.playTracks(tracks, 0)
   }
 
+  function persistFocusLock(nextLock: HifzFocusLock | null) {
+    writeFocusLock(nextLock)
+    if (nextLock) {
+      void apiPost('/hifz/focus', { sessionId: nextLock.sessionId, queue: nextLock.queue, currentIndex: nextLock.currentIndex, completed: nextLock.completed }).catch(() => {})
+    } else {
+      void apiDelete('/hifz/focus').catch(() => {})
+    }
+  }
+
+  function enableFocusMode() {
+    const ids = queue.map((p) => p.id)
+    if (!ids.length) return
+    const lock: HifzFocusLock = { sessionId: `hifz-${Date.now()}`, queue: ids, currentIndex: idx, completed: [], startedAt: new Date().toISOString() }
+    setFocusMode(true)
+    setFocusReady(true)
+    persistFocusLock(lock)
+    toast.success('Focus mode on for this session. Finish the session to unlock navigation.')
+  }
+
+  function markFocusCompleted(passageId: string) {
+    const lock = readFocusLock()
+    if (!lock) return
+    const completed = Array.from(new Set([...(lock.completed || []), passageId]))
+    const nextLock = { ...lock, completed, currentIndex: idx }
+    writeFocusLock(nextLock)
+    void apiPost('/hifz/focus', { sessionId: nextLock.sessionId, queue: nextLock.queue, currentIndex: nextLock.currentIndex, completed: nextLock.completed }).catch(() => {})
+  }
+
   async function grade(g: 'AGAIN' | 'HARD' | 'GOOD' | 'EASY') {
     if (!passage) return
     setBusy(true)
     try {
       const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string }>('/hifz/review', { passageId: passage.id, grade: g, confidence })
       setSchedule(res.schedule)
+      if (focusMode) markFocusCompleted(passage.id)
       toast.success(res.encouragement)
       setStep(7)
     } catch (e) {
@@ -115,9 +168,22 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
   }
 
   function next() {
-    if (idx < queue.length - 1) {
+    const lock = readFocusLock()
+    const remaining = queue.slice(idx + 1)
+    if (remaining.length > 0) {
+      if (lock && focusMode) {
+        const nextLock = { ...lock, currentIndex: idx + 1 }
+        writeFocusLock(nextLock)
+        void apiPost('/hifz/focus', { sessionId: nextLock.sessionId, queue: nextLock.queue, currentIndex: nextLock.currentIndex, completed: nextLock.completed }).catch(() => {})
+      }
       setIdx(idx + 1)
     } else {
+      // session finished
+      if (focusMode) {
+        persistFocusLock(null)
+        setFocusMode(false)
+        setFocusReady(false)
+      }
       toast.success('Session complete — steady, gentle progress.')
       navigate('/hifz')
     }
@@ -143,10 +209,25 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto pb-36">
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-lg font-semibold">Memorization session</h1>
-        <Badge variant="outline">{idx + 1} / {queue.length} passages</Badge>
+      <div className="flex items-center justify-between mb-2 gap-3 flex-wrap">
+        <div>
+          <h1 className="text-lg font-semibold">Memorization session</h1>
+          <p className="text-xs text-muted-foreground">Calm, steady repetition — one passage at a time.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline">{idx + 1} / {queue.length} passages</Badge>
+          {focusMode ? (
+            <Badge className="bg-gold/15 text-gold border border-gold/30">Focus mode on</Badge>
+          ) : (
+            <Button size="sm" variant="outline" onClick={enableFocusMode}>Enable focus mode</Button>
+          )}
+        </div>
       </div>
+      {focusMode && (
+        <div className="mb-4 rounded-xl border border-gold/30 bg-gold/[0.06] px-3 py-2 text-xs text-muted-foreground">
+          Focus mode is active for this session. Navigation is locked until you finish all {queue.length} passage{queue.length === 1 ? '' : 's'} in this session. Need help? An admin/support can reset this active session.
+        </div>
+      )}
       <Progress value={stepPct} className="mb-5 h-1.5" />
       <div className="text-xs text-muted-foreground mb-4">Step {step + 1} of 8 · {STEPS[step]} — Surah {passage.surahId}:{passage.fromAyah}–{passage.toAyah}</div>
 

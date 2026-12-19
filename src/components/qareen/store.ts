@@ -6,7 +6,17 @@ import { apiGet, apiPost } from './api'
 
 // ───────────────────────── types ─────────────────────────
 
-export type User = { id: string; email: string; name: string | null; role: string; locale: string; emailVerified: boolean; isSuperAdmin?: boolean }
+export type User = {
+  id: string
+  email: string
+  name: string | null
+  role: string
+  locale: string
+  emailVerified: boolean
+  isSuperAdmin?: boolean
+  teacherStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED'
+  memberTier?: 'STANDARD' | 'UPGRADED'
+}
 
 export type Prefs = {
   theme: 'light' | 'dark' | 'system'
@@ -44,7 +54,7 @@ export const DEFAULT_PREFS: Prefs = {
   wordByWordEnabled: false,
   tajweed: false,
   readerTheme: 'ivory',
-  defaultReciter: 'Alafasy_128kbps',
+  defaultReciter: 'Husary_Muallim_128kbps',
   arabicProficiency: 'beginner',
   focusAreas: ['reading', 'memorization', 'tajweed', 'understanding'],
   dailyMinutesGoal: 20,
@@ -183,8 +193,8 @@ function updateMediaSession(st: PlayerState, set: (p: Partial<PlayerState>) => v
 }
 
 export const usePlayer = create<PlayerState>((set, get) => ({
-  reciter: 'Alafasy_128kbps',
-  reciterName: 'Mishary Rashid Alafasy',
+  reciter: 'Husary_Muallim_128kbps',
+  reciterName: 'Mahmoud Khalil Al-Husary (Muallim)',
   queue: [],
   index: 0,
   playing: false,
@@ -321,8 +331,14 @@ export const useSession = create<SessionState>((set, get) => ({
     if (me.prefs) set({ prefs: { ...DEFAULT_PREFS, ...me.prefs } })
   },
   savePrefs: async (patch) => {
-    const merged = { ...get().prefs, ...patch }
+    const prev = get().prefs
+    const merged = { ...prev, ...patch }
     set({ prefs: merged })
-    await apiPost('/prefs', merged).catch(() => {})
+    try {
+      await apiPost('/prefs', merged)
+    } catch (e) {
+      set({ prefs: prev })
+      console.error('savePrefs failed', e)
+    }
   },
 }))

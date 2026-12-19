@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError } from "@/lib/server-utils"
 import { readMediaResponse } from "@/lib/media"
 

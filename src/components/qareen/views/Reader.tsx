@@ -225,7 +225,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
               <div className="text-[10px] text-muted-foreground">{s.revelationType} · {s.ayahCount} ayat · starts p.{s.pageStart}</div>
             </div>
             <button
-              onClick={() => savePrefs({ tajweed: !prefs.tajweed })}
+              onClick={() => { void savePrefs({ tajweed: !prefs.tajweed }).catch(() => {}) }}
               className={cn(
                 'rounded-full px-2.5 py-1 text-xs border transition-colors shrink-0',
                 prefs.tajweed ? 'bg-primary text-primary-foreground border-primary font-medium' : 'text-muted-foreground hover:bg-muted/60',
@@ -246,7 +246,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                 <div className="space-y-5 px-4 pb-8">
                   <div>
                     <Label className="text-xs">Arabic font</Label>
-                    <Select value={prefs.arabicFont} onValueChange={(v) => savePrefs({ arabicFont: v as 'scheherazade' | 'amiri' | 'amiri-quran' })}>
+                    <Select value={prefs.arabicFont} onValueChange={(v) => { void savePrefs({ arabicFont: v as 'scheherazade' | 'amiri' | 'amiri-quran' }).catch(() => {}) }}>
                       <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {FONTS.map((f) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}
@@ -255,23 +255,23 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                   </div>
                   <div>
                     <Label className="text-xs">Arabic size · {prefs.arabicFontSize}px</Label>
-                    <Slider className="mt-2" value={[prefs.arabicFontSize]} min={22} max={56} step={2} onValueChange={(v) => savePrefs({ arabicFontSize: v[0] })} />
+                    <Slider className="mt-2" value={[prefs.arabicFontSize]} min={22} max={56} step={2} onValueChange={(v) => { void savePrefs({ arabicFontSize: v[0] }).catch(() => {}) }} />
                   </div>
                   <div>
                     <Label className="text-xs">Line spacing · {prefs.arabicLineHeight}%</Label>
-                    <Slider className="mt-2" value={[prefs.arabicLineHeight]} min={160} max={260} step={10} onValueChange={(v) => savePrefs({ arabicLineHeight: v[0] })} />
+                    <Slider className="mt-2" value={[prefs.arabicLineHeight]} min={160} max={260} step={10} onValueChange={(v) => { void savePrefs({ arabicLineHeight: v[0] }).catch(() => {}) }} />
                   </div>
                   <div className="flex items-center justify-between">
                     <Label className="text-xs">Show translation</Label>
-                    <Switch checked={prefs.showTranslation} onCheckedChange={(v) => savePrefs({ showTranslation: v })} />
+                    <Switch checked={prefs.showTranslation} onCheckedChange={(v) => { void savePrefs({ showTranslation: v }).catch(() => {}) }} />
                   </div>
                   <div className="flex items-center justify-between">
                     <Label className="text-xs">Show transliteration</Label>
-                    <Switch checked={prefs.showTransliteration} onCheckedChange={(v) => savePrefs({ showTransliteration: v })} />
+                    <Switch checked={prefs.showTransliteration} onCheckedChange={(v) => { void savePrefs({ showTransliteration: v }).catch(() => {}) }} />
                   </div>
                   <div className="flex items-center justify-between">
                     <Label className="text-xs">Tajweed colouring</Label>
-                    <Switch checked={prefs.tajweed} onCheckedChange={(v) => savePrefs({ tajweed: v })} />
+                    <Switch checked={prefs.tajweed} onCheckedChange={(v) => { void savePrefs({ tajweed: v }).catch(() => {}) }} />
                   </div>
                   <p className="text-[10px] text-muted-foreground -mt-3">
                     Colour every letter by its recitation rule (all 6,236 ayat) and tap any word to see the rule that governs it.
@@ -281,7 +281,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                   </Button>
                   <div>
                     <Label className="text-xs">Recitation mode</Label>
-                    <Select value={prefs.recitationMode} onValueChange={(v) => savePrefs({ recitationMode: v as 'continuous' | 'ayah' })}>
+                    <Select value={prefs.recitationMode} onValueChange={(v) => { void savePrefs({ recitationMode: v as 'continuous' | 'ayah' }).catch(() => {}) }}>
                       <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="continuous">Continuous (whole surah)</SelectItem>
@@ -291,7 +291,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                   </div>
                   <div>
                     <Label className="text-xs">Reading theme</Label>
-                    <Select value={prefs.readerTheme} onValueChange={(v) => savePrefs({ readerTheme: v as 'ivory' | 'parchment' | 'night' })}>
+                    <Select value={prefs.readerTheme} onValueChange={(v) => { void savePrefs({ readerTheme: v as 'ivory' | 'parchment' | 'night' }).catch(() => {}) }}>
                       <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="ivory">Ivory</SelectItem>

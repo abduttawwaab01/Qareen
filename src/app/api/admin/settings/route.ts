@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server"
-import { requireSuperAdmin } from "@/lib/auth"
+import { requireAdmin } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from "@/lib/settings"
 import { db } from "@/lib/db"
@@ -7,7 +7,7 @@ import { db } from "@/lib/db"
 /** App-wide control surface: only the super admin can change these. */
 export async function GET(req: NextRequest) {
   try {
-    await requireSuperAdmin(req)
+    await requireAdmin(req)
     const row = await db.appSetting.findUnique({ where: { key: "main" } })
     return ok({ settings: row ? JSON.parse(row.valueJson || "{}") : DEFAULT_SETTINGS, defaults: DEFAULT_SETTINGS })
   } catch (err) {
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const actor = await requireSuperAdmin(req)
+    const actor = await requireAdmin(req)
     const body = await readJson<{ settings?: unknown }>(req)
     if (!body.settings) return fail("Missing settings")
     const saved = await saveSettings(body.settings, actor.id)

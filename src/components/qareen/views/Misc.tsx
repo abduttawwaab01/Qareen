@@ -256,7 +256,7 @@ export function Progress() {
               <input
                 type="checkbox"
                 checked={data.gamificationEnabled}
-                onChange={(e) => { void savePrefs({ gamificationEnabled: e.target.checked }); refetch() }}
+                onChange={(e) => { void savePrefs({ gamificationEnabled: e.target.checked }).catch(() => {}); refetch() }}
                 className="h-4 w-4 accent-[var(--primary)]"
                 aria-label="Enable gamification"
               />

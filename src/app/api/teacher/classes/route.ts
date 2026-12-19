@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireUser(req, "TEACHER")
+    const user = await requireApprovedTeacher(req)
     const classes = await db.classRoom.findMany({
       where: { teacherId: user.id },
       include: { memberships: { include: { student: { select: { id: true, name: true, email: true } } } }, assignments: { select: { id: true, title: true, dueAt: true } } },
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireUser(req, "TEACHER")
+    const user = await requireApprovedTeacher(req)
     const { name, description } = await readJson<{ name: string; description?: string }>(req)
     if (!name || name.trim().length < 2) return fail("Class name is required")
     const inviteCode = Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join("")

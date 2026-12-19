@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, getSessionUser } from "@/lib/auth"
 import { fail, handleError, ok, rateLimit, clientIp } from "@/lib/server-utils"
 import { checkAdab } from "@/lib/adab"
 import { mediaKindFor, saveMediaFile, removeMediaFile, MAX_MEDIA_BYTES, MAX_IMAGE_BYTES } from "@/lib/media"
@@ -49,12 +49,12 @@ async function purgeExpired(): Promise<number> {
 
 export async function GET(req: NextRequest) {
   try {
-    const me = await requireUser(req)
+    const user = await getSessionUser(req)
     await purgeExpired()
     const url = new URL(req.url)
     const cursor = url.searchParams.get("before") // ISO date cursor
     const announcementsOnly = url.searchParams.get("announcementsOnly") === "1"
-    const isAdmin = me.role === "ADMIN"
+    const isAdmin = !!user && user.role === "ADMIN"
 
     const where: Record<string, unknown> = {}
     if (cursor) where.createdAt = { lt: new Date(cursor) }
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
       orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
       take: 30,
       include: {
-        user: { select: { id: true, name: true, role: true, xp: true, streak: true } },
+        user: { select: { id: true, name: true, role: true, xp: true, streak: true, isSuperAdmin: true, teacherStatus: true, memberTier: true } },
         likes: { select: { userId: true } },
         media: { select: { id: true, kind: true, mimeType: true, sizeBytes: true } },
         _count: { select: { comments: true } },
@@ -100,9 +100,12 @@ export async function GET(req: NextRequest) {
         authorId: p.user.id,
         authorXp: p.user.xp,
         authorStreak: p.user.streak,
+        authorIsSuperAdmin: p.user.isSuperAdmin,
+        authorTeacherStatus: p.user.teacherStatus,
+        authorMemberTier: p.user.memberTier,
         likes: p.likes.length,
-        likedByMe: p.likes.some((l) => l.userId === me.id),
-        mine: p.userId === me.id,
+        likedByMe: !!user && p.likes.some((l) => l.userId === user.id),
+        mine: !!user && p.userId === user.id,
       })),
       maxHoursUser: Math.min(MAX_HOURS_USER, settings.limits.maxPostHours),
       maxUploadMb: settings.limits.maxUploadMb,
@@ -110,6 +113,7 @@ export async function GET(req: NextRequest) {
       embedsEnabled: settings.features.communityEmbeds,
       superAdminEmail: settings.contact.superAdminEmail,
       admin: isAdmin,
+      viewerSignedIn: !!user,
     })
   } catch (err) {
     return handleError(err)
@@ -160,7 +164,7 @@ export async function POST(req: NextRequest) {
     const text = body.trim()
     const embed = embedUrl ? normalizeEmbed(embedUrl) : null
     if (embedUrl && !embed) return fail("Use a supported YouTube, TikTok, Facebook, Instagram or X video link")
-    if (!text && !embed) return fail("Say something encouraging or attach a supported video")
+    if (!text && !embed && !mediaFile) return fail("Say something encouraging, attach media, or add a supported video")
     if (embed && !settings.features.communityEmbeds) return fail("Video embeds are disabled by the admin", 403)
 
     // ── verse attachment (shared from the reader): sanitised into meta.verse ──

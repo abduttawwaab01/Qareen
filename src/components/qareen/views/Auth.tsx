@@ -8,6 +8,7 @@ import { useSession, type User, type Prefs } from '../store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { toast } from 'sonner'
@@ -25,6 +26,11 @@ export default function Auth({ mode }: { mode: Mode }) {
   const [notice, setNotice] = useState<{ kind: 'info' | 'success' | 'error'; text: string } | null>(null)
   const [devToken, setDevToken] = useState<string | null>(null)
   const [newPassword, setNewPassword] = useState('')
+  const [accountType, setAccountType] = useState<'learner' | 'teacher'>('learner')
+  const [teacherBio, setTeacherBio] = useState('')
+  const [teacherCredentials, setTeacherCredentials] = useState('')
+  const [teacherCvUrl, setTeacherCvUrl] = useState('')
+  const [teacherCertificateUrl, setTeacherCertificateUrl] = useState('')
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -35,18 +41,20 @@ export default function Auth({ mode }: { mode: Mode }) {
         const data = await apiPost<{ user: User; prefs: Partial<Prefs> | null }>('/auth/login', { email, password })
         setAuthed(data.user, data.prefs ?? undefined)
         toast.success(`Welcome back${data.user.name ? `, ${data.user.name}` : ''}`)
-        navigate('/dashboard')
+        navigate(data.user.role === 'ADMIN' ? '/admin/control' : '/dashboard')
       } else if (mode === 'register') {
-        const data = await apiPost<{ user: User; verifyToken?: string; emailDelivery: string }>('/auth/register', { email, password, name, role: 'LEARNER' })
-        if (data.verifyToken) {
-          // email delivery not configured in this environment — documented dev fallback
-          setDevToken(data.verifyToken)
-          setNotice({ kind: 'info', text: 'Email delivery is not configured here, so your verification token is shown below. Tap "Verify now" to confirm your address.' })
+        const data = await apiPost<{ user: User; teacherApplication?: string | null }>('/auth/register', {
+          email, password, name, accountType,
+          teacherBio, teacherCredentials, teacherCvUrl, teacherCertificateUrl,
+        })
+        if (data.teacherApplication === 'pending') {
+          toast.success('Teacher application submitted — an admin will review it')
         } else {
-          setNotice({ kind: 'info', text: 'Verification email sent (delivery configured).' })
+          toast.success('Account created. Welcome to Qareen.')
         }
         const me = await apiPost<{ user: User; prefs: Partial<Prefs> | null }>('/auth/login', { email, password })
         setAuthed(me.user, me.prefs ?? undefined)
+        navigate('/onboarding')
       } else {
         const data = await apiPost<{ sent: boolean; resetToken?: string }>('/auth/request-reset', { email })
         if (data.resetToken) {
@@ -108,10 +116,19 @@ export default function Auth({ mode }: { mode: Mode }) {
             <CardContent>
               <form onSubmit={submit} className="space-y-4">
                 {mode === 'register' && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="name">Name</Label>
-                    <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" />
-                  </div>
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="name">Name</Label>
+                      <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Account type</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => setAccountType('learner')} className={`rounded-xl border px-3 py-2 text-sm ${accountType === 'learner' ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted/40'}`}>Learner</button>
+                        <button type="button" onClick={() => setAccountType('teacher')} className={`rounded-xl border px-3 py-2 text-sm ${accountType === 'teacher' ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted/40'}`}>Teacher (approval required)</button>
+                      </div>
+                    </div>
+                  </>
                 )}
                 <div className="space-y-1.5">
                   <Label htmlFor="email">Email</Label>
@@ -123,6 +140,27 @@ export default function Auth({ mode }: { mode: Mode }) {
                     <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
                   </div>
                 )}
+                {mode === 'register' && accountType === 'teacher' && (
+                  <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
+                    <p className="text-xs text-muted-foreground">Teacher accounts are reviewed by the super admin before teaching tools are enabled.</p>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="teacherCredentials">Credentials / experience (required)</Label>
+                      <Textarea id="teacherCredentials" value={teacherCredentials} onChange={(e) => setTeacherCredentials(e.target.value)} placeholder="Ijazah, teaching experience, qualifications..." rows={3} required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="teacherCvUrl">CV / profile link (required)</Label>
+                      <Input id="teacherCvUrl" value={teacherCvUrl} onChange={(e) => setTeacherCvUrl(e.target.value)} placeholder="https://..." required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="teacherCert">Certificate link (optional)</Label>
+                      <Input id="teacherCert" value={teacherCertificateUrl} onChange={(e) => setTeacherCertificateUrl(e.target.value)} placeholder="https://..." />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="teacherBio">Short bio (optional)</Label>
+                      <Textarea id="teacherBio" value={teacherBio} onChange={(e) => setTeacherBio(e.target.value)} placeholder="What do you teach?" rows={2} />
+                    </div>
+                  </div>
+                )}
                 {mode === 'reset' && devToken && (
                   <div className="space-y-1.5">
                     <Label htmlFor="newPassword">New password</Label>
@@ -132,10 +170,10 @@ export default function Auth({ mode }: { mode: Mode }) {
                 )}
                 {mode === 'register' && (
                   <p className="text-xs text-muted-foreground rounded-lg border bg-muted/30 p-3">
-                    You&apos;ll start as a <span className="font-medium text-foreground">Learner</span>. Teacher/parent roles are assigned by an admin when needed.
+                    You&apos;ll start as a <span className="font-medium text-foreground">Learner</span>. Teacher access is enabled only after admin approval.
                   </p>
                 )}
-                {mode !== 'reset' && <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}</Button>}
+                {mode !== 'reset' && <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : accountType === 'teacher' ? 'Create account & submit for approval' : 'Create account'}</Button>}
                 {mode === 'reset' && !devToken && <Button type="submit" className="w-full" disabled={busy}>Send reset token</Button>}
               </form>
 

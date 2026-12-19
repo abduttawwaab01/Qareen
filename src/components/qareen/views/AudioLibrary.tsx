@@ -100,7 +100,7 @@ export default function AudioLibrary() {
                   </div>
                   <button
                     className={cn('h-8 w-8 rounded-full text-xs', isDefault ? 'bg-primary text-primary-foreground' : 'border text-muted-foreground')}
-                    onClick={() => { void savePrefs({ defaultReciter: r.id }); player.setReciter(r.id, r.name); toast.success(`${r.name} is now your default reciter`) }}
+                    onClick={() => { void savePrefs({ defaultReciter: r.id }).catch(() => {}).catch(() => {}); player.setReciter(r.id, r.name); toast.success(`${r.name} is now your default reciter`) }}
                     aria-label={isDefault ? `${r.name} is your default` : `Set ${r.name} as default`}
                     title={isDefault ? 'Default reciter' : 'Set as default'}
                   >

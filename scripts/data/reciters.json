@@ -91,6 +91,13 @@
   "verified": true
  },
  {
+  "folder": "Husary_Muallim_128kbps",
+  "name": "Mahmoud Khalil Al-Husary (Muallim)",
+  "style": "Muallim (teaching)",
+  "urlTemplate": "https://everyayah.com/data/Husary_Muallim_128kbps/SSSAAA.mp3",
+  "verified": true
+ },
+ {
   "folder": "Husary_128kbps",
   "name": "Mahmoud Khalil Al-Husary",
   "style": "Murattal",

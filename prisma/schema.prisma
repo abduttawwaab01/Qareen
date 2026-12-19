@@ -126,6 +126,16 @@ model User {
   status          String    @default("ACTIVE") // ACTIVE|DELETED
   emailVerifiedAt DateTime?
   sessionVersion  Int       @default(0) // bump to invalidate JWT sessions (password reset, etc.)
+  // Trust / public identity (admin-controlled). No self-upgrade.
+  teacherStatus   String    @default("NONE") // NONE|PENDING|APPROVED|REJECTED|SUSPENDED
+  memberTier      String    @default("STANDARD") // STANDARD|UPGRADED
+  teacherBio      String?
+  teacherCredentials String?
+  teacherCvUrl    String?
+  teacherCertificateUrl String?
+  teacherReviewedAt DateTime?
+  teacherReviewedBy String?
+  teacherReviewNote String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -202,7 +212,7 @@ model UserPreference {
   showTransliteration   Boolean   @default(false)
   wordByWordEnabled     Boolean   @default(false) // stays false: no verified alignment dataset
   readerTheme           String    @default("ivory") // ivory | parchment | night
-  defaultReciter        String    @default("Alafasy_128kbps")
+  defaultReciter        String    @default("Husary_Muallim_128kbps")
   arabicProficiency     String    @default("beginner")
   focusAreas            String    @default("[\"reading\",\"memorization\",\"tajweed\",\"understanding\"]")
   dailyMinutesGoal      Int       @default(20)
@@ -689,6 +699,23 @@ model UploadQuotaRequest {
   @@index([userId, status])
   @@index([status, createdAt])
 }
+
+model HifzFocusLock {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  sessionId   String
+  queueJson   String   @default("[]")
+  currentIndex Int     @default(0)
+  completedJson String @default("[]")
+  startedAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  clearedAt   DateTime?
+  clearedBy   String?
+  clearReason String?
+
+  @@index([userId, updatedAt])
+}
+
 
 model ImportJob {
   id         String    @id @default(cuid())

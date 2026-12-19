@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireUser(req, "TEACHER")
+    const user = await requireApprovedTeacher(req)
     const classId = new URL(req.url).searchParams.get("classId")
     const assignments = await db.assignment.findMany({
       where: { teacherId: user.id, ...(classId ? { classId } : {}) },
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireUser(req, "TEACHER")
+    const user = await requireApprovedTeacher(req)
     const body = await readJson<{ classId: string; title: string; kind: string; surahId?: number; fromAyah?: number; toAyah?: number; dueAt?: string }>(req)
     const cls = await db.classRoom.findFirst({ where: { id: body.classId, teacherId: user.id } })
     if (!cls) return fail("Class not found", 404)

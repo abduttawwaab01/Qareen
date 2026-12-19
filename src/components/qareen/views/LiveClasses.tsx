@@ -32,7 +32,7 @@ export default function LiveClasses() {
   const { user } = useSession()
   const classes = useApiData<{ classes: LiveClass[]; enabled: boolean }>(user ? '/live-classes' : null)
   const [openId, setOpenId] = useState<string | null>(null)
-  const canHost = !!user && ['TEACHER', 'ADMIN'].includes(user.role)
+  const canHost = !!user && (user.role === 'ADMIN' || (user.role === 'TEACHER' && user.teacherStatus === 'APPROVED'))
 
   if (!user) return <EmptyState icon="🎥" title="Sign in to join live classes" hint="Free for every member — no subscription, just a sincere gathering." />
   if (classes.loading && !classes.data) return <Spinner />

@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError, ok } from "@/lib/server-utils"
 
 /** Class detail: roster + per-student progress rollup (respecting data minimization). */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const user = await requireUser(req, "TEACHER")
+    const user = await requireApprovedTeacher(req)
     const { id } = await ctx.params
     const cls = await db.classRoom.findFirst({
       where: { id, teacherId: user.id },
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const user = await requireUser(req, "TEACHER")
+    const user = await requireApprovedTeacher(req)
     const { id } = await ctx.params
     await db.classRoom.deleteMany({ where: { id, teacherId: user.id } })
     await db.auditLog.create({ data: { actorId: user.id, actorEmail: user.email, action: "CLASS_DELETED", entity: "classroom", entityId: id, metaJson: "{}" } })

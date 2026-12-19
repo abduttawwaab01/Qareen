@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/auth"
+import { requireUser, requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { getSettings } from "@/lib/settings"
 
@@ -32,8 +32,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const me = await requireUser(req)
-    if (!["TEACHER", "ADMIN"].includes(me.role)) return fail("Only teachers and admins can host live classes", 403)
+    const me = await requireApprovedTeacher(req)
     const b = await readJson<Record<string, unknown>>(req)
     const title = clean(b.title, 160)
     if (!title) return fail("Class title is required")

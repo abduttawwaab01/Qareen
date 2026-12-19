@@ -2,6 +2,13 @@
 
 // Qareen hash router — deep-linkable SPA navigation within the single served route.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { readFocusLock, isFocusActive } from './hifzFocus'
+
+function focusBlocksNavigation(targetPath: string): boolean {
+  const lock = readFocusLock()
+  if (!isFocusActive(lock)) return false
+  return !targetPath.startsWith('/hifz/session')
+}
 
 export type RouteState = { path: string; query: Record<string, string> }
 
@@ -37,17 +44,35 @@ const RouterCtx = createContext<{
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState<RouteState>({ path: '/', query: {} })
   useEffect(() => {
-    const update = () => setRoute(parseHash(window.location.hash))
+    const update = () => {
+      const next = parseHash(window.location.hash)
+      if (focusBlocksNavigation(next.path)) {
+        const url = new URL(window.location.href)
+        url.hash = buildHash('/hifz/session')
+        window.history.replaceState(null, '', url.toString())
+        setRoute(parseHash(url.hash))
+        return
+      }
+      setRoute(next)
+    }
     update()
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
 
   const navigate = useCallback((path: string, query?: Record<string, string | number | undefined>) => {
+    if (focusBlocksNavigation(path)) {
+      window.location.hash = buildHash('/hifz/session')
+      return
+    }
     window.location.hash = buildHash(path, query)
     window.scrollTo({ top: 0 })
   }, [])
   const replace = useCallback((path: string, query?: Record<string, string | number | undefined>) => {
+    if (focusBlocksNavigation(path)) {
+      path = '/hifz/session'
+      query = undefined
+    }
     const url = new URL(window.location.href)
     url.hash = buildHash(path, query)
     window.history.replaceState(null, '', url.toString())
