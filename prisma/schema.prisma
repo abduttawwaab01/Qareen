@@ -3,7 +3,7 @@
 
 generator client {
   provider   = "prisma-client-js"
-  engineType = "client" // Rust-free engine required for Cloudflare Workers
+  engineType = "client" // Rust-free WASM engine (required by the Neon serverless driver)
 }
 
 datasource db {

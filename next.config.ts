@@ -7,6 +7,23 @@ const nextConfig: NextConfig = {
      skipTrailingSlashRedirect stops Next from stripping the slash after
      /app/, whose rewrite serves the same file. Same-origin /api rides along. */
   skipTrailingSlashRedirect: true,
+
+  // Prisma's client engine loads its WASM query compiler at runtime from
+  // node_modules/.prisma/client. Keep the client external so the generated
+  // folder stays intact, and explicitly trace the WASM files into every
+  // serverless function (Vercel/Next file tracing does not always detect them).
+  serverExternalPackages: ["@prisma/client", "@prisma/adapter-neon"],
+  outputFileTracingIncludes: {
+    "/*": [
+      "./node_modules/.prisma/client/query_compiler_bg.wasm",
+      "./node_modules/.prisma/client/query_compiler_bg.js",
+    ],
+    "/api/**/*": [
+      "./node_modules/.prisma/client/query_compiler_bg.wasm",
+      "./node_modules/.prisma/client/query_compiler_bg.js",
+    ],
+  },
+
   async redirects() {
     return [{ source: "/app", destination: "/app/index.html", permanent: false }];
   },
