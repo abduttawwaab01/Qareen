@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
 
     const nq = normalizeArabic(q)
     const corpus = await getCorpus()
-    const meta = await getSurahMeta()
+    const meta = (await getSurahMeta()) ?? []
 
     // 2) surah names (English/transliteration/translation/Arabic)
     const ql = q.toLowerCase()

@@ -18,27 +18,29 @@ export type CachedAyah = {
   transliteration: string
 }
 
+type SurahMeta = { id: number; nameArabic: string; nameEnglish: string; nameTranslation: string; ayahCount: number; revelationType: string }
+
 let cache: CachedAyah[] | null = null
-let surahMeta: { id: number; nameArabic: string; nameEnglish: string; nameTranslation: string; ayahCount: number; revelationType: string }[] | null = null
+let surahMeta: SurahMeta[] | null = null
 let surahIndex: Map<number, CachedAyah[]> | null = null
 
 export async function getCorpus(): Promise<CachedAyah[]> {
   if (cache) return cache
   const texts = await db.ayah.findMany({
-    orderBy: { globalNumber: "asc" },
+    orderBy: [{ globalNumber: "asc" }],
     select: { surahId: true, numberInSurah: true, globalNumber: true, juz: true, page: true, texts: { select: { text: true, edition: { select: { code: true } } } } },
   })
-  cache = texts.map((a) => {
-    const byCode = new Map(a.texts.map((t) => [t.edition.code, t.text]))
+  const built: CachedAyah[] = texts.map((a: any) => {
+    const byCode = new Map<string, string>((a.texts as Array<{ text: string; edition: { code: string } }>).map((t) => [t.edition.code, t.text]))
     const uthmani = byCode.get("quran-uthmani") ?? ""
     const translation = byCode.get("en.sahih") ?? ""
     const transliteration = byCode.get("en.transliteration") ?? ""
     return {
-      surahId: a.surahId,
-      ayahNumber: a.numberInSurah,
-      globalNumber: a.globalNumber,
-      juz: a.juz,
-      page: a.page,
+      surahId: a.surahId as number,
+      ayahNumber: a.numberInSurah as number,
+      globalNumber: a.globalNumber as number,
+      juz: a.juz as number,
+      page: a.page as number,
       uthmani,
       uthmaniNorm: normalizeArabic(uthmani),
       words: uthmani.split(/\s+/).filter(Boolean),
@@ -47,16 +49,17 @@ export async function getCorpus(): Promise<CachedAyah[]> {
       transliteration,
     }
   })
-  surahIndex = new Map()
-  for (const a of cache) {
+  cache = built
+  surahIndex = new Map<number, CachedAyah[]>()
+  for (const a of built) {
     const list = surahIndex.get(a.surahId) ?? []
     list.push(a)
     surahIndex.set(a.surahId, list)
   }
-  return cache
+  return built
 }
 
-export async function getSurahMeta() {
+export async function getSurahMeta(): Promise<SurahMeta[]> {
   if (surahMeta) return surahMeta
   const surahs = await db.surah.findMany({ orderBy: { id: "asc" } })
   surahMeta = surahs.map((s) => ({

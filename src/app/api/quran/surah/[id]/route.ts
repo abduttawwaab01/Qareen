@@ -40,7 +40,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     const items = ayat.map((a) => {
       const byEdition: Record<string, string> = {}
       for (const t of a.texts) {
-        const ed = edById.get(t.editionId)
+        const ed = edById.get(t.editionId) as { code: string } | undefined
         if (ed) byEdition[ed.code] = t.text
       }
       return {

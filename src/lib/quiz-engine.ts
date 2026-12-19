@@ -138,7 +138,7 @@ async function buildQuestion(
   rand: () => number,
 ): Promise<QuizQuestion | null> {
   const corpus = await getCorpus()
-  const meta = await getSurahMeta()
+  const meta = (await getSurahMeta()) ?? []
   const surah = meta.find((m) => m.id === c.surahId)
   const ref = `${surah?.nameEnglish ?? c.surahId} ${c.surahId}:${c.ayahNumber}`
   const displayText = stripBismillahForDisplay(c.text)

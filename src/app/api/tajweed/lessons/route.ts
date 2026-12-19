@@ -14,7 +14,7 @@ export async function GET() {
     })
     const modules = new Map<string, { key: string; title: string; lessons: unknown[] }>()
     for (const l of lessons) {
-      const m = modules.get(l.moduleKey) ?? { key: l.moduleKey, title: l.moduleTitle, lessons: [] }
+      const m = modules.get(l.moduleKey) ?? { key: l.moduleKey, title: l.moduleTitle, lessons: [] as unknown[] }
       let content: unknown = {}
       try {
         content = JSON.parse(l.contentJson)
