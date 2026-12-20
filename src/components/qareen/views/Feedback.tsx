@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from 'sonner'
-import { ADMIN_NAME, ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 
 type FeedbackKind = 'idea' | 'improvement' | 'bug' | 'praise' | 'question' | 'other'
 type FeedbackTopic = 'reader' | 'tajweed' | 'community' | 'audio' | 'hifz' | 'quiz' | 'classes' | 'account' | 'general'
@@ -102,8 +102,7 @@ export default function Feedback() {
       <div>
         <h1 className="text-xl font-semibold">Feedback &amp; improvements</h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Everything you send here goes straight to the admin, {ADMIN_NAME}. Ideas, corrections to how things work,
-          bug reports — all of it is read.
+          Everything you send here goes straight to the Qareen admin. Ideas, corrections, and ways to make Qareen kinder are all welcome.
         </p>
       </div>
 

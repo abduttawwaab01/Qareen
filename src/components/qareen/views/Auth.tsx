@@ -142,7 +142,7 @@ export default function Auth({ mode }: { mode: Mode }) {
                 )}
                 {mode === 'register' && accountType === 'teacher' && (
                   <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
-                    <p className="text-xs text-muted-foreground">Teacher accounts are reviewed by the super admin before teaching tools are enabled.</p>
+                    <p className="text-xs text-muted-foreground">Teacher accounts are reviewed by the admin before teaching tools are enabled.</p>
                     <div className="space-y-1.5">
                       <Label htmlFor="teacherCredentials">Credentials / experience (required)</Label>
                       <Textarea id="teacherCredentials" value={teacherCredentials} onChange={(e) => setTeacherCredentials(e.target.value)} placeholder="Ijazah, teaching experience, qualifications..." rows={3} required />

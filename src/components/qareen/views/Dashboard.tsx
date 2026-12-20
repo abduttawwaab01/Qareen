@@ -83,15 +83,15 @@ export default function Dashboard() {
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-5 pb-24">
       {/* greeting */}
-      <div className="pattern-band rounded-2xl bg-primary-deep text-primary-foreground p-6 relative overflow-hidden">
+      <div className="qareen-hero qareen-holo pattern-band rounded-2xl text-white p-6 relative overflow-hidden">
         <div className="relative">
-          <div className="text-sm text-primary-foreground/70">
+          <div className="text-sm text-white/75">
             {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold mt-1">
             {greeting()}, {user?.name ?? 'friend'}
           </h1>
-          <p className="text-sm text-primary-foreground/80 mt-1">
+          <p className="text-sm text-white/85 mt-1">
             {s.gamificationEnabled && s.streak > 0 ? `${s.streak}-day rhythm of consistency. ` : ''}A gentle, steady portion today is enough.
           </p>
         </div>

@@ -181,7 +181,7 @@ function Shell() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {!bareLayout && (
-        <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
+        <header className="qareen-topbar sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 px-4 h-14 max-w-6xl mx-auto">
             <a href={hrefFor('/dashboard')} className="font-semibold text-primary shrink-0" aria-label="Qareen home">قرين <span className="hidden sm:inline">Qareen</span></a>
             <button
@@ -195,7 +195,7 @@ function Shell() {
             <a href={hrefFor('/settings')} className="text-sm text-muted-foreground hover:text-foreground" aria-label="Settings">⚙</a>
             {authed ? (
               <button
-                className="text-xs rounded-full bg-accent text-accent-foreground px-2.5 py-1.5 max-w-28 truncate"
+                className="qareen-chip text-xs rounded-full bg-accent text-accent-foreground px-2.5 py-1.5 max-w-28 truncate"
                 onClick={async () => {
                   const { useSession } = await import('./store')
                   await useSession.getState().logout()
@@ -206,7 +206,7 @@ function Shell() {
                 {user?.name ?? 'You'} ⏻
               </button>
             ) : (
-              <a href={hrefFor('/auth/signin')} className="text-xs rounded-full bg-primary text-primary-foreground px-3 py-1.5">Sign in</a>
+              <a href={hrefFor('/auth/signin')} className="qareen-button text-xs rounded-full bg-primary text-white px-3 py-1.5">Sign in</a>
             )}
           </div>
         </header>
@@ -221,28 +221,28 @@ function Shell() {
               <a
                 key={item.path}
                 href={hrefFor(item.path)}
-                className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === item.path || p.startsWith(item.path + '/') ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground hover:bg-muted/60')}
+                className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === item.path || p.startsWith(item.path + '/') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}
               >
                 <span aria-hidden className="w-4 text-center">{item.icon}</span> {item.label}
               </a>
             ))}
             {user?.role === 'TEACHER' || user?.role === 'ADMIN' ? (
-              <a href={hrefFor('/teacher')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/teacher') ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+              <a href={hrefFor('/teacher')} className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/teacher') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                 <span aria-hidden className="w-4 text-center">🎓</span> Teacher
               </a>
             ) : null}
             {user?.role !== 'TEACHER' && user?.role !== 'ADMIN' && user?.role !== 'PARENT' && authed ? (
-              <a href={hrefFor('/my-classes')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/my-classes') ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+              <a href={hrefFor('/my-classes')} className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/my-classes') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                 <span aria-hidden className="w-4 text-center">🎒</span> My classes
               </a>
             ) : null}
             {user?.role === 'PARENT' ? (
-              <a href={hrefFor('/parent')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === '/parent' ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+              <a href={hrefFor('/parent')} className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === '/parent' ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                 <span aria-hidden className="w-4 text-center">👪</span> Parent
               </a>
             ) : null}
             {user?.role === 'ADMIN' ? (
-              <a href={hrefFor('/admin')} className={cn('rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === '/admin' ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+              <a href={hrefFor('/admin')} className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === '/admin' ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                 <span aria-hidden className="w-4 text-center">🛡</span> Admin
               </a>
             ) : null}
@@ -251,7 +251,7 @@ function Shell() {
 
         <main className="flex-1 min-w-0" role="main">
           {focusLocked && (
-            <div className="sticky top-0 z-30 border-b bg-gold/10 px-4 py-2 text-xs text-foreground">
+            <div className="sticky top-0 z-30 border-b bg-gold/10 px-4 py-2 text-xs text-foreground qareen-sheen">
               <span className="font-medium">Focus mode active.</span> Finish this memorization session to unlock navigation. If you are stuck, an admin/support can reset this active session.
             </div>
           )}

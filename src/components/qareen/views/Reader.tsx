@@ -364,7 +364,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                       <span className={cn('h-7 w-7 rounded-full border text-[11px] flex items-center justify-center', isPlaying ? 'bg-primary text-primary-foreground border-primary' : 'border-gold/60 text-gold-foreground text-gold')}>
                         {a.number}
                       </span>
-                      {a.sajda && <Badge className="bg-gold text-gold-foreground text-[10px]">Sajda</Badge>}
+                      {a.sajda && <Badge className="bg-[var(--gold-solid)] text-white text-[10px]">Sajda</Badge>}
                       <span className="text-[10px] text-muted-foreground">Juz {a.juz} · p.{a.page}</span>
                     </div>
                     <div className="flex items-center gap-0.5">

@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { useSession } from '../store'
 import { useEffect } from 'react'
 import { BismillahHeader } from '../ui'
-import { ADMIN_NAME, ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import { donationWhatsAppUrl } from '../DonationNudge'
 
 const FEATURES = [
@@ -30,7 +30,7 @@ export default function Landing() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* hero */}
-      <section className="pattern-band bg-primary-deep text-primary-foreground">
+      <section className="qareen-hero qareen-holo pattern-band text-white qareen-fade-up">
         <div className="max-w-3xl mx-auto px-6 pt-16 pb-14 text-center">
           <div className="text-gold/90 text-sm tracking-[0.3em] mb-4">قرين · QAREEN</div>
           <h1 className="text-3xl sm:text-4xl font-semibold leading-tight">Your Companion in Qur&apos;an Learning</h1>
@@ -38,19 +38,19 @@ export default function Landing() {
           <div className="max-w-xl mx-auto">
             <BismillahHeader />
           </div>
-          <p className="text-primary-foreground/85 text-sm sm:text-base max-w-xl mx-auto">
+          <p className="text-white/85 text-sm sm:text-base max-w-xl mx-auto">
             Read, listen, memorize, and understand the Holy Qur&apos;an — with verified Uthmani text,
             beloved reciters, and a memorization engine that remembers with you.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <Button size="lg" className="bg-gold text-gold-foreground hover:bg-gold/90" onClick={() => navigate('/quran')}>
+            <Button size="lg" className="qareen-gold-button bg-[var(--gold-solid)] text-white hover:bg-[var(--gold-solid)]" onClick={() => navigate('/quran')}>
               Explore the Qur&apos;an
             </Button>
-            <Button size="lg" variant="outline" className="bg-transparent border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={() => navigate('/auth/signin')}>
+            <Button size="lg" variant="outline" className="bg-transparent border-white/40 text-white hover:bg-white/10 hover:text-white" onClick={() => navigate('/auth/signin')}>
               Sign in
             </Button>
           </div>
-          <p className="mt-4 text-xs text-primary-foreground/60">No account needed to read, listen, and try lessons.</p>
+          <p className="mt-4 text-xs text-white/70">No account needed to read, listen, and try lessons.</p>
         </div>
       </section>
 
@@ -100,8 +100,8 @@ export default function Landing() {
         <p>Qur&apos;an text: Tanzil.net (Uthmani Hafs) via AlQuran.cloud · Audio: everyayah.com · Tafsir: Ibn Kathir (EN) via AlQuran.cloud</p>
         <p className="mt-1">Qareen — Your Companion in Qur&apos;an Learning</p>
         <p className="mt-2">
-          Admin: <span className="font-medium text-foreground">{ADMIN_NAME}</span> · WhatsApp{' '}
-          <a className="text-primary underline underline-offset-2" href={adminWhatsAppUrl()} target="_blank" rel="noreferrer">{ADMIN_PHONE_DISPLAY}</a>
+          Support &amp; contact:{' '}
+          <a className="text-primary underline underline-offset-2" href={adminWhatsAppUrl()} target="_blank" rel="noreferrer">WhatsApp {ADMIN_PHONE_DISPLAY}</a>
         </p>
         <p className="mt-1">
           💚 Support Qareen — keep it free for everyone:{' '}

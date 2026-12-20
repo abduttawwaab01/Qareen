@@ -19,27 +19,27 @@ type Theme = 'emerald' | 'gold' | 'night' | 'rose'
 
 const THEMES: Record<Theme, { frame: string; head: string; marquee: string; btn: string }> = {
   emerald: {
-    frame: 'border-emerald-500/50',
-    head: 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 text-white',
-    marquee: 'bg-emerald-600/15 text-emerald-900 dark:text-emerald-200 border-emerald-600/30',
-    btn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+    frame: 'border-emerald-400/50 qareen-holo',
+    head: 'bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white',
+    marquee: 'bg-emerald-700/15 text-emerald-950 dark:text-emerald-50 border-emerald-500/30',
+    btn: 'qareen-button bg-emerald-700 hover:bg-emerald-700 text-white',
   },
   gold: {
-    frame: 'border-gold/60',
-    head: 'bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 text-amber-950',
-    marquee: 'bg-gold/15 text-gold-foreground border-gold/40',
-    btn: 'bg-gold hover:bg-gold/90 text-gold-foreground',
+    frame: 'border-gold/60 qareen-holo',
+    head: 'bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 text-white',
+    marquee: 'bg-gold/15 text-foreground border-gold/40',
+    btn: 'qareen-gold-button bg-[var(--gold-solid)] hover:bg-[var(--gold-solid)] text-white',
   },
   night: {
-    frame: 'border-slate-500/50',
+    frame: 'border-slate-500/50 qareen-holo',
     head: 'bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 text-slate-100',
-    marquee: 'bg-slate-700/15 text-slate-800 dark:text-slate-200 border-slate-600/30',
+    marquee: 'bg-slate-700/15 text-slate-900 dark:text-slate-100 border-slate-600/30',
     btn: 'bg-slate-800 hover:bg-slate-900 text-white',
   },
   rose: {
-    frame: 'border-rose-500/50',
+    frame: 'border-rose-500/50 qareen-holo',
     head: 'bg-gradient-to-r from-rose-600 via-rose-500 to-pink-600 text-white',
-    marquee: 'bg-rose-600/15 text-rose-900 dark:text-rose-200 border-rose-600/30',
+    marquee: 'bg-rose-600/15 text-rose-950 dark:text-rose-50 border-rose-600/30',
     btn: 'bg-rose-600 hover:bg-rose-700 text-white',
   },
 }
@@ -107,12 +107,12 @@ export function AnnouncementOverlay() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Announcement">
       <button className="absolute inset-0 bg-black/70 backdrop-blur-sm" aria-label="Close announcement" onClick={dismiss} />
-      <div className={cn('relative w-[min(560px,100%)] max-h-[88vh] overflow-y-auto scroll-elegant rounded-3xl border-2 bg-card text-card-foreground shadow-2xl', t.frame)}>
+      <div className={cn('qareen-fade-up relative w-[min(560px,100%)] max-h-[88vh] overflow-y-auto scroll-elegant rounded-3xl border-2 bg-card/95 backdrop-blur text-card-foreground shadow-2xl', t.frame)}>
         {/* cancel button */}
         <button
           onClick={dismiss}
           aria-label="Cancel and close announcement"
-          className="absolute top-3 right-3 z-10 rounded-full bg-black/35 hover:bg-black/55 text-white w-9 h-9 flex items-center justify-center text-lg leading-none"
+          className="absolute top-3 right-3 z-10 rounded-full bg-black/35 hover:bg-black/55 text-white w-9 h-9 flex items-center justify-center text-lg leading-none transition-all hover:scale-105"
         >
           ✕
         </button>

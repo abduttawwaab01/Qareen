@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
-import { ADMIN_NAME, ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import type { FeedPost } from './Community'
 
 type AdminStats = {
@@ -79,7 +79,7 @@ export function AdminPanel() {
     <div className="p-4 sm:p-6 max-w-4xl mx-auto pb-32 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Administration</h1>
-        <Badge variant="outline" className="text-[10px]">Signed in as {ADMIN_NAME}</Badge>
+        <Badge variant="outline" className="text-[10px]">Admin access</Badge>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -228,7 +228,7 @@ function FeedbackBox() {
       <CardContent className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-medium">
-            Feedback inbox {openCount > 0 ? <Badge className="bg-gold text-gold-foreground text-[10px] ml-1">{openCount} new</Badge> : null}
+            Feedback inbox {openCount > 0 ? <Badge className="bg-[var(--gold-solid)] text-white text-[10px] ml-1">{openCount} new</Badge> : null}
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-40 h-8 text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
@@ -472,7 +472,7 @@ function AnnouncementComposer({ onPosted }: { onPosted: () => void }) {
       {/* preview dialog — mirrors what members will see */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden">
-          <div className={`px-6 pt-6 pb-4 text-center ${theme === 'emerald' ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 text-white' : theme === 'gold' ? 'bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 text-amber-950' : theme === 'night' ? 'bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 text-slate-100' : 'bg-gradient-to-r from-rose-600 via-rose-500 to-pink-600 text-white'}`}>
+          <div className={`px-6 pt-6 pb-4 text-center ${theme === 'emerald' ? 'bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white' : theme === 'gold' ? 'bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 text-white' : theme === 'night' ? 'bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 text-slate-100' : 'bg-gradient-to-r from-rose-600 via-rose-500 to-pink-600 text-white'}`}>
             <div className="text-[10px] uppercase tracking-widest opacity-80 mb-1">Announcement from the admin</div>
             <h2 className="text-xl font-semibold">{title || 'Community announcement'}</h2>
           </div>
@@ -649,7 +649,7 @@ function ModerationBox({ stats }: { stats: AdminStats }) {
           <Button size="sm" variant="ghost" onClick={refetch}>Refresh</Button>
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Member updates auto-delete within 72 hours at most. Hidden posts stay out of members&apos; sight until they expire; pinning honours &ldquo;keep it longer&rdquo; requests received on WhatsApp ({ADMIN_PHONE_DISPLAY}).
+          Member updates auto-delete within 72 hours at most. Hidden posts stay out of members&apos; sight until they expire; pinning honours &ldquo;keep it longer&rdquo; requests received on WhatsApp.
         </p>
         {loading && !data ? (
           <Spinner />

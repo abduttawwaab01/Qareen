@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { ADMIN_NAME, ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import { setPendingRecitation } from '../pendingShare'
 import { ReciteCheck } from '../ReciteCheck'
 
@@ -236,6 +236,92 @@ export function Settings() {
         <Button size="sm" variant="outline" onClick={() => navigate('/feedback')}>✉ Send feedback to the admin</Button>
       </CardContent></Card>
 
+      <Card className="rounded-2xl qareen-surface"><CardContent className="p-4 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-sm font-medium">How to use Qareen</div>
+            <p className="text-xs text-muted-foreground mt-0.5">A quick guide for reading, listening, memorizing, and learning.</p>
+          </div>
+          <Badge variant="outline" className="text-[10px]">Guide</Badge>
+        </div>
+
+        <details className="group rounded-xl border bg-muted/20 px-3 py-2.5">
+          <summary className="cursor-pointer list-none text-sm font-medium flex items-center justify-between gap-2">
+            <span>Read &amp; listen to the Qur&apos;an</span>
+            <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">▾</span>
+          </summary>
+          <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+            <p>Open <span className="font-medium text-foreground">Qur&apos;an</span> from the menu to browse surahs/juz and open a surah.</p>
+            <p>In the reader, tap an ayah to focus it. Use the player controls to play recitation, choose a reciter, and switch continuous/ayah mode.</p>
+            <p>Use <span className="font-medium text-foreground">Audio</span> to explore reciters and set your default reciter.</p>
+            <p>Use <span className="font-medium text-foreground">Search</span> to find ayat by text/reference.</p>
+          </div>
+        </details>
+
+        <details className="group rounded-xl border bg-muted/20 px-3 py-2.5">
+          <summary className="cursor-pointer list-none text-sm font-medium flex items-center justify-between gap-2">
+            <span>Bookmarks, notes &amp; progress</span>
+            <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">▾</span>
+          </summary>
+          <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+            <p>While reading, save a bookmark or add a note to return to an ayah later.</p>
+            <p>Open <span className="font-medium text-foreground">Bookmarks</span> or <span className="font-medium text-foreground">Notes</span> from the menu to review what you saved.</p>
+            <p>Your reading and learning activity appears in <span className="font-medium text-foreground">Progress</span>. Daily goals can be adjusted below.</p>
+          </div>
+        </details>
+
+        <details className="group rounded-xl border bg-muted/20 px-3 py-2.5">
+          <summary className="cursor-pointer list-none text-sm font-medium flex items-center justify-between gap-2">
+            <span>Memorization (Hifz)</span>
+            <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">▾</span>
+          </summary>
+          <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+            <p>Go to <span className="font-medium text-foreground">Hifz</span> to create/select a plan and start a session.</p>
+            <p>During a focus session, stay in the session until you finish the required steps. This helps you complete memorization without distractions.</p>
+            <p>If you get stuck in an active focus session, contact support/admin to reset the active session.</p>
+            <p>Use <span className="font-medium text-foreground">Review</span> to practice due passages and strengthen retention.</p>
+          </div>
+        </details>
+
+        <details className="group rounded-xl border bg-muted/20 px-3 py-2.5">
+          <summary className="cursor-pointer list-none text-sm font-medium flex items-center justify-between gap-2">
+            <span>Quiz &amp; Tajweed</span>
+            <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">▾</span>
+          </summary>
+          <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+            <p>Open <span className="font-medium text-foreground">Quiz</span>, choose a mode/scope (surah or juz), and answer at your pace.</p>
+            <p>Open <span className="font-medium text-foreground">Tajweed Academy</span> to study lessons and practice rules with examples.</p>
+            <p>For recitation practice, use <span className="font-medium text-foreground">Recite studio</span> to record and compare your recitation. Tajweed quality is best confirmed with a qualified teacher.</p>
+          </div>
+        </details>
+
+        <details className="group rounded-xl border bg-muted/20 px-3 py-2.5">
+          <summary className="cursor-pointer list-none text-sm font-medium flex items-center justify-between gap-2">
+            <span>Community, live classes &amp; sharing</span>
+            <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">▾</span>
+          </summary>
+          <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+            <p><span className="font-medium text-foreground">Community</span>: read posts as a guest. Sign in to like, comment, or post.</p>
+            <p>Posts can include text reflections and supported media/links. Respectful conduct is required; harmful or inappropriate content may be removed.</p>
+            <p><span className="font-medium text-foreground">Live classes</span>: browse scheduled classes and join the meeting link/room when available.</p>
+            <p>Approved teachers/admins can create live classes. Teacher accounts require admin approval.</p>
+          </div>
+        </details>
+
+        <details className="group rounded-xl border bg-muted/20 px-3 py-2.5">
+          <summary className="cursor-pointer list-none text-sm font-medium flex items-center justify-between gap-2">
+            <span>Account, settings &amp; privacy</span>
+            <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">▾</span>
+          </summary>
+          <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+            <p>Use this page to change appearance, Arabic font/size, audio defaults, goals, and reminders.</p>
+            <p><span className="font-medium text-foreground">Offline/Downloads</span> lets you save content for use with limited connectivity (where available).</p>
+            <p><span className="font-medium text-foreground">Privacy &amp; data controls</span> lets you manage your account data options.</p>
+            <p>Need help or a special allowance (longer posts/uploads)? Use the request form below or the Feedback page.</p>
+          </div>
+        </details>
+      </CardContent></Card>
+
       <QuotaRequestCard />
 
       <Card className="rounded-2xl"><CardContent className="p-4 space-y-4">
@@ -334,7 +420,7 @@ function QuotaRequestCard() {
     setBusy(true)
     try {
       await apiPost('/quota-requests', { reason: reason.trim(), requestedMb: requestedMb ? Number(requestedMb) : undefined })
-      toast.success('Request sent to the super admin — they will review it')
+      toast.success('Request sent to the admin — they will review it')
       setReason(''); setRequestedMb('')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not send the request')
@@ -347,9 +433,9 @@ function QuotaRequestCard() {
     <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
       <div>
         <div className="text-sm font-medium">Need more time or upload space?</div>
-        <div className="text-xs text-muted-foreground">Posts last up to 72 hours and uploads are capped. Ask the super admin for a custom allowance — the app stays free either way.</div>
+        <div className="text-xs text-muted-foreground">Posts last up to 72 hours and uploads are capped. Ask the admin for a custom allowance — the app stays free either way.</div>
       </div>
-      <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Tell the super admin what you need and why" />
+      <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Tell the admin what you need and why" />
       <div className="flex items-center gap-2">
         <Input inputMode="numeric" value={requestedMb} onChange={(e) => setRequestedMb(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Extra MB (optional)" className="w-40" />
         <Button size="sm" onClick={submit} disabled={busy || reason.trim().length < 10}>{busy ? 'Sending…' : 'Request allowance'}</Button>
@@ -482,7 +568,7 @@ export function Privacy() {
         <p className="text-xs text-muted-foreground leading-relaxed">
           For requests an automated flow cannot cover — restoring a mistaken account, keeping a community update
           longer than 72 hours, reporting a concern, or anything else — write to the platform admin,{' '}
-          <span className="font-medium text-foreground">{ADMIN_NAME}</span>, on WhatsApp{' '}
+          on WhatsApp{' '}
           <a className="text-primary underline underline-offset-2" href={adminWhatsAppUrl('a data or account request')} target="_blank" rel="noreferrer">{ADMIN_PHONE_DISPLAY}</a>.
           As-salamu alaykum — replies are given with care.
         </p>

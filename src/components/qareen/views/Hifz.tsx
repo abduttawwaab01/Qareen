@@ -101,13 +101,13 @@ export default function Hifz() {
       </div>
 
       {/* due banner */}
-      <Card className="rounded-2xl bg-primary-deep text-primary-foreground border-0">
+      <Card className="qareen-hero qareen-holo rounded-2xl text-white border-0">
         <CardContent className="p-5 flex items-center justify-between gap-3">
           <div>
             <div className="font-medium">{due.length > 0 ? `${due.length} passage${due.length === 1 ? '' : 's'} ready for revision` : 'Nothing due right now'}</div>
-            <div className="text-sm text-primary-foreground/75 mt-0.5">{due.length > 0 ? 'A calm session of recall and gentle rating awaits.' : 'New passages unlock on their schedule.'}</div>
+            <div className="text-sm text-white/80 mt-0.5">{due.length > 0 ? 'A calm session of recall and gentle rating awaits.' : 'New passages unlock on their schedule.'}</div>
           </div>
-          <Button disabled={!due.length} className="bg-gold text-gold-foreground hover:bg-gold/90 shrink-0" onClick={() => navigate('/hifz/session')}>
+          <Button disabled={!due.length} className="qareen-gold-button bg-[var(--gold-solid)] text-white hover:bg-[var(--gold-solid)] shrink-0" onClick={() => navigate('/hifz/session')}>
             {due.length ? 'Begin session' : 'Rest well'}
           </Button>
         </CardContent>

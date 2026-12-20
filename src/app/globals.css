@@ -57,6 +57,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -71,6 +72,7 @@
   --color-card: var(--card);
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
+  --color-gold-solid: var(--gold-solid);
   --color-primary-deep: var(--primary-deep);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -88,14 +90,16 @@
   --card-foreground: oklch(0.19 0.012 160);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.19 0.012 160);
-  /* Emerald green #046A38 */
+  /* Emerald green #046A38 — white text keeps every solid badge legible */
   --primary: oklch(0.46 0.104 161);
-  --primary-foreground: oklch(0.985 0.005 95);
+  --primary-foreground: #ffffff;
   /* Deep forest green #064E3B */
   --primary-deep: oklch(0.375 0.08 166);
-  /* Muted Islamic gold #C8A45D */
+  /* Muted Islamic gold #C8A45D; solid gold uses a deeper shade for white text */
   --gold: oklch(0.72 0.082 84);
-  --gold-foreground: oklch(0.25 0.04 84);
+  --gold-foreground: oklch(0.28 0.04 84);
+  --gold-solid: oklch(0.54 0.11 76);
+  --destructive-foreground: #ffffff;
   --secondary: oklch(0.955 0.008 120);
   --secondary-foreground: oklch(0.32 0.03 160);
   --muted: oklch(0.955 0.006 120);
@@ -114,7 +118,7 @@
   --sidebar: oklch(0.965 0.007 105);
   --sidebar-foreground: oklch(0.19 0.012 160);
   --sidebar-primary: oklch(0.46 0.104 161);
-  --sidebar-primary-foreground: oklch(0.985 0.005 95);
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: oklch(0.945 0.02 150);
   --sidebar-accent-foreground: oklch(0.32 0.06 160);
   --sidebar-border: oklch(0.9 0.008 110);
@@ -129,12 +133,14 @@
   --card-foreground: oklch(0.925 0.01 155);
   --popover: oklch(0.2 0.014 165);
   --popover-foreground: oklch(0.925 0.01 155);
-  /* lighter emerald for dark mode */
-  --primary: oklch(0.6 0.11 158);
-  --primary-foreground: oklch(0.15 0.02 165);
+  /* Emerald stays deep enough for white text in dark mode too */
+  --primary: oklch(0.5 0.105 160);
+  --primary-foreground: #ffffff;
   --primary-deep: oklch(0.3 0.05 166);
   --gold: oklch(0.76 0.08 85);
-  --gold-foreground: oklch(0.2 0.03 85);
+  --gold-foreground: oklch(0.22 0.03 85);
+  --gold-solid: oklch(0.58 0.1 78);
+  --destructive-foreground: #ffffff;
   --secondary: oklch(0.25 0.016 165);
   --secondary-foreground: oklch(0.9 0.01 155);
   --muted: oklch(0.25 0.016 165);
@@ -152,8 +158,8 @@
   --chart-5: oklch(0.6 0.02 165);
   --sidebar: oklch(0.19 0.014 165);
   --sidebar-foreground: oklch(0.925 0.01 155);
-  --sidebar-primary: oklch(0.6 0.11 158);
-  --sidebar-primary-foreground: oklch(0.15 0.02 165);
+  --sidebar-primary: oklch(0.5 0.105 160);
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: oklch(0.28 0.03 165);
   --sidebar-accent-foreground: oklch(0.9 0.02 155);
   --sidebar-border: oklch(0.3 0.015 165);
@@ -166,9 +172,27 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(1100px 520px at 8% -12%, color-mix(in oklch, var(--primary) 7%, transparent), transparent 60%),
+      radial-gradient(900px 460px at 100% -8%, color-mix(in oklch, var(--gold) 9%, transparent), transparent 58%);
+    background-attachment: fixed;
   }
   ::selection {
     background: color-mix(in oklch, var(--gold) 35%, transparent);
+  }
+  button,
+  a,
+  [role='button'] {
+    transition-property: color, background-color, border-color, box-shadow, transform, filter, opacity;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  input,
+  textarea,
+  select {
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
@@ -298,39 +322,184 @@
   animation-direction: reverse;
 }
 
-/* Qareen calm motion + holographic accents (respect reduced motion) */
+/* Qareen calm motion + holographic design system (reduced-motion safe) */
 @keyframes qareen-fade-up {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes qareen-shimmer {
   0% { background-position: 0% 50%; }
   100% { background-position: 200% 50%; }
 }
-.qareen-fade-up { animation: qareen-fade-up 220ms ease-out both; }
-.qareen-holo {
-  position: relative;
+@keyframes qareen-aurora {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
-.qareen-holo::before {
+
+.qareen-fade-up { animation: qareen-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.qareen-delay-1 { animation-delay: 60ms; }
+.qareen-delay-2 { animation-delay: 120ms; }
+.qareen-delay-3 { animation-delay: 180ms; }
+
+/* Iridescent hairline used on hero panels, dialogs and primary CTAs. */
+.qareen-holo { position: relative; isolation: isolate; }
+.qareen-holo::after {
   content: "";
   position: absolute;
   inset: -1px;
+  z-index: 1;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(120deg, rgba(4,106,56,.35), rgba(212,175,55,.35), rgba(4,106,56,.15));
+  background: linear-gradient(
+    115deg,
+    color-mix(in oklch, var(--primary) 55%, transparent),
+    color-mix(in oklch, var(--gold) 70%, transparent),
+    color-mix(in oklch, #6fb6ff 55%, transparent),
+    color-mix(in oklch, var(--primary) 35%, transparent)
+  );
+  background-size: 220% 100%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-}
-.qareen-sheen {
-  background-image: linear-gradient(110deg, rgba(4,106,56,0.06), rgba(212,175,55,0.10), rgba(4,106,56,0.06));
-  background-size: 200% 100%;
+  opacity: 0.75;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .qareen-sheen { animation: qareen-shimmer 8s linear infinite; }
+  .qareen-holo::after { animation: qareen-aurora 9s ease-in-out infinite; }
 }
+
+/* Animated sheen for quiet surfaces — never overrides text colour. */
+.qareen-sheen {
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in oklch, var(--primary) 4%, transparent),
+    color-mix(in oklch, var(--gold) 9%, transparent),
+    color-mix(in oklch, var(--primary) 4%, transparent)
+  );
+  background-size: 220% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qareen-sheen { animation: qareen-shimmer 10s linear infinite; }
+}
+
+/* Glassy card surface with a soft holographic wash. */
+.qareen-surface {
+  background-color: color-mix(in oklch, var(--card) 94%, var(--primary) 6%);
+  background-image:
+    radial-gradient(110% 80% at 0% 0%, color-mix(in oklch, var(--gold) 8%, transparent), transparent 55%),
+    radial-gradient(90% 70% at 100% 100%, color-mix(in oklch, var(--primary) 8%, transparent), transparent 58%);
+  border-color: color-mix(in oklch, var(--border) 78%, var(--primary) 22%);
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 6%, transparent),
+    0 18px 40px -30px color-mix(in oklch, var(--primary) 65%, transparent);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease, border-color 240ms ease;
+}
+.qareen-surface:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklch, var(--gold) 45%, var(--border));
+  box-shadow: 0 2px 4px color-mix(in oklch, var(--foreground) 7%, transparent),
+    0 24px 48px -28px color-mix(in oklch, var(--primary) 70%, transparent);
+}
+
+/* Solid emerald controls: always white text, with a living gradient. */
+.qareen-button {
+  color: var(--primary-foreground);
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in oklch, var(--primary-deep) 70%, var(--primary)),
+    var(--primary),
+    color-mix(in oklch, var(--primary) 78%, var(--gold))
+  );
+  background-size: 220% 100%;
+  box-shadow: 0 6px 18px -10px color-mix(in oklch, var(--primary) 75%, transparent);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease,
+    filter 220ms ease, background-position 320ms ease;
+}
+.qareen-button:hover {
+  background-position: 100% 50%;
+  transform: translateY(-1px);
+  filter: saturate(1.08) brightness(1.03);
+  box-shadow: 0 12px 26px -12px color-mix(in oklch, var(--primary) 85%, transparent);
+}
+.qareen-button:active { transform: translateY(0) scale(0.985); }
+
+/* Solid gold controls: deeper gold so white text stays readable. */
+.qareen-gold-button {
+  color: #ffffff;
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in oklch, var(--gold-solid) 85%, var(--primary-deep)),
+    var(--gold-solid),
+    color-mix(in oklch, var(--gold-solid) 82%, var(--gold))
+  );
+  background-size: 220% 100%;
+  box-shadow: 0 6px 18px -10px color-mix(in oklch, var(--gold-solid) 70%, transparent);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease,
+    filter 220ms ease, background-position 320ms ease;
+}
+.qareen-gold-button:hover {
+  background-position: 100% 50%;
+  transform: translateY(-1px);
+  filter: saturate(1.06) brightness(1.04);
+  box-shadow: 0 12px 26px -12px color-mix(in oklch, var(--gold-solid) 80%, transparent);
+}
+.qareen-gold-button:active { transform: translateY(0) scale(0.985); }
+
+/* Chips, tabs, nav links and top bar share the same calm motion language. */
+.qareen-chip {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+.qareen-chip:hover { transform: translateY(-1px); }
+
+.qareen-topbar {
+  background-color: color-mix(in oklch, var(--background) 88%, transparent);
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--primary) 8%, transparent),
+    transparent 42%,
+    color-mix(in oklch, var(--gold) 8%, transparent)
+  );
+  border-bottom-color: color-mix(in oklch, var(--primary) 18%, var(--border));
+  box-shadow: 0 8px 24px -24px color-mix(in oklch, var(--primary) 80%, transparent);
+}
+
+.qareen-nav-link { position: relative; overflow: hidden; }
+.qareen-nav-link::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, var(--primary), var(--gold));
+  transform: scaleY(0);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qareen-nav-link[aria-current='page']::before,
+.qareen-nav-link:hover::before { transform: scaleY(1); }
+.qareen-nav-link[aria-current='page'] {
+  color: var(--primary);
+  background-color: color-mix(in oklch, var(--accent) 70%, transparent);
+}
+
+.qareen-hero {
+  background-color: var(--primary-deep);
+  background-image:
+    radial-gradient(80% 120% at 12% 0%, color-mix(in oklch, var(--primary) 75%, transparent), transparent 62%),
+    radial-gradient(70% 110% at 100% 100%, color-mix(in oklch, var(--gold) 28%, transparent), transparent 58%),
+    linear-gradient(115deg, color-mix(in oklch, var(--primary-deep) 92%, var(--primary)), var(--primary-deep));
+  background-size: 160% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qareen-hero { animation: qareen-aurora 14s ease-in-out infinite; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .qareen-fade-up { animation: none; }
-  .qareen-sheen { animation: none; }
+  .qareen-fade-up,
+  .qareen-sheen,
+  .qareen-hero { animation: none; }
+  .qareen-holo::after { animation: none; }
 }

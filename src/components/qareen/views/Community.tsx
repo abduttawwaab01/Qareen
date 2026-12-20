@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
 import { useRouter } from '../router'
-import { ADMIN_NAME, ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import { takePendingRecitation, takePendingVerse, type PendingVerse } from '../pendingShare'
 import { hrefFor } from '../router'
 import { SponsoredCard } from '../SponsoredCard'
@@ -256,15 +256,15 @@ function AdabCard({ maxHours, contactEmail }: { maxHours: number; contactEmail: 
             <li>Protect privacy: phone numbers, emails, and links other than public video URLs are rejected automatically — never share others&apos; information.</li>
             <li>When correcting a recitation, be brief, kind, and encouraging — a private message is often more respectful than a public one.</li>
             <li>For video recitations, please observe modesty in dress and framing; audio-only is the safest choice in mixed company. The admin may remove what is inappropriate.</li>
-            <li>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you. Need longer? Contact the super admin at {contactEmail}.</li>
+            <li>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you. Need longer? Contact the admin.</li>
           </ul>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Need an update to last longer than {maxHours} hours? Contact the admin, <span className="font-medium text-foreground">{ADMIN_NAME}</span>, on WhatsApp{' '}
+          Need an update to last longer than {maxHours} hours? Contact the admin on WhatsApp{' '}
           <a className="text-primary underline underline-offset-2" href={adminWhatsAppUrl('a longer-lasting community update')} target="_blank" rel="noreferrer">
             {ADMIN_PHONE_DISPLAY}
-          </a>
-          .
+          </a>.
+
         </p>
       </CardContent>
     </Card>

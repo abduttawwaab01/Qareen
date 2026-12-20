@@ -204,7 +204,7 @@ function ClassesPanel({ classes, refetch }: { classes: LiveClass[]; refetch: () 
 }
 
 function RequestsPanel({ requests, refetch }: { requests: Quota[]; refetch: () => void }) {
-  if (!requests.length) return <EmptyState title="No upgrade requests" hint="Members contact the super admin here for extra uploads or longer posts." />
+  if (!requests.length) return <EmptyState title="No upgrade requests" hint="Members can request extra uploads or longer posts here." />
   return <div className="space-y-2">{requests.map((r) => (
     <Card key={r.id} className="rounded-2xl"><CardContent className="p-4 space-y-2">
       <div className="flex items-center justify-between text-sm"><div className="font-medium">{r.user.name || r.user.email}</div><Badge variant="outline">{r.status}</Badge></div>
