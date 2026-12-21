@@ -30,7 +30,7 @@ export default function PlayerDock() {
   const pct = p.duration ? (p.position / p.duration) * 100 : 0
 
   return (
-    <div className="fixed left-0 right-0 z-40 pointer-events-none" style={{ bottom: 'calc(4.25rem + env(safe-area-inset-bottom, 0px))' }}>
+    <div className="fixed left-0 right-0 z-40 pointer-events-none bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:bottom-4">
       <div className="mx-auto max-w-2xl px-3">
         <div className="pointer-events-auto rounded-2xl border bg-card/95 backdrop-blur shadow-lg">
           {/* progress hairline */}
@@ -48,11 +48,13 @@ export default function PlayerDock() {
                 {p.reciterName}
                 {p.repeatMode === 'ayah' && p.ayahRepeatTarget > 1 ? ` · repeating ${p.ayahRepeatLeft}/${p.ayahRepeatTarget}` : ''}
                 {p.sleepUntil ? ' · sleep timer on' : ''}
+                {p.notice ? ` · ${p.notice}` : ''}
               </div>
             </div>
             <div className="flex items-center gap-0.5 shrink-0">
               <Button size="icon" variant="ghost" className="h-9 w-9" onClick={p.prev} aria-label="Previous ayah">⏮</Button>
               <Button size="icon" variant="ghost" className="h-9 w-9" onClick={p.next} aria-label="Next ayah">⏭</Button>
+              <Button size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-foreground" onClick={() => p.stop()} aria-label="Stop and close player" title="Close player">✕</Button>
               <Sheet open={expanded} onOpenChange={setExpanded}>
                 <SheetTrigger asChild>
                   <Button size="icon" variant="ghost" className="h-9 w-9" aria-label="Player settings">⋯</Button>
@@ -74,8 +76,12 @@ export default function PlayerDock() {
                         }}
                       >
                         <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent className="max-h-60">
-                          {reciters.map((r) => <SelectItem key={r.id} value={r.id}>{r.name} · {r.style}</SelectItem>)}
+                        <SelectContent className="max-h-72">
+                          {reciters.map((r) => (
+                            <SelectItem key={r.id} value={r.id}>
+                              {r.name} · {r.style || 'Murattal'}{r.source && r.source !== 'everyayah' ? ` · ${r.source}` : ''}{r.level === 'surah' ? ' (surah audio)' : ''}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -106,7 +112,7 @@ export default function PlayerDock() {
                       </div>
                     </div>
                     <p className="text-[10px] text-muted-foreground">
-                      Audio streamed from everyayah.com · attribution preserved per reciter.
+                      Audio is streamed from EveryAyah, QuranCentral, and MP3Quran. Attribution is preserved per reciter. Surah-level sources play full-surah audio (no per-ayah sync).
                     </p>
                   </div>
                 </SheetContent>

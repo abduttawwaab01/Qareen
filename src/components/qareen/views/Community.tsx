@@ -59,11 +59,11 @@ export type VerseMeta = {
   translation?: string
 }
 
-type FeedData = { posts: FeedPost[]; maxHoursUser: number; maxUploadMb: number; maxActiveUploads: number; embedsEnabled: boolean; superAdminEmail: string; admin: boolean; viewerSignedIn?: boolean }
+type FeedData = { posts: FeedPost[]; maxHoursUser: number | null; maxUploadMb: number | null; maxActiveUploads: number | null; embedsEnabled: boolean; superAdminEmail: string; admin: boolean; superAdmin?: boolean; viewerSignedIn?: boolean }
 type LeaderRow = { rank: number; id: string; name: string; role: string; xp: number; streak: number; ayatCovered: number; stablePassages: number }
 type CommentRow = { id: string; body: string; kind: 'comment' | 'correction'; createdAt: string; author: string; authorRole: string; authorIsSuperAdmin?: boolean; authorTeacherStatus?: string; authorMemberTier?: string; authorId: string; mine: boolean }
 type CommentsData = { comments: CommentRow[]; canComment: boolean; allowFeedback: string; viewerSignedIn?: boolean }
-type DraftMedia = { blob: Blob; kind: 'audio' | 'video'; mimeType: string; source: string }
+type DraftMedia = { blob: Blob; kind: 'audio' | 'video' | 'image'; mimeType: string; source: string }
 
 const KIND_LABEL: Record<string, string> = {
   post: 'Reflection',
@@ -178,6 +178,7 @@ export default function Community() {
 
       <AdabCard
         maxHours={feed.data?.maxHoursUser ?? 72}
+        unlimited={feed.data?.maxHoursUser === null}
         contactEmail={feed.data?.superAdminEmail ?? 'admin@skoolar.org'}
       />
 
@@ -201,11 +202,12 @@ export default function Community() {
           <SponsoredCard placement="FEED" />
           <Composer
             onPosted={() => feed.refetch()}
-            admin={user.role === 'ADMIN'}
+            admin={user.role === 'ADMIN' || !!user.isSuperAdmin}
+            superAdmin={!!user.isSuperAdmin}
             myRole={user.role}
-            maxHours={feed.data?.maxHoursUser ?? 72}
-            maxUploadMb={feed.data?.maxUploadMb ?? 15}
-            maxActiveUploads={feed.data?.maxActiveUploads ?? 1}
+            maxHours={feed.data?.maxHoursUser ?? (feed.data?.superAdmin ? 876000 : 72)}
+            maxUploadMb={feed.data?.maxUploadMb ?? (feed.data?.superAdmin ? 102400 : 15)}
+            maxActiveUploads={feed.data?.maxActiveUploads ?? (feed.data?.superAdmin ? 999999 : 1)}
             embedsEnabled={feed.data?.embedsEnabled ?? true}
             contactEmail={feed.data?.superAdminEmail ?? 'admin@skoolar.org'}
           />
@@ -239,7 +241,7 @@ export default function Community() {
 
 // ─────────── adab & admin contact ───────────
 
-function AdabCard({ maxHours, contactEmail }: { maxHours: number; contactEmail: string }) {
+function AdabCard({ maxHours, contactEmail, unlimited }: { maxHours: number; contactEmail: string; unlimited?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <Card className="rounded-2xl border-gold/30">
@@ -256,15 +258,14 @@ function AdabCard({ maxHours, contactEmail }: { maxHours: number; contactEmail: 
             <li>Protect privacy: phone numbers, emails, and links other than public video URLs are rejected automatically — never share others&apos; information.</li>
             <li>When correcting a recitation, be brief, kind, and encouraging — a private message is often more respectful than a public one.</li>
             <li>For video recitations, please observe modesty in dress and framing; audio-only is the safest choice in mixed company. The admin may remove what is inappropriate.</li>
-            <li>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you. Need longer? Contact the admin.</li>
+            <li>{unlimited ? 'As super admin, you can set any duration from this portal (platform limits may still apply).' : <>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you. Need longer? Contact the admin.</>}</li>
           </ul>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Need an update to last longer than {maxHours} hours? Contact the admin on WhatsApp{' '}
+          {unlimited ? 'Super admin controls are available in Control Center.' : <>Need an update to last longer than {maxHours} hours? Contact the admin on WhatsApp{' '}
           <a className="text-primary underline underline-offset-2" href={adminWhatsAppUrl('a longer-lasting community update')} target="_blank" rel="noreferrer">
             {ADMIN_PHONE_DISPLAY}
-          </a>.
-
+          </a>.</>}
         </p>
       </CardContent>
     </Card>
@@ -289,9 +290,10 @@ function pickRecorderMime(kind: 'audio' | 'video'): string | undefined {
   return undefined
 }
 
-function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUploads, embedsEnabled, contactEmail }: {
+function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, maxActiveUploads, embedsEnabled, contactEmail }: {
   onPosted: () => void
   admin: boolean
+  superAdmin: boolean
   myRole: string
   maxHours: number
   maxUploadMb: number
@@ -324,10 +326,16 @@ function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUpl
   const [mode, setMode] = useState<'audio' | 'video'>('audio')
   const [recording, setRecording] = useState(false)
   const [recSecs, setRecSecs] = useState(0)
+  const [facing, setFacing] = useState<'user' | 'environment'>('user')
+  const [liveStream, setLiveStream] = useState<MediaStream | null>(null)
   const mrRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
+  const accumulatedRef = useRef<Blob[]>([])
+  const switchingRef = useRef(false)
+  const finalStopRef = useRef(false)
   const timerRef = useRef<number | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const previewRef = useRef<HTMLVideoElement | null>(null)
 
   // accept a take shared from the Recitation studio
   useEffect(() => {
@@ -360,27 +368,74 @@ function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUpl
     return pickRecorderMime(kind)
   }
 
-  async function startRecording(m: 'audio' | 'video') {
+  useEffect(() => {
+    const v = previewRef.current
+    if (v && liveStream) {
+      v.srcObject = liveStream
+      void v.play().catch(() => {})
+    }
+    return () => { if (v) v.srcObject = null }
+  }, [liveStream])
+
+  useEffect(() => {
+    return () => {
+      try { mrRef.current?.stop() } catch { /* ignore */ }
+      setLiveStream((s) => { s?.getTracks().forEach((t) => t.stop()); return null })
+    }
+  }, [])
+
+  async function startRecording(m: 'audio' | 'video', chosenFacing: 'user' | 'environment' = facing) {
     setMode(m)
     try {
       const stream = await navigator.mediaDevices.getUserMedia(
-        m === 'video' ? { audio: true, video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } } : { audio: true },
+        m === 'video' ? { audio: true, video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: { ideal: chosenFacing } } } : { audio: true },
       )
+      setLiveStream(stream)
       chunksRef.current = []
+      accumulatedRef.current = []
+      finalStopRef.current = false
+      switchingRef.current = false
       const mimeType = pickMimeType(m)
       const mr = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
       mr.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunksRef.current.push(e.data)
       }
-      mr.onstop = () => {
-        const type = mr.mimeType || (m === 'video' ? 'video/webm' : 'audio/webm')
-        const blob = new Blob(chunksRef.current, { type })
+      const handleStop = () => {
+        const activeMr = mrRef.current
+        const type = activeMr?.mimeType || mimeType || (m === 'video' ? 'video/webm' : 'audio/webm')
+        // if switching cameras, stash this segment and start a new recorder on the new stream
+        if (switchingRef.current) {
+          switchingRef.current = false
+          if (chunksRef.current.length) accumulatedRef.current.push(new Blob(chunksRef.current, { type }))
+          chunksRef.current = []
+          const oldStream = activeMr?.stream
+          oldStream?.getTracks().forEach((t) => t.stop())
+          const nextStream = (activeMr as unknown as { __nextStream?: MediaStream } | null)?.__nextStream
+          if (nextStream) {
+            setLiveStream(nextStream)
+            const nextMr = new MediaRecorder(nextStream, mimeType ? { mimeType } : undefined)
+            nextMr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data) }
+            nextMr.onstop = handleStop
+            mrRef.current = nextMr
+            try { nextMr.start(250) } catch { /* ignore */ }
+          } else {
+            setLiveStream(null)
+            setRecording(false)
+          }
+          return
+        }
+        const all = [...accumulatedRef.current, ...(chunksRef.current.length ? [new Blob(chunksRef.current, { type })] : [])]
+        const blob = new Blob(all, { type })
         if (blob.size > 0) {
           setMedia({ blob, kind: m, mimeType: type, source: 'recording' })
           if (kind === 'post' || kind === 'milestone' || kind === 'intro') setKind('recitation')
         }
-        stream.getTracks().forEach((t) => t.stop())
+        activeMr?.stream?.getTracks().forEach((t) => t.stop())
+        setLiveStream(null)
+        accumulatedRef.current = []
+        chunksRef.current = []
       }
+      mr.onstop = handleStop
       mrRef.current = mr
       setRecSecs(0)
       mr.start(250)
@@ -391,6 +446,8 @@ function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUpl
   }
 
   function stopRecording() {
+    finalStopRef.current = true
+    switchingRef.current = false
     try {
       mrRef.current?.stop()
     } catch {
@@ -399,25 +456,47 @@ function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUpl
     setRecording(false)
   }
 
+  async function switchCamera() {
+    const mr = mrRef.current
+    if (!mr || mr.state === 'inactive') return
+    const next = facing === 'user' ? 'environment' : 'user'
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: { ideal: next } },
+      })
+      switchingRef.current = true
+      ;(mr as unknown as { __nextStream?: MediaStream }).__nextStream = newStream
+      // stop current recorder; onstop will stash chunks and start a new recorder on __nextStream
+      mr.stop()
+      // stop old video/audio tracks after stop schedules; they will be stopped in onstop for old stream
+      // but we need to stop old stream tracks (except we already do in onstop? onstop stops current stream tracks)
+      // onstop as written stops `stream` (the original) which is wrong when switching. adjust by stopping mr.stream.
+      setFacing(next)
+    } catch {
+      toast.error('Could not switch camera on this device')
+    }
+  }
+
   function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
     e.target.value = '' // allow re-choosing the same file later
     if (!f) return
-    const kindMatch = f.type.startsWith('audio/') ? 'audio' : f.type.startsWith('video/') ? 'video' : null
+    const kindMatch = f.type.startsWith('audio/') ? 'audio' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'image' : null
     if (!kindMatch) {
-      toast.error('Please choose an audio or video file')
+      toast.error('Please choose an audio, video, or image file')
       return
     }
-    if (f.size > maxUploadMb * 1024 * 1024) {
+    if (!superAdmin && f.size > maxUploadMb * 1024 * 1024) {
       toast.error(`Attachments are limited to ${maxUploadMb} MB — contact ${contactEmail} for a larger allowance`)
       return
     }
-    setMedia({ blob: f, kind: kindMatch, mimeType: f.type, source: 'upload' })
+    setMedia({ blob: f, kind: kindMatch, mimeType: f.type || (kindMatch === 'image' ? 'image/jpeg' : kindMatch === 'video' ? 'video/mp4' : 'audio/mpeg'), source: 'upload' })
     if (kind === 'post' || kind === 'milestone' || kind === 'intro') setKind('recitation')
   }
 
   async function post() {
-    if (!body.trim() && !embedUrl.trim()) return
+    if (!body.trim() && !embedUrl.trim() && !media) return
     setBusy(true)
     try {
       const fd = new FormData()
@@ -426,7 +505,11 @@ function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUpl
       fd.append('allowFeedback', allowFeedback)
       if (hours !== undefined && Number.isFinite(hours)) fd.append('hours', String(hours))
       if (verse) fd.append('meta', JSON.stringify({ verse })); else fd.append('meta', JSON.stringify({}))
-      if (media) fd.append('media', media.blob, media.kind === 'video' ? 'recitation.webm' : 'recitation.webm')
+      if (media) {
+        const ext = (media.mimeType.split('/')[1] || (media.kind === 'video' ? 'webm' : media.kind === 'image' ? 'jpg' : 'webm')).replace(/[^a-z0-9]/gi, '').slice(0, 10) || 'bin'
+        const name = media.source === 'upload' && (media.blob as File).name ? (media.blob as File).name : `recitation.${ext}`
+        fd.append('media', media.blob, name)
+      }
       if (embedUrl.trim()) fd.append('embedUrl', embedUrl.trim())
       const res = await fetch('/api/community/posts', { method: 'POST', body: fd, credentials: 'same-origin' })
       const out = await res.json().catch(() => ({}) as { ok?: boolean; error?: string })
@@ -495,26 +578,44 @@ function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUpl
         <div className="rounded-xl border bg-muted/30 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {recording ? (
-              <Button size="sm" variant="destructive" onClick={stopRecording}>■ Stop ({recordingLabel})</Button>
+              <>
+                <Button size="sm" variant="destructive" onClick={stopRecording}>■ Stop ({recordingLabel})</Button>
+                {mode === 'video' && (
+                  <Button size="sm" variant="outline" onClick={() => void switchCamera()}>
+                    Switch camera ({facing === 'user' ? 'front' : 'rear'})
+                  </Button>
+                )}
+              </>
             ) : (
               <>
                 <Button size="sm" variant="outline" onClick={() => startRecording('audio')}>🎙 Record audio</Button>
-                <Button size="sm" variant="outline" onClick={() => startRecording('video')}>🎥 Record video</Button>
+                <Button size="sm" variant="outline" onClick={() => startRecording('video', facing)}>🎥 Record video</Button>
+                <Button size="sm" variant="ghost" onClick={() => setFacing((f) => f === 'user' ? 'environment' : 'user')} aria-label="Switch camera">
+                  {facing === 'user' ? 'Front camera' : 'Rear camera'}
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}>📎 Upload file</Button>
               </>
             )}
-            <input ref={fileRef} type="file" accept="audio/*,video/*" className="hidden" onChange={onFileChosen} aria-label="Upload a recitation file" />
+            <input ref={fileRef} type="file" accept="audio/*,video/*,image/*" className="hidden" onChange={onFileChosen} aria-label="Upload a media file" />
             {media && !recording && (
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setMedia(null)}>Remove</Button>
             )}
           </div>
           {recording && (
-            <p className="text-xs text-destructive">Recording {mode === 'video' ? 'video' : 'audio'}… recite now, then stop. Keep it short and heartfelt.</p>
+            <div className="space-y-2">
+              {mode === 'video' ? (
+                <video ref={previewRef} autoPlay muted playsInline className="w-full max-h-64 rounded-xl bg-black object-contain" />
+              ) : null}
+              <p className="text-xs text-destructive">Recording {mode === 'video' ? 'video' : 'audio'}… {mode === 'video' ? 'check your frame, then recite. ' : ''}Keep it short and heartfelt.</p>
+            </div>
           )}
           {media && !recording && (
             <div className="space-y-1.5">
               {media.kind === 'audio' ? (
                 <audio controls src={URL.createObjectURL(media.blob)} className="w-full h-9" />
+              ) : media.kind === 'image' ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={URL.createObjectURL(media.blob)} alt="Selected upload" className="w-full max-h-56 rounded-lg object-contain bg-black/5" />
               ) : (
                 <video controls src={URL.createObjectURL(media.blob)} className="w-full max-h-56 rounded-lg bg-black/5" />
               )}
@@ -577,9 +678,12 @@ function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUpl
           <span className={`text-[11px] ${remaining < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
             {remaining < 0 ? `${-remaining} over the limit` : `${remaining} characters left`}
           </span>
-          <Button size="sm" disabled={busy || (!body.trim() && !embedUrl.trim()) || remaining < 0} onClick={post}>
-            {busy ? 'Sharing…' : 'Share'}
-          </Button>
+          <div className="flex items-center gap-2">
+            {busy && media && <span className="text-[10px] text-muted-foreground animate-pulse">Uploading {media.kind}…</span>}
+            <Button size="sm" disabled={busy || (!body.trim() && !embedUrl.trim() && !media) || remaining < 0} onClick={post}>
+              {busy ? (media ? 'Uploading & sharing…' : 'Sharing…') : 'Share'}
+            </Button>
+          </div>
         </div>
         <p className="text-[10px] text-muted-foreground">
           {myRole === 'TEACHER' || myRole === 'ADMIN'

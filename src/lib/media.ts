@@ -1,7 +1,7 @@
 // Qareen — media storage.
 // Production (Vercel): Vercel Blob. Development fallback: local disk under db/media.
 // Media is always served through authenticated API routes (never public-static).
-import { del, put } from "@vercel/blob"
+import { del, get, put } from "@vercel/blob"
 import { promises as fs } from "fs"
 import path from "path"
 import crypto from "crypto"
@@ -26,22 +26,30 @@ const EXT_FOR: Record<string, string> = {
 }
 
 export const ACCEPTED_MIME_HINT =
-  "audio/webm, audio/mp4, audio/mpeg, audio/ogg, audio/wav, video/webm, video/mp4, image/jpeg, image/png, image/webp"
+  "audio/*, video/*, image/*"
 
 export type MediaKind = "audio" | "video" | "image"
+
+function safeExtFromMime(mime: string): string | null {
+  const bare = (mime || "").split(";")[0].trim().toLowerCase()
+  if (EXT_FOR[bare]) return EXT_FOR[bare]
+  const subtype = bare.split("/")[1] || ""
+  // keep only safe filename chars from subtype (e.g. x-m4a, mp4, quicktime)
+  const clean = subtype.replace(/[^a-z0-9]/g, "").slice(0, 10)
+  return clean || null
+}
 
 export function mediaKindFor(mime: string): MediaKind | null {
   if (!mime) return null
   const bare = mime.split(";")[0].trim().toLowerCase()
-  if (bare.startsWith("image/") && EXT_FOR[bare]) return "image"
-  if (bare.startsWith("audio/") && EXT_FOR[bare]) return "audio"
-  if (bare.startsWith("video/") && EXT_FOR[bare]) return "video"
+  if (bare.startsWith("image/")) return "image"
+  if (bare.startsWith("audio/")) return "audio"
+  if (bare.startsWith("video/")) return "video"
   return null
 }
 
 export function mediaExtFor(mime: string): string | null {
-  const bare = (mime || "").split(";")[0].trim().toLowerCase()
-  return EXT_FOR[bare] ?? null
+  return safeExtFromMime(mime)
 }
 
 function isBlobUrl(value: string): boolean {
@@ -62,8 +70,10 @@ export async function saveMediaFile(buf: Buffer, mime: string): Promise<string> 
   const name = `${Date.now().toString(36)}-${crypto.randomBytes(8).toString("hex")}.${ext}`
 
   if (process.env.BLOB_READ_WRITE_TOKEN) {
+    // Use private access: this app proxies media through authenticated API routes.
+    // Public access fails on Vercel Blob stores configured as private.
     const blob = await put(`qareen/media/${name}`, buf, {
-      access: "public",
+      access: "private",
       contentType: mime || "application/octet-stream",
       addRandomSuffix: false,
     })
@@ -156,11 +166,12 @@ export async function readMediaResponse(
 
     if (isBlobUrl(storagePath)) {
       // Proxy through the API so auth/visibility checks remain authoritative.
+      // Private Blob stores require the SDK's authenticated `get`, not a plain fetch.
       const headers: Record<string, string> = {}
       const range = req.headers.get("range")
       if (range) headers.range = range
-      const upstream = await fetch(storagePath, { headers, cache: "no-store" })
-      if (!upstream.ok && upstream.status !== 206) return null
+      const upstream = await get(storagePath, { access: "private", headers, useCache: false })
+      if (!upstream) return null
       const out: Record<string, string> = {
         "Content-Type": upstream.headers.get("content-type") || mimeType,
         "Accept-Ranges": "bytes",
@@ -170,7 +181,7 @@ export async function readMediaResponse(
       const cr = upstream.headers.get("content-range")
       if (len) out["Content-Length"] = len
       if (cr) out["Content-Range"] = cr
-      return new Response(upstream.body, { status: upstream.status, headers: out })
+      return new Response(upstream.stream, { status: upstream.headers.get("content-range") ? 206 : 200, headers: out })
     }
 
     return await localFileResponse(storagePath, mimeType, req, cacheControl)

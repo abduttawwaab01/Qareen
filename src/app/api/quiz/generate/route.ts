@@ -12,7 +12,8 @@ export async function POST(req: NextRequest) {
     const body = await readJson<{ kind: string; scope?: string; difficulty?: string; count?: number }>(req)
     const kind = KINDS.includes(body.kind) ? body.kind : "mixed"
     const difficulty = ["beginner", "intermediate", "advanced"].includes(body.difficulty ?? "") ? body.difficulty! : "beginner"
-    let count = Math.max(3, Math.min(15, Number(body.count) || 8))
+    const requestedCount = Math.max(3, Math.min(15, Number(body.count) || 8))
+    let count = requestedCount
     if (guest) count = Math.min(count, 5) // guest sample limit
     const scope = body.scope ?? "all"
 
@@ -30,7 +31,8 @@ export async function POST(req: NextRequest) {
       guest,
     })
     if (!questions.length) return ok({ questions: [], kind, difficulty, count: 0, note: "Not enough verified material in this scope for this exercise type — try a wider scope.", guest })
-    return ok({ questions, kind, difficulty, count: questions.length, guest })
+    const note = guest && requestedCount > count ? `Guest quizzes are limited to ${count} questions. Sign in for the full quiz.` : undefined
+    return ok({ questions, kind, difficulty, count: questions.length, guest, note })
   } catch (err) {
     return handleError(err)
   }

@@ -48,14 +48,15 @@ const KINDS = [
   { key: 'dailyReview', label: 'Daily review challenge', desc: 'From your own hifz passages' },
 ]
 
-export default function Quiz({ initialType }: { initialType?: string }) {
+export default function Quiz({ initialType, initialScope, initialAyah }: { initialType?: string; initialScope?: string; initialAyah?: string }) {
   const { user } = useSession()
   const { navigate } = useRouter()
-  const [config, setConfig] = useState<{ kind: string; scope: string; difficulty: string; count: number }>({
+  const [config, setConfig] = useState<{ kind: string; scope: string; difficulty: string; count: number; ayah?: number }>({
     kind: initialType ?? 'mixed',
-    scope: 'all',
+    scope: initialScope ?? 'all',
     difficulty: 'beginner',
     count: 8,
+    ...(initialAyah ? { ayah: Number(initialAyah) } : {}),
   })
   const [session, setSession] = useState<GenResponse | null>(null)
   const [starting, setStarting] = useState(false)
@@ -77,6 +78,7 @@ export default function Quiz({ initialType }: { initialType?: string }) {
           toast(res.note ?? 'Not enough material in this scope — try a wider scope.')
         } else {
           setSession(res)
+          if (res.note) toast(res.note)
         }
       })
       .catch((e) => {
@@ -329,14 +331,14 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
 
           {isArrange && (
             <>
-              <div className="min-h-14 rounded-xl border border-dashed p-2 flex flex-wrap gap-1.5" aria-label="Your arrangement">
+              <div className="min-h-14 rounded-xl border border-dashed p-2 flex flex-wrap gap-1.5" dir="rtl" aria-label="Your arrangement">
                 {built.map((ci, pos) => (
                   <button key={pos} disabled={!!answered} onClick={() => setBuilt(built.filter((_, k) => k !== pos))} className="rounded-lg bg-accent px-2.5 py-1.5">
                     <span dir="rtl" className="quran-text font-scheherazade">{q.choices[ci]}</span>
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5" dir="rtl">
                 {q.choices.map((c, i) => (
                   <button key={i} disabled={!!answered || built.includes(i)} onClick={() => setBuilt([...built, i])} className="rounded-lg border px-2.5 py-1.5 hover:bg-muted disabled:opacity-30">
                     <span dir="rtl" className="quran-text font-scheherazade">{c}</span>
@@ -360,7 +362,7 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
               {!answered.correct && (
                 <div className="rounded-xl bg-muted/60 p-3 text-sm">
                   {isArrange ? (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-1.5" dir="rtl">
                       {q.correctOrder!.map((ci) => (
                         <span key={ci} className="rounded-lg bg-background px-2 py-1">
                           <span dir="rtl" className="quran-text font-scheherazade">{q.choices[ci]}</span>

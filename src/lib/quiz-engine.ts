@@ -61,11 +61,21 @@ async function poolFor(opts: GenerateOptions): Promise<Candidate[]> {
   const maxWords = difficultyMaxWords(opts.difficulty)
   list = list.filter((c) => c.words.length > 0 && c.words.length <= maxWords)
   if (opts.difficulty === "beginner") {
-    list = list.filter((c) => c.surahId >= 78 || c.words.length <= 12)
+    // for explicit scope requests, keep scope but still prefer shorter ayat
+    const scoped = opts.scope.startsWith("surah:") || opts.scope.startsWith("juz:")
+    if (!scoped) list = list.filter((c) => c.surahId >= 78 || c.words.length <= 12)
   }
   if (opts.guest) {
-    const extra = GUEST_EXTRA.map(([s, a]) => corpus.filter((c) => c.surahId === s && c.ayahNumber === a)).flat()
-    list = [...GUEST_SURAH_POOL.flatMap((s) => corpus.filter((c) => c.surahId === s)), ...extra].map(toCandidate)
+    const scoped = opts.scope.startsWith("surah:") || opts.scope.startsWith("juz:")
+    if (!scoped) {
+      // broad guest quiz: use a friendly default pool
+      const extra = GUEST_EXTRA.map(([s, a]) => corpus.filter((c) => c.surahId === s && c.ayahNumber === a)).flat()
+      list = [...GUEST_SURAH_POOL.flatMap((s) => corpus.filter((c) => c.surahId === s)), ...extra].map(toCandidate)
+      // re-apply difficulty cap for the default pool
+      list = list.filter((c) => c.words.length > 0 && c.words.length <= maxWords)
+      if (opts.difficulty === "beginner") list = list.filter((c) => c.surahId >= 78 || c.words.length <= 12)
+    }
+    // scoped guest quiz: honor the requested scope (bugfix: do not override with default pool)
   }
   return list
 }

@@ -65,9 +65,10 @@ export function Teacher() {
   const allowed = ['TEACHER', 'ADMIN'].includes(user.role)
   if (!allowed) {
     return (
-      <div className="p-6 max-w-xl mx-auto space-y-3 text-center">
+      <div className="p-6 max-w-3xl mx-auto space-y-3">
         <EmptyState icon="🎓" title="Teacher dashboard" hint="Your account role is Learner. Create a teacher account to manage classrooms, or open My classes to join one with an invite code." />
         <JoinClass />
+        <TeacherDirectory />
       </div>
     )
   }
@@ -113,6 +114,7 @@ export function Teacher() {
         ))
       )}
       <JoinClass />
+      <TeacherDirectory />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-sm rounded-2xl">
@@ -476,6 +478,7 @@ export function StudentClasses() {
 
       {classes.length > 0 && <JoinClass />}
       {classes.length === 0 && <JoinClass />}
+      <TeacherDirectory compact />
 
       {mySubs.length > 0 && (
         <Card className="rounded-2xl">
@@ -818,5 +821,67 @@ export function ParentDashboard() {
         ))
       )}
     </div>
+  )
+}
+
+type TeacherDirItem = {
+  id: string; name: string; bio: string; credentials: string; memberTier: string; joinedAt: string
+  stats: { posts: number; likesReceived: number; commentsReceived: number; classes: number; assignments: number }
+  reliabilityScore: number; rating: number
+}
+
+export function TeacherDirectory({ compact = false }: { compact?: boolean }) {
+  const { data, loading, error } = useApiData<{ teachers: TeacherDirItem[] }>('/teachers')
+  const [q, setQ] = useState('')
+  const teachers = (data?.teachers || []).filter((t) => !q || t.name.toLowerCase().includes(q.toLowerCase()) || t.bio.toLowerCase().includes(q.toLowerCase()) || t.credentials.toLowerCase().includes(q.toLowerCase()))
+  return (
+    <Card className="rounded-2xl">
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <div className="text-sm font-medium">🎓 Find an approved teacher</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Browse verified/approved teachers. Ways to approach a teacher: view their profile and credentials, join their class with an invite code, attend their live class, or engage respectfully on their community posts/comments.
+            </p>
+          </div>
+          <Badge variant="outline" className="text-[10px]">{teachers.length} teacher{teachers.length === 1 ? '' : 's'}</Badge>
+        </div>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, bio, or credentials" aria-label="Search teachers" />
+        {loading && <Spinner />}
+        {error && <div className="text-xs text-destructive">{error}</div>}
+        {!loading && !teachers.length && <EmptyState title="No approved teachers found" hint="When admins approve teacher accounts, they will appear here." />}
+        <div className={cn('grid gap-3', compact ? '' : 'sm:grid-cols-2')}>
+          {teachers.slice(0, compact ? 4 : 20).map((t) => (
+            <div key={t.id} className="rounded-xl border p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-medium text-sm flex items-center gap-2 flex-wrap">
+                    {t.name}
+                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[9px]">Approved teacher</Badge>
+                    {t.memberTier === 'UPGRADED' && <Badge className="bg-sky-100 text-sky-800 border-sky-200 text-[9px]">Upgraded</Badge>}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">Joined {new Date(t.joinedAt).toLocaleDateString()}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-sm font-semibold text-gold">★ {t.rating.toFixed(1)}</div>
+                  <div className="text-[9px] text-muted-foreground">engagement rating</div>
+                </div>
+              </div>
+              {t.credentials && <div className="text-xs"><span className="font-medium">Credentials:</span> {t.credentials}</div>}
+              {t.bio && <p className="text-xs text-muted-foreground whitespace-pre-wrap">{t.bio}</p>}
+              <div className="flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
+                <span className="rounded-md bg-muted px-2 py-1">{t.stats.posts} posts</span>
+                <span className="rounded-md bg-muted px-2 py-1">{t.stats.likesReceived} likes received</span>
+                <span className="rounded-md bg-muted px-2 py-1">{t.stats.commentsReceived} comments received</span>
+                <span className="rounded-md bg-muted px-2 py-1">{t.stats.classes} classes</span>
+                <span className="rounded-md bg-muted px-2 py-1">{t.stats.assignments} assignments</span>
+              </div>
+              <div className="text-[10px] text-muted-foreground">How to approach: ask for their class invite code, join a live class they host, or reply/comment respectfully on their community posts.</div>
+            </div>
+          ))}
+        </div>
+        <p className="text-[10px] text-muted-foreground">Rating is based on app engagement (posts, likes/comments received, classes, assignments) — not a scholarly certification. Credentials are provided by the teacher and reviewed by admins.</p>
+      </CardContent>
+    </Card>
   )
 }

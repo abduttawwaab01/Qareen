@@ -9,7 +9,7 @@ import { useSession, usePlayer, audioUrlFor, type Track } from '../store'
 import { Arabic, BismillahHeader, Spinner, copyAyahToClipboard, useFocusRef } from '../ui'
 import {
   TajweedAyahText, RulesChipsRow, TajweedRuleDetailBody, TajweedLegendBody, TajweedWordBody,
-  useTajweedMarkup, ayahSegments, type TajweedWord,
+  useTajweedMarkup, ayahSegments, segmentsToWords, type TajweedWord,
 } from '../TajweedReader'
 import { TAJWEED_RULES, TAJWEED_RULE_LIST, rulesInSegments, type TajweedRule } from '@/lib/tajweed-markup'
 import { setPendingVerse } from '../pendingShare'
@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 import { Slider } from '@/components/ui/slider'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -54,12 +55,18 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
   const { user, prefs, savePrefs } = useSession()
   const player = usePlayer()
   const { data, loading, error, refetch } = useApiData<SurahData>(`/quran/surah/${surahId}`)
+  const locations = useApiData<{ juz: { id: number; surahId: number; ayahNumber: number; page: number | null }[]; rub: { id: number; surahId: number; ayahNumber: number; page: number | null }[]; manzil: { id: number; surahId: number; ayahNumber: number; page: number | null }[] }>('/quran/locations')
   const [tafsirFor, setTafsirFor] = useState<Ayah | null>(null)
   const [tafsir, setTafsir] = useState<{ text: string | null; note?: string; attribution?: string } | null>(null)
   const [tafsirLoading, setTafsirLoading] = useState(false)
   const [noteFor, setNoteFor] = useState<Ayah | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [navigateOpen, setNavigateOpen] = useState(false)
+  const [navMode, setNavMode] = useState<'juz' | 'rub' | 'manzil'>('juz')
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const [rangeFrom, setRangeFrom] = useState('1')
+  const [rangeTo, setRangeTo] = useState('1')
   const [zen, setZen] = useState(false)
   const [repetition, setRepetition] = useState(3)
   const lastPosSaved = useRef(0)
@@ -69,7 +76,23 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
   const [verseTaj, setVerseTaj] = useState<Set<number>>(() => new Set())
   const [tajSheet, setTajSheet] = useState<TajSheetState | null>(null)
   const [shareFor, setShareFor] = useState<Ayah | null>(null)
+  const [meaningFor, setMeaningFor] = useState<Ayah | null>(null)
+  const [meaningWord, setMeaningWord] = useState<string | null>(null)
   const tajHintShown = useRef(false)
+
+  function speakArabic(text: string) {
+    try {
+      if (!('speechSynthesis' in window)) { toast.error('Voice pronunciation is not supported on this device/browser.'); return }
+      window.speechSynthesis.cancel()
+      const u = new SpeechSynthesisUtterance(text)
+      u.lang = 'ar-SA'
+      u.rate = 0.85
+      const voices = window.speechSynthesis.getVoices()
+      const ar = voices.find((v) => v.lang.toLowerCase().startsWith('ar'))
+      if (ar) u.voice = ar
+      window.speechSynthesis.speak(u)
+    } catch { toast.error('Could not play pronunciation') }
+  }
 
   // focus + last-read
   const focusRefCb = useCallback((el: HTMLDivElement | null) => {
@@ -113,6 +136,21 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
     } else {
       player.playTracks(tracksForSurah.slice(startIdx), 0)
     }
+  }
+
+  function playRange(from: number, to: number, loop = false) {
+    const a = Math.max(1, Math.min(from, to))
+    const b = Math.min(data?.surah.ayahCount ?? a, Math.max(from, to))
+    const tracks = tracksForSurah.filter((t) => t.ayahNumber >= a && t.ayahNumber <= b)
+    if (!tracks.length) return
+    player.playTracks(tracks, 0)
+    if (loop) player.setRepeat('queue', 1)
+    setRangeOpen(false)
+  }
+
+  function jumpToLocation(at: { surahId: number; ayahNumber: number }) {
+    setNavigateOpen(false)
+    navigate(`/quran/${at.surahId}?ayah=${at.ayahNumber}`)
   }
 
   async function toggleBookmark(a: Ayah) {
@@ -236,6 +274,8 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
             >
               Tajweed
             </button>
+            <Button variant="outline" size="sm" onClick={() => { setNavigateOpen(true); setRangeFrom('1'); setRangeTo(String(s.ayahCount)) }} aria-label="Jump to juz, rub or manzil">Jump</Button>
+            <Button variant="outline" size="sm" onClick={() => { setRangeOpen(true); setRangeFrom('1'); setRangeTo(String(s.ayahCount)) }} aria-label="Play a range of ayat">Range</Button>
             <Button variant="ghost" size="sm" onClick={() => setZen(true)} aria-label="Distraction-free reading">Focus</Button>
             <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
               <SheetTrigger asChild>
@@ -315,6 +355,45 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
         </button>
       )}
 
+      {/* juz / rub / manzil navigation */}
+      <Sheet open={navigateOpen} onOpenChange={setNavigateOpen}>
+        <SheetContent side="bottom" className="h-[75vh] rounded-t-3xl">
+          <SheetHeader><SheetTitle className="text-base">Jump by Qur&apos;an division</SheetTitle></SheetHeader>
+          <div className="flex gap-1.5 px-4 py-2">
+            {(['juz', 'rub', 'manzil'] as const).map((m) => (
+              <button key={m} onClick={() => setNavMode(m)} className={`rounded-full px-3 py-1.5 text-xs capitalize ${navMode===m ? 'bg-primary text-primary-foreground' : 'border'}`}>{m}</button>
+            ))}
+          </div>
+          <div className="px-4 pb-8 overflow-y-auto space-y-1.5">
+            {(locations.data?.[navMode] ?? []).map((at) => (
+              <button key={at.id} onClick={() => jumpToLocation(at)} className="w-full rounded-xl border px-3 py-2.5 text-left text-sm hover:bg-accent/60">
+                <span className="font-medium">{navMode === 'juz' ? 'Juz' : navMode === 'rub' ? 'Rubʿ / hizb-quarter' : 'Manzil'} {at.id}</span>
+                <span className="text-xs text-muted-foreground ml-2">→ {at.surahId}:{at.ayahNumber}{at.page ? ` · p.${at.page}` : ''}</span>
+              </button>
+            ))}
+            {locations.loading && <Spinner />}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* play a custom range with optional loop */}
+      <Sheet open={rangeOpen} onOpenChange={setRangeOpen}>
+        <SheetContent side="bottom" className="rounded-t-3xl">
+          <SheetHeader><SheetTitle className="text-base">Play a range · {s.nameEnglish}</SheetTitle></SheetHeader>
+          <div className="px-4 pb-8 space-y-3">
+            <p className="text-xs text-muted-foreground">Choose the ayat to play from this surah. The player will queue only this range.</p>
+            <div className="flex items-center gap-2">
+              <Label className="text-xs flex-1">From <Input type="number" min={1} max={s.ayahCount} value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></Label>
+              <Label className="text-xs flex-1">To <Input type="number" min={1} max={s.ayahCount} value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></Label>
+            </div>
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={() => playRange(Number(rangeFrom), Number(rangeTo))}>▶ Play range</Button>
+              <Button variant="outline" className="flex-1" onClick={() => playRange(Number(rangeFrom), Number(rangeTo), true)}>↻ Loop range</Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
       <div className={cn('max-w-3xl mx-auto px-4', zen && 'pt-12')}>
         {/* surah heading */}
         <div className="text-center pt-6 pb-2">
@@ -330,7 +409,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
         {prefs.tajweed && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/40 bg-gold/[0.05] px-3 py-2 mb-2">
             <span className="text-xs text-muted-foreground">
-              Tajweed colouring is on — tap any coloured word to see the rule that governs it.
+              Tajweed colouring is on — tap any coloured word for its rule and explanation; open “Meaning” to tap every word for voice pronunciation and rules.
             </span>
             <button
               onClick={() => setTajSheet({ type: 'legend' })}
@@ -367,10 +446,11 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                       {a.sajda && <Badge className="bg-[var(--gold-solid)] text-white text-[10px]">Sajda</Badge>}
                       <span className="text-[10px] text-muted-foreground">Juz {a.juz} · p.{a.page}</span>
                     </div>
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex items-center gap-0.5 flex-wrap justify-end max-w-[70%]">
                       <IconBtn label={`Play from ayah ${a.number}`} onClick={() => playFrom(a.number)}>▶</IconBtn>
                       <IconBtn label={`Bookmark ayah ${a.number}`} active={a.bookmarked} onClick={() => toggleBookmark(a)}>{a.bookmarked ? '★' : '☆'}</IconBtn>
                       <IconBtn label={`Note on ayah ${a.number}`} active={!!a.note} onClick={() => { setNoteFor(a); setNoteDraft(a.note ?? '') }}>✎</IconBtn>
+                      <IconBtn label={`Meaning and tajweed rules for ayah ${a.number}`} onClick={() => setMeaningFor(a)}>ℹ</IconBtn>
                       <IconBtn label={`Tafsir of ayah ${a.number}`} onClick={() => openTafsir(a)}>ت</IconBtn>
                       <button
                         onClick={() => toggleVerseTaj(a.number)}
@@ -384,6 +464,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                       >
                         <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ background: verseTaj.has(a.number) ? 'currentColor' : 'var(--tj-g)' }} />
                       </button>
+                      <IconBtn label={`Quiz this ayah ${a.number}`} onClick={() => navigate(`/quiz?surah=${surahId}&ayah=${a.number}&type=mixed`)}>✓</IconBtn>
                       <IconBtn label={`Share ayah ${a.number}`} onClick={() => setShareFor(a)}>↗</IconBtn>
                     </div>
                   </div>
@@ -397,7 +478,9 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                         onWordTap={(w) => setTajSheet({ type: 'word', word: w })}
                       />
                     ) : (
-                      <Arabic text={displayText} />
+                      <button type="button" className="w-full text-right" onClick={() => setMeaningFor(a)} aria-label={`Show meaning and tajweed rules for ayah ${a.number}`}>
+                        <Arabic text={displayText} />
+                      </button>
                     )}
                   </div>
                   {tajOn && !prefs.tajweed && tajSegs && (
@@ -414,10 +497,10 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                     <p className="mt-3 text-xs italic text-muted-foreground leading-relaxed">{a.transliteration}</p>
                   )}
                   {prefs.showTranslation && a.translation && (
-                    <p className="mt-3 text-sm text-muted-foreground leading-relaxed border-t pt-3">
+                    <button type="button" className="mt-3 w-full text-left text-sm text-muted-foreground leading-relaxed border-t pt-3 hover:text-foreground/80" onClick={() => setMeaningFor(a)} aria-label={`Show meaning and tajweed rules for ayah ${a.number}`}>
                       <span className="text-[10px] uppercase tracking-wide text-gold mr-1.5">Saheeh Int&apos;l</span>
                       {a.translation}
-                    </p>
+                    </button>
                   )}
                   {a.note && (
                     <p className="mt-3 text-xs bg-accent/50 rounded-lg p-2.5">
@@ -528,6 +611,101 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
           {tajSheet?.type === 'word' && <TajweedWordBody word={tajSheet.word} onPick={(rule) => setTajSheet({ type: 'rule', rule })} />}
         </SheetContent>
       </Sheet>
+
+      {/* meaning & tajweed rules dialog */}
+      <Dialog open={!!meaningFor} onOpenChange={(o) => { if (!o) { setMeaningFor(null); setMeaningWord(null) } }}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">Meaning & tajweed rules · {s.id}:{meaningFor?.number}</DialogTitle>
+          </DialogHeader>
+          {meaningFor && (() => {
+            const displayText = meaningFor.bismillahSplit ? meaningFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : meaningFor.uthmani
+            const segs = ayahSegments(taj.markup, surahId, meaningFor.number, meaningFor.bismillahSplit) ?? []
+            const rules = rulesInSegments(segs)
+            const words = displayText.split(/\s+/).filter(Boolean)
+            const clean = (x: string) => x.replace(/[\u064B-\u065F]/g, '')
+            const selectedWord = meaningWord ? segmentsToWords(segs).find((w) => clean(w.segs.map((s) => s.text).join('')) === clean(meaningWord)) : null
+            const selectedRules = selectedWord?.rules ?? []
+            return (
+              <div className="space-y-4">
+                <div dir="rtl" className="rounded-xl bg-accent/30 p-3 text-right">
+                  <Arabic text={displayText} size={Math.min(30, prefs.arabicFontSize)} />
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Tap any word — meaning, voice pronunciation &amp; tajweed</p>
+                  <div dir="rtl" className="flex flex-wrap gap-1.5">
+                    {words.map((w, i) => (
+                      <button key={`${w}-${i}`} onClick={() => setMeaningWord(w)} className={cn('rounded-lg border px-2 py-1', meaningWord === w ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent')}>
+                        <span dir="rtl" className="quran-text font-scheherazade text-lg">{w}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {meaningWord && (
+                    <div className="mt-2 rounded-xl border bg-muted/30 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div dir="rtl" className="quran-text font-scheherazade text-2xl">{meaningWord}</div>
+                        <div className="flex gap-2">
+                          <Button size="sm" variant="outline" onClick={() => speakArabic(meaningWord)}>🔊 Pronounce</Button>
+                          <Button size="sm" variant="outline" onClick={() => speakArabic(displayText)}>🔊 Whole ayah</Button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Word-level meanings need verified alignment data and are not fabricated here. The verified ayah translation is below; tajweed markers for this word are shown when present.
+                      </p>
+                      {selectedRules.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedRules.map((r) => (
+                            <button key={r} className="rounded-full border px-2 py-1 text-[10px] hover:bg-accent" onClick={() => setTajSheet({ type: 'rule', rule: r })}>
+                              <span className="inline-block h-2 w-2 rounded-full mr-1" style={{ background: `var(${TAJWEED_RULES[r].colorVar})` }} />
+                              {TAJWEED_RULES[r].name}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-muted-foreground">No tajweed rule marker on this word in the markup.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {meaningFor.transliteration && (
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Transliteration</p>
+                    <p className="text-sm italic text-muted-foreground leading-relaxed">{meaningFor.transliteration}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Meaning (Saheeh International)</p>
+                  <p className="text-sm leading-relaxed">{meaningFor.translation || 'Translation not available for this ayah.'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Tajweed rules in this ayah</p>
+                  {rules.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {rules.map((r) => (
+                        <button
+                          key={r.rule}
+                          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] hover:bg-accent"
+                          onClick={() => setTajSheet({ type: 'rule', rule: r.rule, count: r.count })}
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ background: `var(${TAJWEED_RULES[r.rule].colorVar})` }} />
+                          {TAJWEED_RULES[r.rule].name} <span className="text-muted-foreground">×{r.count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No colour-coded tajweed rule markers were found in this ayah&apos;s markup.</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button size="sm" variant="outline" onClick={() => { openTafsir(meaningFor); setMeaningFor(null) }}>Open tafsir</Button>
+                  <Button size="sm" variant="outline" onClick={() => { navigate(`/quiz?surah=${surahId}&ayah=${meaningFor.number}&type=mixed`); setMeaningFor(null) }}>Quiz this ayah</Button>
+                  <Button size="sm" onClick={() => { playFrom(meaningFor.number); setMeaningFor(null) }}>Play from here</Button>
+                </div>
+              </div>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
 
       {/* share dialog — to the community or outside the app */}
       <Dialog open={!!shareFor} onOpenChange={(o) => !o && setShareFor(null)}>

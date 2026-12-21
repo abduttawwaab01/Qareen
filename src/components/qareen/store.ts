@@ -64,9 +64,30 @@ export const DEFAULT_PREFS: Prefs = {
   onboardedAt: null,
 }
 
-export type Track = { surahId: number; ayahNumber: number; label: string }
+export type Track = { surahId: number; ayahNumber: number; label: string; surahLevel?: boolean }
 
 type RepeatMode = 'off' | 'ayah' | 'queue'
+
+export type ReciterInfo = {
+  id: string
+  name: string
+  style?: string
+  attribution?: string
+  source?: string
+  riwayah?: string
+  language?: string
+  level?: string
+  urlTemplate?: string | null
+  folder?: string | null
+  slug?: string | null
+  surahCount?: number | null
+  surahList?: number[] | null
+  items?: { surah: number; url: string; title?: string }[] | null
+  country?: string | null
+  mushaf?: string | null
+  bitrate?: string | null
+  verified?: boolean
+}
 
 type PlayerState = {
   reciter: string
@@ -86,6 +107,7 @@ type PlayerState = {
   sleepMinutes: number
   sleepUntil: number | null
   lastPlayedReciter: string | null
+  notice: string | null
   // actions
   init: () => void
   playTracks: (tracks: Track[], startIndex?: number, opts?: { reciter?: string; reciterName?: string }) => void
@@ -98,6 +120,7 @@ type PlayerState = {
   setReciter: (id: string, name: string) => void
   setRepeat: (mode: RepeatMode, target?: number) => void
   setSleep: (minutes: number) => void
+  clearNotice: () => void
 }
 
 let audioEl: HTMLAudioElement | null = null
@@ -107,7 +130,48 @@ function pad3(n: number): string {
 }
 
 export function audioUrlFor(reciter: string, surahId: number, ayahNumber: number): string {
-  return `https://everyayah.com/data/${reciter}/${pad3(surahId)}${pad3(ayahNumber)}.mp3`
+  // `reciter` here may be an EveryAyah folder OR a reciter id; caller should prefer resolveTrackUrl.
+  const folder = reciter.startsWith('ea:') ? reciter.slice(3) : reciter
+  return `https://everyayah.com/data/${folder}/${pad3(surahId)}${pad3(ayahNumber)}.mp3`
+}
+
+function getReciterInfo(id: string): ReciterInfo | undefined {
+  return useSession.getState().reciters.find((r) => r.id === id)
+}
+
+export function resolveTrackUrl(reciterId: string, track: Track): string | null {
+  const r = getReciterInfo(reciterId)
+  if (!r) {
+    // legacy: treat as EveryAyah folder
+    if (!track.surahLevel) return audioUrlFor(reciterId, track.surahId, track.ayahNumber)
+    return null
+  }
+  if (r.source === 'everyayah') {
+    const folder = r.folder || (r.id.startsWith('ea:') ? r.id.slice(3) : r.id)
+    return `https://everyayah.com/data/${folder}/${pad3(track.surahId)}${pad3(track.ayahNumber)}.mp3`
+  }
+  // surah-level sources (qurancentral/mp3quran/featured)
+  if (r.source === 'qurancentral' || r.source === 'mp3quran') {
+    const tpl = r.urlTemplate || ''
+    if (!tpl) return null
+    return tpl.replace('SSS', pad3(track.surahId))
+  }
+  if (Array.isArray(r.items)) {
+    const item = r.items.find((it) => Number(it.surah) === Number(track.surahId))
+    return item?.url ?? null
+  }
+  if (typeof r.urlTemplate === 'string' && r.urlTemplate.includes('SSS')) {
+    return r.urlTemplate.replace('SSS', pad3(track.surahId))
+  }
+  // fallback to everyayah-style if it looks like a folder
+  if (!track.surahLevel && r.folder) return `https://everyayah.com/data/${r.folder}/${pad3(track.surahId)}${pad3(track.ayahNumber)}.mp3`
+  return null
+}
+
+export function isAyahLevelReciter(reciterId: string): boolean {
+  const r = getReciterInfo(reciterId)
+  if (!r) return !reciterId.includes(':') || reciterId.startsWith('ea:') // legacy folder
+  return r.level === 'ayah' || r.source === 'everyayah'
 }
 
 function ensureAudio(get: () => PlayerState, set: (p: Partial<PlayerState>) => void): HTMLAudioElement {
@@ -172,8 +236,20 @@ function playCurrent(get: () => PlayerState, set: (p: Partial<PlayerState>) => v
   const st = get()
   const track = st.queue[st.index]
   if (!track) return
+  const url = resolveTrackUrl(st.reciter, track)
+  if (!url) {
+    // skip to next playable track
+    const nextIdx = st.queue.findIndex((t, i) => i > st.index && !!resolveTrackUrl(st.reciter, t))
+    if (nextIdx >= 0) {
+      set({ index: nextIdx, notice: 'This reciter has no audio for that surah. Skipping.' })
+      playCurrent(get, set)
+    } else {
+      set({ loading: false, playing: false, notice: 'Audio not available for this selection with the chosen reciter.' })
+    }
+    return
+  }
   const el = ensureAudio(get, set)
-  el.src = audioUrlFor(st.reciter, track.surahId, track.ayahNumber)
+  el.src = url
   el.playbackRate = st.speed
   set({ loading: true, playing: true, position: 0, duration: 0 })
   el.play().catch(() => set({ playing: false, loading: false }))
@@ -210,14 +286,36 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   sleepMinutes: 0,
   sleepUntil: null,
   lastPlayedReciter: null,
+  notice: null,
   init: () => ensureAudio(get, set),
   playTracks: (tracks, startIndex = 0, opts) => {
     if (!tracks.length) return
+    const reciterId = opts?.reciter ?? get().reciter
+    let finalTracks = tracks
+    let finalIndex = Math.max(0, Math.min(startIndex, tracks.length - 1))
+    let notice: string | null = null
+    if (!isAyahLevelReciter(reciterId)) {
+      // collapse to one track per surah (surah-level audio cannot sync ayat)
+      const seen = new Set<number>()
+      const collapsed: Track[] = []
+      let collapsedIndex = 0
+      for (let i = 0; i < tracks.length; i++) {
+        const t = tracks[i]
+        if (seen.has(t.surahId)) continue
+        seen.add(t.surahId)
+        if (i <= finalIndex) collapsedIndex = collapsed.length
+        collapsed.push({ surahId: t.surahId, ayahNumber: 1, label: `Surah ${t.surahId} (full surah audio)`, surahLevel: true })
+      }
+      finalTracks = collapsed.length ? collapsed : tracks
+      finalIndex = Math.min(collapsedIndex, finalTracks.length - 1)
+      notice = 'This reciter provides full-surah audio (no per-ayah highlighting).'
+    }
     const patch: Partial<PlayerState> = {
-      queue: tracks,
-      index: Math.max(0, Math.min(startIndex, tracks.length - 1)),
+      queue: finalTracks,
+      index: finalIndex,
       ayahRepeatLeft: get().ayahRepeatTarget,
       queueRepeatLeft: get().queueRepeatTarget,
+      notice,
     }
     if (opts?.reciter) patch.reciter = opts.reciter
     if (opts?.reciterName) patch.reciterName = opts.reciterName
@@ -258,7 +356,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const el = ensureAudio(get, set)
     el.pause()
     el.currentTime = 0
-    set({ playing: false, queue: [], index: 0 })
+    el.removeAttribute('src')
+    el.load()
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = 'none'
+      navigator.mediaSession.metadata = null
+    }
+    set({ playing: false, loading: false, queue: [], index: 0, position: 0, duration: 0 })
   },
   seek: (t) => {
     const el = ensureAudio(get, set)
@@ -280,6 +384,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       queueRepeatLeft: mode === 'queue' ? target : 1,
     }),
   setSleep: (minutes) => set({ sleepMinutes: minutes, sleepUntil: minutes > 0 ? Date.now() + minutes * 60000 : null }),
+  clearNotice: () => set({ notice: null }),
 }))
 
 // ───────────────────────── session & preferences ─────────────────────────
@@ -288,7 +393,8 @@ type SessionState = {
   ready: boolean
   user: User | null
   prefs: Prefs
-  reciters: { id: string; name: string; style: string; attribution: string }[]
+  reciters: ReciterInfo[]
+  replacedReciters: Record<string, string>
   bootstrap: () => Promise<void>
   setAuthed: (user: User, prefs?: Partial<Prefs>) => void
   logout: () => Promise<void>
@@ -301,16 +407,30 @@ export const useSession = create<SessionState>((set, get) => ({
   user: null,
   prefs: DEFAULT_PREFS,
   reciters: [],
+  replacedReciters: {},
   bootstrap: async () => {
     try {
-      const [me, reciters] = await Promise.all([
+      const [me, recRes] = await Promise.all([
         apiGet<{ user: User | null; prefs: Partial<Prefs> | null }>('/auth/me').catch(() => ({ user: null, prefs: null })),
-        apiGet<{ reciters: { id: string; name: string; style: string; attribution: string }[] }>('/audio/reciters').catch(() => ({ reciters: [] })),
+        apiGet<{ reciters: ReciterInfo[]; replaced?: Record<string, string> }>('/audio/reciters').catch(() => ({ reciters: [] as ReciterInfo[], replaced: {} })),
       ])
+      const reciters = recRes.reciters ?? []
+      const replaced = recRes.replaced ?? {}
+      let prefs = me.prefs ? { ...DEFAULT_PREFS, ...me.prefs } : DEFAULT_PREFS
+      // migrate dead/renamed reciter ids
+      if (prefs.defaultReciter && replaced[prefs.defaultReciter]) {
+        prefs = { ...prefs, defaultReciter: replaced[prefs.defaultReciter] }
+      }
+      // if stored id is a legacy EveryAyah folder (no prefix) try to map to ea: folder id
+      if (prefs.defaultReciter && !prefs.defaultReciter.includes(':')) {
+        const eaId = `ea:${prefs.defaultReciter}`
+        if (reciters.some((r) => r.id === eaId)) prefs = { ...prefs, defaultReciter: eaId }
+      }
       set({
         user: me.user ?? null,
-        prefs: me.prefs ? { ...DEFAULT_PREFS, ...me.prefs } : DEFAULT_PREFS,
-        reciters: reciters.reciters ?? [],
+        prefs,
+        reciters,
+        replacedReciters: replaced,
         ready: true,
       })
     } catch {

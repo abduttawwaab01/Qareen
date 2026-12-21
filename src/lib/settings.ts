@@ -11,6 +11,7 @@ export type AppSettings = {
     adsEnabled: boolean
     liveClasses: boolean
     leaderboardAds: boolean
+    [key: string]: boolean
   }
   limits: {
     maxUploadMb: number
@@ -58,15 +59,22 @@ export function sanitizeSettings(raw: unknown): AppSettings {
   const l = isObject(r.limits) ? r.limits : {}
   const c = isObject(r.contact) ? r.contact : {}
   const d = DEFAULT_SETTINGS
+  const features: AppSettings["features"] = {
+    community: typeof f.community === "boolean" ? f.community : d.features.community,
+    communityEmbeds: typeof f.communityEmbeds === "boolean" ? f.communityEmbeds : d.features.communityEmbeds,
+    uploads: typeof f.uploads === "boolean" ? f.uploads : d.features.uploads,
+    adsEnabled: typeof f.adsEnabled === "boolean" ? f.adsEnabled : d.features.adsEnabled,
+    liveClasses: typeof f.liveClasses === "boolean" ? f.liveClasses : d.features.liveClasses,
+    leaderboardAds: typeof f.leaderboardAds === "boolean" ? f.leaderboardAds : d.features.leaderboardAds,
+  }
+  // Super-admin can add/remove custom feature flags (boolean toggles).
+  for (const [k, v] of Object.entries(f)) {
+    if (k in features) continue
+    if (!/^[a-zA-Z0-9_.-]{1,48}$/.test(k)) continue
+    if (typeof v === "boolean") features[k] = v
+  }
   return {
-    features: {
-      community: typeof f.community === "boolean" ? f.community : d.features.community,
-      communityEmbeds: typeof f.communityEmbeds === "boolean" ? f.communityEmbeds : d.features.communityEmbeds,
-      uploads: typeof f.uploads === "boolean" ? f.uploads : d.features.uploads,
-      adsEnabled: typeof f.adsEnabled === "boolean" ? f.adsEnabled : d.features.adsEnabled,
-      liveClasses: typeof f.liveClasses === "boolean" ? f.liveClasses : d.features.liveClasses,
-      leaderboardAds: typeof f.leaderboardAds === "boolean" ? f.leaderboardAds : d.features.leaderboardAds,
-    },
+    features,
     limits: {
       maxUploadMb: num(l.maxUploadMb, d.limits.maxUploadMb, 1, 100),
       maxPostHours: num(l.maxPostHours, d.limits.maxPostHours, 1, 72),

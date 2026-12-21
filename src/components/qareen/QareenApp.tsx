@@ -3,7 +3,7 @@
 // Qareen app shell — theme, session bootstrap, hash routing, nav, persistent player.
 import { useEffect, useState } from 'react'
 import { RouterProvider, useRouter, hrefFor } from './router'
-import { useSession } from './store'
+import { useSession, usePlayer } from './store'
 import { readFocusLock, isFocusActive } from './hifzFocus'
 import PlayerDock from './PlayerDock'
 import Landing from './views/Landing'
@@ -30,6 +30,7 @@ import LiveClasses from './views/LiveClasses'
 import { DonationNudge } from './DonationNudge'
 import { AnnouncementOverlay } from './AnnouncementOverlay'
 import { Spinner } from './ui'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 
 const NAV = [
@@ -62,7 +63,10 @@ const SIDE = [
 function Shell() {
   const { route, navigate, replace } = useRouter()
   const { ready, user, prefs, reciters } = useSession()
+  const dockVisible = usePlayer((s) => s.queue.length > 0)
   const [focusLocked, setFocusLocked] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  useEffect(() => { setMobileNavOpen(false) }, [route.path])
   useEffect(() => {
     const sync = () => setFocusLocked(isFocusActive(readFocusLock()))
     sync()
@@ -144,8 +148,8 @@ function Shell() {
     if (p === '/hifz/session') return <HifzSession focusPassage={route.query.passage} />
     if (p === '/hifz/review') return <HifzReview />
     if (p === '/hifz/plan/new') return <Hifz />
-    if (p === '/quiz') return <Quiz initialType={route.query.type} />
-    if (p === '/quiz/run') return <Quiz initialType={route.query.type} />
+    if (p === '/quiz') return <Quiz initialType={route.query.type} initialScope={route.query.scope ?? (route.query.surah ? `surah:${route.query.surah}` : undefined)} initialAyah={route.query.ayah} />
+    if (p === '/quiz/run') return <Quiz initialType={route.query.type} initialScope={route.query.scope ?? (route.query.surah ? `surah:${route.query.surah}` : undefined)} initialAyah={route.query.ayah} />
     if (p === '/recite') return <Recite />
     if (p === '/community') return <Community />
     if (p === '/live') return <LiveClasses />
@@ -183,6 +187,52 @@ function Shell() {
       {!bareLayout && (
         <header className="qareen-topbar sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 px-4 h-14 max-w-6xl mx-auto">
+            {!focusLocked && (
+              <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+                <SheetTrigger asChild>
+                  <button className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border text-muted-foreground hover:bg-muted/60" aria-label="Open menu">
+                    <span aria-hidden className="text-base leading-none">☰</span>
+                  </button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[300px] max-w-[85vw] p-0">
+                  <SheetHeader className="border-b px-4 py-3">
+                    <SheetTitle className="text-primary text-base">قرين Qareen</SheetTitle>
+                  </SheetHeader>
+                  <nav className="flex flex-col gap-0.5 p-3 overflow-y-auto max-h-[calc(100dvh-4rem)]" aria-label="Mobile navigation">
+                    {SIDE.filter((item) => item.path !== '/admin/control' || user?.isSuperAdmin || user?.role === 'ADMIN').map((item) => (
+                      <a
+                        key={item.path}
+                        href={hrefFor(item.path)}
+                        onClick={() => setMobileNavOpen(false)}
+                        className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3', p === item.path || p.startsWith(item.path + '/') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}
+                      >
+                        <span aria-hidden className="w-5 text-center">{item.icon}</span> {item.label}
+                      </a>
+                    ))}
+                    {user?.role === 'TEACHER' || user?.role === 'ADMIN' ? (
+                      <a href={hrefFor('/teacher')} onClick={() => setMobileNavOpen(false)} className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3 mt-2 border-t pt-3', p.startsWith('/teacher') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                        <span aria-hidden className="w-5 text-center">🎓</span> Teacher
+                      </a>
+                    ) : null}
+                    {user?.role !== 'TEACHER' && user?.role !== 'ADMIN' && user?.role !== 'PARENT' && authed ? (
+                      <a href={hrefFor('/my-classes')} onClick={() => setMobileNavOpen(false)} className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3 mt-2 border-t pt-3', p.startsWith('/my-classes') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                        <span aria-hidden className="w-5 text-center">🎒</span> My classes
+                      </a>
+                    ) : null}
+                    {user?.role === 'PARENT' ? (
+                      <a href={hrefFor('/parent')} onClick={() => setMobileNavOpen(false)} className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3', p === '/parent' ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                        <span aria-hidden className="w-5 text-center">👪</span> Parent
+                      </a>
+                    ) : null}
+                    {user?.role === 'ADMIN' ? (
+                      <a href={hrefFor('/admin')} onClick={() => setMobileNavOpen(false)} className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3', p === '/admin' ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
+                        <span aria-hidden className="w-5 text-center">🛡</span> Admin
+                      </a>
+                    ) : null}
+                  </nav>
+                </SheetContent>
+              </Sheet>
+            )}
             <a href={hrefFor('/dashboard')} className="font-semibold text-primary shrink-0" aria-label="Qareen home">قرين <span className="hidden sm:inline">Qareen</span></a>
             <button
               className="flex-1 text-left text-sm text-muted-foreground rounded-full border px-3.5 py-1.5 hover:bg-muted/60"
@@ -249,7 +299,16 @@ function Shell() {
           </nav>
         )}
 
-        <main className="flex-1 min-w-0" role="main">
+        <main
+          className={cn(
+            'flex-1 min-w-0',
+            !bareLayout && !focusLocked && dockVisible && 'pb-[calc(10.5rem+env(safe-area-inset-bottom,0px))] lg:pb-28',
+            !bareLayout && !focusLocked && !dockVisible && 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-6',
+            !bareLayout && focusLocked && dockVisible && 'pb-28 lg:pb-28',
+            !bareLayout && focusLocked && !dockVisible && 'pb-6',
+          )}
+          role="main"
+        >
           {focusLocked && (
             <div className="sticky top-0 z-30 border-b bg-gold/10 px-4 py-2 text-xs text-foreground qareen-sheen">
               <span className="font-medium">Focus mode active.</span> Finish this memorization session to unlock navigation. If you are stuck, an admin/support can reset this active session.

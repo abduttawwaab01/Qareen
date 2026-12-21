@@ -42,7 +42,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
           return fail("Provide the number of hours to extend (1 — 8760), or use permanent.")
         }
         const h = Math.round(hours)
-        if (h > MAX_EXTEND_HOURS) return fail(`Extensions are capped at ${MAX_EXTEND_HOURS} hours; pin permanently instead.`)
+        if (!admin.isSuperAdmin && h > MAX_EXTEND_HOURS) return fail(`Extensions are capped at ${MAX_EXTEND_HOURS} hours; pin permanently instead.`)
         data.expiresAt = new Date(Date.now() + h * 3600_000)
         break
       }

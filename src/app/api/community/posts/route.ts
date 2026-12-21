@@ -54,7 +54,8 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url)
     const cursor = url.searchParams.get("before") // ISO date cursor
     const announcementsOnly = url.searchParams.get("announcementsOnly") === "1"
-    const isAdmin = !!user && user.role === "ADMIN"
+    const isAdmin = !!user && (user.role === "ADMIN" || user.isSuperAdmin)
+    const isSuper = !!user?.isSuperAdmin
 
     const where: Record<string, unknown> = {}
     if (cursor) where.createdAt = { lt: new Date(cursor) }
@@ -107,12 +108,13 @@ export async function GET(req: NextRequest) {
         likedByMe: !!user && p.likes.some((l) => l.userId === user.id),
         mine: !!user && p.userId === user.id,
       })),
-      maxHoursUser: Math.min(MAX_HOURS_USER, settings.limits.maxPostHours),
-      maxUploadMb: settings.limits.maxUploadMb,
-      maxActiveUploads: settings.limits.maxActiveUploadsPerUser,
+      maxHoursUser: isSuper ? null : Math.min(MAX_HOURS_USER, settings.limits.maxPostHours),
+      maxUploadMb: isSuper ? null : settings.limits.maxUploadMb,
+      maxActiveUploads: isSuper ? null : settings.limits.maxActiveUploadsPerUser,
       embedsEnabled: settings.features.communityEmbeds,
       superAdminEmail: settings.contact.superAdminEmail,
       admin: isAdmin,
+      superAdmin: isSuper,
       viewerSignedIn: !!user,
     })
   } catch (err) {
@@ -124,8 +126,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const me = await requireUser(req)
-    if (!rateLimit(`post:${clientIp(req)}:${me.id}`, 10, 60_000)) return fail("Posting too fast — take a breath", 429)
-    const isAdmin = me.role === "ADMIN"
+    const isSuper = !!me.isSuperAdmin
+    if (!isSuper && !rateLimit(`post:${clientIp(req)}:${me.id}`, 10, 60_000)) return fail("Posting too fast — take a breath", 429)
+    const isAdmin = me.role === "ADMIN" || isSuper
     const settings = await getSettings()
 
     let body = ""
@@ -199,12 +202,12 @@ export async function POST(req: NextRequest) {
 
     if (!FEEDBACK_MODES.includes(allowFeedback)) allowFeedback = "members"
 
-    const maxLen = safeKind === "announcement" ? ANNOUNCEMENT_MAX : BODY_MAX
+    const maxLen = isSuper ? 20000 : (safeKind === "announcement" ? ANNOUNCEMENT_MAX : BODY_MAX)
     if (text.length > maxLen) return fail(`Posts are limited to ${maxLen} characters`)
     const adab = checkAdab(text)
     if (!adab.ok) return fail(adab.error)
 
-    // ── duration: 24h | 48h | custom ≤72h for users; admin may extend up to 1 year or pin permanently ──
+    // ── duration: 24h | 48h | custom ≤72h for users; admin may extend up to 1 year or pin permanently; super admin is app-limitless ──
     let expiresAt: Date | null = null
     let pinned = false
     if (typeof hours === "number") {
@@ -213,7 +216,7 @@ export async function POST(req: NextRequest) {
       if (!isAdmin && h > settings.limits.maxPostHours) {
         return fail(`Updates can last at most ${settings.limits.maxPostHours} hours (custom up to 72h). Contact ${settings.contact.superAdminEmail} if you need longer.`)
       }
-      if (isAdmin && h > MAX_HOURS_ADMIN) return fail(`Admin posts may last at most ${MAX_HOURS_ADMIN} hours (or be pinned permanently)`)
+      if (isAdmin && !isSuper && h > MAX_HOURS_ADMIN) return fail(`Admin posts may last at most ${MAX_HOURS_ADMIN} hours (or be pinned permanently)`)
       expiresAt = new Date(Date.now() + h * 3600_000)
     } else if (safeKind === "announcement") {
       // admin announcement without an explicit duration: pinned and permanent until removed
@@ -227,7 +230,7 @@ export async function POST(req: NextRequest) {
     // ── optional attachment: recitations (audio/video) for members; announcements may also carry overlay art ──
     let mediaRow: { kind: string; mimeType: string; sizeBytes: number; storagePath: string } | null = null
     if (mediaFile) {
-      if (!settings.features.uploads) return fail("Uploads are temporarily disabled by the admin", 403)
+      if (!settings.features.uploads && !isSuper) return fail("Uploads are temporarily disabled by the admin", 403)
       if (!isAdmin) {
         const activeCount = await db.postMedia.count({ where: { post: { userId: me.id, expiresAt: { gt: new Date() } } } })
         if (activeCount >= settings.limits.maxActiveUploadsPerUser) {
@@ -236,11 +239,11 @@ export async function POST(req: NextRequest) {
       }
       const mime = (mediaFile.type || "").split(";")[0].trim().toLowerCase()
       const mKind = mediaKindFor(mediaFile.type || mime)
-      if (!mKind) return fail("Only audio or video recitations can be attached (webm, mp4, mp3, ogg, wav — images for announcements).")
-      const imageOk = mKind === "image" && safeKind === "announcement"
-      if (mKind === "image" && !imageOk) return fail("Images are reserved for admin announcements — recitations attach as audio or video.")
-      const cap = mKind === "image" ? MAX_IMAGE_BYTES : Math.min(MAX_MEDIA_BYTES, settings.limits.maxUploadMb * 1024 * 1024)
-      if (mediaFile.size > cap) return fail(`Attachments are limited to ${Math.round(cap / 1024 / 1024)} MB — keep each one light and beautiful. Contact ${settings.contact.superAdminEmail} for a larger allowance.`)
+      if (!mKind) return fail("Only audio, video, or image files can be attached.")
+      const cap = isSuper
+        ? Number.MAX_SAFE_INTEGER
+        : (mKind === "image" ? Math.max(MAX_IMAGE_BYTES, settings.limits.maxUploadMb * 1024 * 1024) : Math.min(MAX_MEDIA_BYTES, settings.limits.maxUploadMb * 1024 * 1024))
+      if (mediaFile.size > cap) return fail(`Attachments are limited to ${Math.round(cap / 1024 / 1024)} MB. Contact ${settings.contact.superAdminEmail} for a larger allowance.`)
       if (mediaFile.size < 512) return fail("That file seems empty — please try again.")
       const buf = Buffer.from(await mediaFile.arrayBuffer())
       const storagePath = await saveMediaFile(buf, mime || (mKind === "video" ? "video/webm" : "audio/webm"))
