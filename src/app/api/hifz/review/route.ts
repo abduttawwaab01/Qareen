@@ -3,20 +3,36 @@ import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson, bumpDailyActivity } from "@/lib/server-utils"
 
-/** Review queue: passages due now, ordered by due date, hardest first. */
+/** Review queue: due passages, plus an explicit passage or free-practice pool. */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const passages = await db.hifzPassage.findMany({
-      where: { userId: user.id, dueDate: { lte: new Date() } },
-      orderBy: [{ dueDate: "asc" }, { lapseCount: "desc" }],
+    const focusId = req.nextUrl.searchParams.get("passage")
+    const free = req.nextUrl.searchParams.get("free") === "1"
+    const [dueNow, upcoming, all] = await Promise.all([
+      db.hifzPassage.findMany({
+        where: { userId: user.id, dueDate: { lte: new Date() } },
+        orderBy: [{ dueDate: "asc" }, { lapseCount: "desc" }],
+      }),
+      db.hifzPassage.findMany({
+        where: { userId: user.id, dueDate: { gt: new Date() } },
+        orderBy: { dueDate: "asc" },
+        take: 60,
+      }),
+      db.hifzPassage.findMany({
+        where: { userId: user.id },
+        orderBy: [{ dueDate: "asc" }, { lapseCount: "desc" }],
+        take: 60,
+      }),
+    ])
+    const focusPassage = focusId ? all.find((p) => p.id === focusId) ?? null : null
+    return ok({
+      dueNow,
+      upcoming,
+      freePassages: all,
+      focusPassage,
+      freePractice: free || !!focusPassage,
     })
-    const upcoming = await db.hifzPassage.findMany({
-      where: { userId: user.id, dueDate: { gt: new Date() } },
-      orderBy: { dueDate: "asc" },
-      take: 60,
-    })
-    return ok({ dueNow: passages, upcoming })
   } catch (err) {
     return handleError(err)
   }

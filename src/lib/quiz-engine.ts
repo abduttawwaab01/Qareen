@@ -26,7 +26,7 @@ export type QuizQuestion = {
 
 export type GenerateOptions = {
   kind: QuizKind | "mixed"
-  scope: "all" | `surah:${number}` | `juz:${number}` | "review"
+  scope: "all" | `surah:${number}` | `juz:${number}` | `range:${number}:${number}` | "review"
   difficulty: "beginner" | "intermediate" | "advanced"
   count: number
   guest?: boolean
@@ -47,11 +47,20 @@ function difficultyMaxWords(difficulty: GenerateOptions["difficulty"]): number {
   return difficulty === "beginner" ? 12 : difficulty === "intermediate" ? 22 : 400
 }
 
+function isScoped(scope: GenerateOptions["scope"]): boolean {
+  return scope.startsWith("surah:") || scope.startsWith("juz:") || scope.startsWith("range:")
+}
+
 async function poolFor(opts: GenerateOptions): Promise<Candidate[]> {
   const corpus = await getCorpus()
   let list: Candidate[]
   if (opts.scope.startsWith("surah:")) {
     list = (await getSurahAyat(Number(opts.scope.slice(6)))).map(toCandidate)
+  } else if (opts.scope.startsWith("range:")) {
+    const [, fromRaw, toRaw] = opts.scope.split(":")
+    const from = Math.min(114, Math.max(1, Number(fromRaw) || 1))
+    const to = Math.min(114, Math.max(from, Number(toRaw) || from))
+    list = corpus.filter((c) => c.surahId >= from && c.surahId <= to).map(toCandidate)
   } else if (opts.scope.startsWith("juz:")) {
     const juz = Number(opts.scope.slice(4))
     list = corpus.filter((c) => c.juz === juz).map(toCandidate)
@@ -62,11 +71,11 @@ async function poolFor(opts: GenerateOptions): Promise<Candidate[]> {
   list = list.filter((c) => c.words.length > 0 && c.words.length <= maxWords)
   if (opts.difficulty === "beginner") {
     // for explicit scope requests, keep scope but still prefer shorter ayat
-    const scoped = opts.scope.startsWith("surah:") || opts.scope.startsWith("juz:")
+    const scoped = isScoped(opts.scope)
     if (!scoped) list = list.filter((c) => c.surahId >= 78 || c.words.length <= 12)
   }
   if (opts.guest) {
-    const scoped = opts.scope.startsWith("surah:") || opts.scope.startsWith("juz:")
+    const scoped = isScoped(opts.scope)
     if (!scoped) {
       // broad guest quiz: use a friendly default pool
       const extra = GUEST_EXTRA.map(([s, a]) => corpus.filter((c) => c.surahId === s && c.ayahNumber === a)).flat()
@@ -120,7 +129,7 @@ export async function generateQuiz(opts: GenerateOptions): Promise<QuizQuestion[
   // keep the pool varied: shuffle then iterate
   pool = shuffle(pool, rand)
   wide = shuffle(wide, rand)
-  const count = Math.max(1, Math.min(15, opts.count))
+  const count = Math.max(1, Math.min(20, opts.count))
   const questions: QuizQuestion[] = []
   const kinds: QuizKind[] =
     opts.kind === "mixed"

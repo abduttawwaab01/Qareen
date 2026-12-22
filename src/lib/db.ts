@@ -31,19 +31,22 @@ const READ_METHODS = new Set([
 ])
 
 const TRANSIENT_DB_ERROR =
-  /connection terminated|connection.*closed|websocket.*closed|ECONNRESET|ETIMEDOUT|P1017|server closed the connection unexpectedly/i
+  /connection terminated|connection.*closed|websocket.*closed|network error|non-101|ErrorEvent|ECONNRESET|ETIMEDOUT|P1017|server closed the connection unexpectedly/i
 
 function isTransientDbError(error: unknown): boolean {
-  return error instanceof Error && TRANSIENT_DB_ERROR.test(error.message)
+  if (!error || typeof error !== "object") return false
+  const rec = error as { message?: unknown; name?: unknown; type?: unknown }
+  const text = [rec.message, rec.name, rec.type].filter((v) => typeof v === "string").join(" ")
+  return TRANSIENT_DB_ERROR.test(text)
 }
 
 async function retryRead<T>(run: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       return await run()
     } catch (error) {
-      if (attempt === 2 || !isTransientDbError(error)) throw error
-      await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
+      if (attempt === 3 || !isTransientDbError(error)) throw error
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)))
     }
   }
   throw new Error("Unreachable")

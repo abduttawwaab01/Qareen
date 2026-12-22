@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { RouterProvider, useRouter, hrefFor } from './router'
 import { useSession, usePlayer } from './store'
 import { readFocusLock, isFocusActive } from './hifzFocus'
+import { playBismillahOnOpen } from './bismillah'
 import PlayerDock from './PlayerDock'
 import Landing from './views/Landing'
 import Auth from './views/Auth'
@@ -98,6 +99,12 @@ function Shell() {
     }
   }, [reciters, prefs.defaultReciter])
 
+  // Basmala in Husary's voice once on app open / sign-in
+  useEffect(() => {
+    if (!ready) return
+    playBismillahOnOpen(prefs.bismillahOnLoad, usePlayer.getState().playing)
+  }, [ready, user?.id, prefs.bismillahOnLoad])
+
   if (!ready) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background">
@@ -145,7 +152,13 @@ function Shell() {
     }
     if (p === '/audio') return <AudioLibrary />
     if (p === '/hifz') return <Hifz />
-    if (p === '/hifz/session') return <HifzSession focusPassage={route.query.passage} />
+    if (p === '/hifz/session') return (
+      <HifzSession
+        key={`${route.query.passage ?? ''}|${route.query.free ?? ''}`}
+        focusPassage={route.query.passage}
+        freePractice={route.query.free === '1'}
+      />
+    )
     if (p === '/hifz/review') return <HifzReview />
     if (p === '/hifz/plan/new') return <Hifz />
     if (p === '/quiz') return <Quiz initialType={route.query.type} initialScope={route.query.scope ?? (route.query.surah ? `surah:${route.query.surah}` : undefined)} initialAyah={route.query.ayah} />

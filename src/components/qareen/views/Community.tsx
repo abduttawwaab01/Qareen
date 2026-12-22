@@ -19,7 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { toast } from 'sonner'
 import { useRouter } from '../router'
 import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
-import { takePendingRecitation, takePendingVerse, type PendingVerse } from '../pendingShare'
+import { takePendingImage, takePendingRecitation, takePendingVerse, type PendingVerse } from '../pendingShare'
 import { hrefFor } from '../router'
 import { SponsoredCard } from '../SponsoredCard'
 
@@ -336,6 +336,17 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
   const timerRef = useRef<number | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const previewRef = useRef<HTMLVideoElement | null>(null)
+
+  // accept a designed ayah image from the Reader
+  useEffect(() => {
+    const img = takePendingImage()
+    if (img) {
+      setMedia({ blob: img.blob, kind: 'image', mimeType: 'image/png', source: 'upload' })
+      setBody(img.caption)
+      setKind('post')
+      toast.success('Ayah image attached — add a reflection and post')
+    }
+  }, [])
 
   // accept a take shared from the Recitation studio
   useEffect(() => {

@@ -32,7 +32,8 @@ export const apiPost = <T = unknown>(path: string, data?: unknown) =>
   api<T>(path, { method: 'POST', body: JSON.stringify(data ?? {}) })
 export const apiPatch = <T = unknown>(path: string, data?: unknown) =>
   api<T>(path, { method: 'PATCH', body: JSON.stringify(data ?? {}) })
-export const apiDelete = <T = unknown>(path: string) => api<T>(path, { method: 'DELETE' })
+export const apiDelete = <T = unknown>(path: string, data?: unknown) =>
+  api<T>(path, { method: 'DELETE', body: data === undefined ? undefined : JSON.stringify(data) })
 
 // ── tiny data hook (avoids provider boilerplate; app-scale caching is fine) ──
 import { useCallback, useEffect, useRef, useState } from 'react'

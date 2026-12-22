@@ -3,7 +3,7 @@
 // Qareen Hifz — memorization dashboard: plans, due queue, passage statuses.
 import { useState } from 'react'
 import { Link, useRouter } from '../router'
-import { apiPost, useApiData } from '../api'
+import { apiDelete, apiPost, useApiData } from '../api'
 import { useSession } from '../store'
 import { Spinner, EmptyState } from '../ui'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,7 +16,7 @@ import { Slider } from '@/components/ui/slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from 'sonner'
 
-type Plan = { id: string; name: string; planType: string; targetAyatPerDay: number; isActive: boolean; passages: { id: string; status: string; dueDate: string }[] }
+type Plan = { id: string; name: string; planType: string; targetAyatPerDay: number; cadenceDays?: number; isActive: boolean; passages: { id: string; status: string; dueDate: string }[] }
 type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; needsRevision: boolean; confidence: number; intervalDays: number; dueDate: string; timesReviewed: number; lapseCount: number }
 
 const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
@@ -37,6 +37,7 @@ export default function Hifz() {
   const [to, setTo] = useState('10')
   const [perDay, setPerDay] = useState(5)
   const [planType, setPlanType] = useState('daily')
+  const [cadenceDays, setCadenceDays] = useState(7)
   const [name, setName] = useState('')
   const { data: surahs } = useApiData<{ surahs: { id: number; nameEnglish: string; ayahCount: number }[] }>('/quran/surahs')
 
@@ -66,17 +67,42 @@ export default function Hifz() {
       const res = await apiPost<{ passagesCreated: number }>('/hifz/plans', {
         name: name || undefined,
         planType,
+        cadenceDays,
         targetAyatPerDay: perDay,
         surahId: Number(surahId),
         fromAyah: Number(from) || 1,
         toAyah: Number(to) || 1,
       })
-      toast.success(`Plan created — ${res.passagesCreated} passages paced across days`)
+      toast.success(`Plan created — ${res.passagesCreated} passages paced ${planType}`)
       setDialogOpen(false)
       plans.refetch()
       passages.refetch()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed')
+    }
+  }
+
+  async function deletePlan(plan: Plan) {
+    if (!window.confirm(`Delete “${plan.name}” and its passages? This cannot be undone.`)) return
+    try {
+      await apiDelete('/hifz/plans', { id: plan.id })
+      toast.success('Plan deleted')
+      plans.refetch()
+      passages.refetch()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not delete plan')
+    }
+  }
+
+  async function deletePassage(id: string) {
+    if (!window.confirm('Remove this passage from Hifz?')) return
+    try {
+      await apiDelete('/hifz/passages', { id })
+      toast.success('Passage removed')
+      passages.refetch()
+      plans.refetch()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not remove passage')
     }
   }
 
@@ -104,12 +130,28 @@ export default function Hifz() {
       <Card className="qareen-hero qareen-holo rounded-2xl text-white border-0">
         <CardContent className="p-5 flex items-center justify-between gap-3">
           <div>
-            <div className="font-medium">{due.length > 0 ? `${due.length} passage${due.length === 1 ? '' : 's'} ready for revision` : 'Nothing due right now'}</div>
-            <div className="text-sm text-white/80 mt-0.5">{due.length > 0 ? 'A calm session of recall and gentle rating awaits.' : 'New passages unlock on their schedule.'}</div>
+            <div className="font-medium">{due.length > 0 ? `${due.length} passage${due.length === 1 ? '' : 's'} ready for revision` : 'No revision is due — practice is still open'}</div>
+            <div className="text-sm text-white/80 mt-0.5">
+              {due.length > 0
+                ? 'A calm session of recall and gentle rating awaits. You can also practise any passage whenever you wish.'
+                : 'Your plan paces revisions, but Hifz is never locked. Memorize or review any passage today if you want to.'}
+            </div>
           </div>
-          <Button disabled={!due.length} className="qareen-gold-button bg-[var(--gold-solid)] text-white hover:bg-[var(--gold-solid)] shrink-0" onClick={() => navigate('/hifz/session')}>
-            {due.length ? 'Begin session' : 'Rest well'}
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+            {due.length > 0 && (
+              <Button className="qareen-gold-button bg-[var(--gold-solid)] text-white hover:bg-[var(--gold-solid)]" onClick={() => navigate('/hifz/session')}>
+                Begin due session
+              </Button>
+            )}
+            <Button
+              variant={due.length > 0 ? 'outline' : 'secondary'}
+              className={due.length > 0 ? 'bg-background/10 text-white border-white/30' : 'qareen-gold-button bg-[var(--gold-solid)] text-white'}
+              disabled={all.length === 0}
+              onClick={() => navigate('/hifz/session?free=1')}
+            >
+              {due.length > 0 ? 'Practice anytime' : 'Practice now'}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -157,6 +199,7 @@ export default function Hifz() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Badge variant="outline" className={st.cls}>{st.label}</Badge>
                       <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate(`/hifz/session?passage=${p.id}`)}>Practice</Button>
+                      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => deletePassage(p.id)} aria-label={`Remove passage ${p.surahId}:${p.fromAyah}`}>Remove</Button>
                     </div>
                   </div>
                 )
@@ -174,11 +217,16 @@ export default function Hifz() {
             <div className="space-y-2">
               {plans.data.plans.map((pl) => (
                 <div key={pl.id} className="flex items-center justify-between rounded-xl border px-3 py-2.5 text-sm">
-                  <div>
-                    <div className="font-medium">{pl.name}</div>
-                    <div className="text-xs text-muted-foreground">{pl.planType} · {pl.targetAyatPerDay} ayat/day · {pl.passages.length} passages</div>
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{pl.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {pl.planType} · every {pl.cadenceDays ?? (pl.planType === 'weekly' ? 7 : pl.planType === 'monthly' ? 30 : 1)} day(s) · {pl.targetAyatPerDay} ayat/passage · {pl.passages.length} passages
+                    </div>
                   </div>
-                  <Link to="/hifz/review" className="text-xs text-primary font-medium">Schedule →</Link>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link to="/hifz/review" className="text-xs text-primary font-medium">Schedule →</Link>
+                    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" onClick={() => deletePlan(pl)}>Delete</Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -191,7 +239,7 @@ export default function Hifz() {
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base">New Hifz plan</DialogTitle>
-            <DialogDescription className="text-xs">Passages are paced into daily chunks. You can revise any passage anytime — the plan guides, never forces.</DialogDescription>
+            <DialogDescription className="text-xs">Passages are paced daily, weekly, monthly or by your own interval. You can revise any passage anytime — the plan guides, never forces.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -222,10 +270,25 @@ export default function Hifz() {
                 <SelectContent>
                   <SelectItem value="daily">Daily</SelectItem>
                   <SelectItem value="weekly">Weekly</SelectItem>
-                  <SelectItem value="custom">Custom</SelectItem>
+                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="custom">Custom interval</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {planType === 'custom' && (
+              <div>
+                <Label>Every how many days?</Label>
+                <Input
+                  inputMode="numeric"
+                  min={1}
+                  max={365}
+                  value={cadenceDays}
+                  onChange={(e) => setCadenceDays(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
+                  className="mt-1.5"
+                />
+                <p className="text-[10px] text-muted-foreground mt-1">The first passage is today; later passages follow this interval.</p>
+              </div>
+            )}
             <div>
               <Label>Name (optional)</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={`${selected?.nameEnglish ?? 'Surah'} ${from}–${to}`} className="mt-1.5" />

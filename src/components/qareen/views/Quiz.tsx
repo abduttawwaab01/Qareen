@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from '../router'
 import { apiPost, useApiData } from '../api'
-import { useSession, usePlayer, audioUrlFor } from '../store'
+import { useSession, usePlayer, audioUrlFor, type Prefs } from '../store'
 import { Arabic, Spinner, EmptyState } from '../ui'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -48,21 +48,89 @@ const KINDS = [
   { key: 'dailyReview', label: 'Daily review challenge', desc: 'From your own hifz passages' },
 ]
 
+type QuizConfig = { kind: string; scope: string; difficulty: string; count: number; ayah?: number }
+
+function scopeFromPrefs(prefs: Prefs): string {
+  if (prefs.quizScope === 'surah') return `surah:${prefs.quizSurah}`
+  if (prefs.quizScope === 'juz') return `juz:${prefs.quizJuz}`
+  if (prefs.quizScope === 'custom') return `range:${prefs.quizFromSurah}:${prefs.quizToSurah}`
+  return prefs.quizScope
+}
+
+function configFromPrefs(prefs: Prefs, initial?: { type?: string; scope?: string; ayah?: string }): QuizConfig {
+  return {
+    kind: initial?.type ?? 'mixed',
+    scope: initial?.scope ?? scopeFromPrefs(prefs),
+    difficulty: prefs.quizDifficulty,
+    count: prefs.quizLength,
+    ...(initial?.ayah ? { ayah: Number(initial.ayah) } : {}),
+  }
+}
+
+function scopeMode(scope: string): string {
+  if (scope.startsWith('surah:')) return 'surah'
+  if (scope.startsWith('juz:')) return 'juz'
+  if (scope.startsWith('range:')) return 'custom'
+  return scope
+}
+
+function resolveScope(scope: string, currentSurahId: number | null, fallbackSurah: number): string {
+  if (scope === 'auto') return `surah:${currentSurahId ?? fallbackSurah}`
+  if (scope.startsWith('range:')) {
+    const [, fromRaw, toRaw] = scope.split(':')
+    const from = Math.min(114, Math.max(1, Number(fromRaw) || 1))
+    const to = Math.min(114, Math.max(from, Number(toRaw) || from))
+    return `range:${from}:${to}`
+  }
+  return scope
+}
+
+function prefsPatchFromConfig(config: QuizConfig): Partial<Prefs> {
+  const mode = scopeMode(config.scope)
+  const patch: Partial<Prefs> = {
+    quizDifficulty: config.difficulty as Prefs['quizDifficulty'],
+    quizLength: config.count,
+  }
+  if (mode === 'surah') {
+    patch.quizScope = 'surah'
+    patch.quizSurah = Number(config.scope.slice(6)) || 1
+  } else if (mode === 'juz') {
+    patch.quizScope = 'juz'
+    patch.quizJuz = Number(config.scope.slice(4)) || 30
+  } else if (mode === 'custom') {
+    const [, fromRaw, toRaw] = config.scope.split(':')
+    const from = Number(fromRaw) || 1
+    patch.quizScope = 'custom'
+    patch.quizFromSurah = from
+    patch.quizToSurah = Math.max(from, Number(toRaw) || from)
+  } else {
+    patch.quizScope = mode as Prefs['quizScope']
+  }
+  return patch
+}
+
 export default function Quiz({ initialType, initialScope, initialAyah }: { initialType?: string; initialScope?: string; initialAyah?: string }) {
-  const { user } = useSession()
+  const { user, prefs, savePrefs } = useSession()
   const { navigate } = useRouter()
-  const [config, setConfig] = useState<{ kind: string; scope: string; difficulty: string; count: number; ayah?: number }>({
-    kind: initialType ?? 'mixed',
-    scope: initialScope ?? 'all',
-    difficulty: 'beginner',
-    count: 8,
-    ...(initialAyah ? { ayah: Number(initialAyah) } : {}),
-  })
+  const [config, setConfig] = useState<QuizConfig>(() => configFromPrefs(prefs, { type: initialType, scope: initialScope, ayah: initialAyah }))
+  const configured = useRef(false)
   const [session, setSession] = useState<GenResponse | null>(null)
   const [starting, setStarting] = useState(false)
   const { data: surahs } = useApiData<{ surahs: { id: number; nameEnglish: string; ayahCount: number }[] }>('/quran/surahs')
+  const current = useApiData<{ surahId: number | null; source: string }>(user ? '/hifz/current' : null)
+
+  useEffect(() => {
+    if (configured.current) return
+    configured.current = true
+    setConfig(configFromPrefs(prefs, { type: initialType, scope: initialScope, ayah: initialAyah }))
+  }, [prefs, initialType, initialScope, initialAyah])
 
   const scopeValue = useMemo(() => config.scope, [config.scope])
+  const effectiveScope = useMemo(
+    () => resolveScope(scopeValue, current.data?.surahId ?? null, prefs.quizSurah),
+    [scopeValue, current.data?.surahId, prefs.quizSurah],
+  )
+  const followingSurah = scopeValue === 'auto' ? (current.data?.surahId ?? prefs.quizSurah) : null
 
   function start() {
     if ((config.kind === 'dailyReview' || config.scope === 'review') && !user) {
@@ -70,8 +138,9 @@ export default function Quiz({ initialType, initialScope, initialAyah }: { initi
       navigate('/auth/signin')
       return
     }
+    if (user) void savePrefs(prefsPatchFromConfig(config)).catch(() => {})
     setStarting(true)
-    apiPost<GenResponse>('/quiz/generate', config)
+    apiPost<GenResponse>('/quiz/generate', { ...config, scope: effectiveScope })
       .then((res) => {
         if (!res.questions.length) {
           setSession(null)
@@ -115,13 +184,27 @@ export default function Quiz({ initialType, initialScope, initialAyah }: { initi
             </div>
             <div>
               <Label className="text-xs">Scope</Label>
-              <Select value={scopeValue.startsWith('surah:') ? 'surah' : scopeValue.startsWith('juz:') ? 'juz' : scopeValue} onValueChange={(v) => setConfig({ ...config, scope: v === 'surah' ? 'surah:112' : v === 'juz' ? 'juz:30' : v })}>
+              <Select
+                value={scopeMode(scopeValue)}
+                onValueChange={(v) => setConfig({
+                  ...config,
+                  scope: v === 'surah'
+                    ? `surah:${current.data?.surahId ?? prefs.quizSurah}`
+                    : v === 'juz'
+                      ? `juz:${prefs.quizJuz}`
+                      : v === 'custom'
+                        ? `range:${prefs.quizFromSurah}:${prefs.quizToSurah}`
+                        : v,
+                })}
+              >
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="auto">Follow my memorization</SelectItem>
                   <SelectItem value="all">Whole Qur&apos;an</SelectItem>
-                  <SelectItem value="review">My hifz passages</SelectItem>
                   <SelectItem value="surah">One surah…</SelectItem>
                   <SelectItem value="juz">One juz…</SelectItem>
+                  <SelectItem value="custom">Surah range…</SelectItem>
+                  <SelectItem value="review">My hifz passages</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -147,11 +230,46 @@ export default function Quiz({ initialType, initialScope, initialAyah }: { initi
                 </Select>
               </div>
             )}
+            {scopeValue.startsWith('range:') && (() => {
+              const [, fromRaw, toRaw] = scopeValue.split(':')
+              const from = Number(fromRaw) || 1
+              const to = Number(toRaw) || from
+              return (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs">From surah</Label>
+                    <Select value={String(from)} onValueChange={(v) => setConfig({ ...config, scope: `range:${v}:${Math.max(Number(v), to)}` })}>
+                      <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                      <SelectContent className="max-h-56">
+                        {(surahs?.surahs ?? []).map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.id}. {s.nameEnglish}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">To surah</Label>
+                    <Select value={String(to)} onValueChange={(v) => setConfig({ ...config, scope: `range:${Math.min(from, Number(v))}:${v}` })}>
+                      <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                      <SelectContent className="max-h-56">
+                        {(surahs?.surahs ?? []).map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.id}. {s.nameEnglish}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )
+            })()}
             <div>
               <Label className="text-xs">Questions · {config.count}</Label>
-              <Slider className="mt-3" value={[config.count]} min={3} max={15} onValueChange={(v) => setConfig({ ...config, count: v[0] })} />
+              <Slider className="mt-3" value={[config.count]} min={3} max={20} onValueChange={(v) => setConfig({ ...config, count: v[0] })} />
             </div>
           </div>
+          {scopeValue === 'auto' && (
+            <p className="text-[11px] text-primary mt-3">
+              {current.data?.surahId
+                ? `Following Surah ${current.data.surahId} — the surah of your active Hifz passage.`
+                : `No active Hifz passage yet — using your saved Surah ${prefs.quizSurah}.`}
+            </p>
+          )}
+          {!user && <p className="text-[11px] text-muted-foreground mt-2">Your saved quiz rules apply when you sign in; guests get a 5-question sample.</p>}
         </CardContent>
       </Card>
 

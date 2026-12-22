@@ -29,6 +29,7 @@ export type Prefs = {
   translationCodes: string[]
   showTransliteration: boolean
   wordByWordEnabled: boolean
+  bismillahOnLoad: boolean
   tajweed: boolean
   readerTheme: 'ivory' | 'parchment' | 'night'
   defaultReciter: string
@@ -38,6 +39,13 @@ export type Prefs = {
   dailyAyatMemorizeGoal: number
   dailyAyatReadGoal: number
   gamificationEnabled: boolean
+  quizScope: 'auto' | 'all' | 'review' | 'surah' | 'juz' | 'custom'
+  quizSurah: number
+  quizJuz: number
+  quizFromSurah: number
+  quizToSurah: number
+  quizLength: number
+  quizDifficulty: 'beginner' | 'intermediate' | 'advanced'
   onboardedAt: string | null
 }
 
@@ -51,7 +59,8 @@ export const DEFAULT_PREFS: Prefs = {
   showTranslation: true,
   translationCodes: ['en.sahih'],
   showTransliteration: false,
-  wordByWordEnabled: false,
+  wordByWordEnabled: true,
+  bismillahOnLoad: true,
   tajweed: false,
   readerTheme: 'ivory',
   defaultReciter: 'Husary_Muallim_128kbps',
@@ -61,6 +70,13 @@ export const DEFAULT_PREFS: Prefs = {
   dailyAyatMemorizeGoal: 5,
   dailyAyatReadGoal: 20,
   gamificationEnabled: true,
+  quizScope: 'auto',
+  quizSurah: 1,
+  quizJuz: 30,
+  quizFromSurah: 1,
+  quizToSurah: 114,
+  quizLength: 10,
+  quizDifficulty: 'beginner',
   onboardedAt: null,
 }
 

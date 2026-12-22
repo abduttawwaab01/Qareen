@@ -210,7 +210,8 @@ model UserPreference {
   showTranslation       Boolean   @default(true)
   translationCodes      String    @default("[\"en.sahih\"]") // JSON array
   showTransliteration   Boolean   @default(false)
-  wordByWordEnabled     Boolean   @default(false) // stays false: no verified alignment dataset
+  wordByWordEnabled     Boolean   @default(true) // verified 77,430-word alignment ships in /app/data/wbw
+  bismillahOnLoad       Boolean   @default(true) // play Husary's Basmala once on app open / sign-in
   readerTheme           String    @default("ivory") // ivory | parchment | night
   defaultReciter        String    @default("Husary_Muallim_128kbps")
   arabicProficiency     String    @default("beginner")
@@ -220,6 +221,13 @@ model UserPreference {
   dailyAyatReadGoal     Int       @default(20)
   gamificationEnabled   Boolean   @default(true)
   tajweed               Boolean   @default(false) // markup-based tajweed colouring in the reader
+  quizScope             String    @default("auto") // auto | all | review | surah | juz | custom
+  quizSurah             Int       @default(1)
+  quizJuz               Int       @default(30)
+  quizFromSurah         Int       @default(1)
+  quizToSurah           Int       @default(114)
+  quizLength            Int       @default(10)
+  quizDifficulty        String    @default("beginner") // beginner | intermediate | advanced
   onboardedAt           DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -8,6 +8,8 @@ const THEMES = ["light", "dark", "system"]
 const READER_THEMES = ["ivory", "parchment", "night"]
 const MODES = ["continuous", "ayah"]
 const PROFICIENCY = ["beginner", "intermediate", "advanced", "hafiz"]
+const QUIZ_SCOPES = ["auto", "all", "review", "surah", "juz", "custom"]
+const QUIZ_DIFFICULTY = ["beginner", "intermediate", "advanced"]
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,8 +35,8 @@ export async function POST(req: NextRequest) {
       showTranslation: typeof body.showTranslation === "boolean" ? body.showTranslation : current.showTranslation,
       translationCodes: JSON.stringify(list(body.translationCodes, null, JSON.parse(current.translationCodes))),
       showTransliteration: typeof body.showTransliteration === "boolean" ? body.showTransliteration : current.showTransliteration,
-      // word-by-word stays false: no verified alignment dataset ships with this build
-      wordByWordEnabled: false,
+      wordByWordEnabled: typeof body.wordByWordEnabled === "boolean" ? body.wordByWordEnabled : current.wordByWordEnabled,
+      bismillahOnLoad: typeof body.bismillahOnLoad === "boolean" ? body.bismillahOnLoad : current.bismillahOnLoad,
       readerTheme: READER_THEMES.includes(String(body.readerTheme)) ? String(body.readerTheme) : current.readerTheme,
       defaultReciter: typeof body.defaultReciter === "string" && body.defaultReciter.length < 64 ? body.defaultReciter : current.defaultReciter,
       arabicProficiency: PROFICIENCY.includes(String(body.arabicProficiency)) ? String(body.arabicProficiency) : current.arabicProficiency,
@@ -45,8 +47,16 @@ export async function POST(req: NextRequest) {
       gamificationEnabled: typeof body.gamificationEnabled === "boolean" ? body.gamificationEnabled : current.gamificationEnabled,
       // tajweed colouring in the reader (markup-based, all 6,236 ayat)
       tajweed: typeof body.tajweed === "boolean" ? body.tajweed : current.tajweed,
+      quizScope: QUIZ_SCOPES.includes(String(body.quizScope)) ? String(body.quizScope) : current.quizScope,
+      quizSurah: clampInt(body.quizSurah, 1, 114, current.quizSurah),
+      quizJuz: clampInt(body.quizJuz, 1, 30, current.quizJuz),
+      quizFromSurah: clampInt(body.quizFromSurah, 1, 114, current.quizFromSurah),
+      quizToSurah: clampInt(body.quizToSurah, 1, 114, current.quizToSurah),
+      quizLength: clampInt(body.quizLength, 3, 20, current.quizLength),
+      quizDifficulty: QUIZ_DIFFICULTY.includes(String(body.quizDifficulty)) ? String(body.quizDifficulty) : current.quizDifficulty,
       onboardedAt: body.onboardedAt ? new Date() : current.onboardedAt,
     }
+    if (data.quizToSurah < data.quizFromSurah) data.quizToSurah = data.quizFromSurah
     const prefs = await db.userPreference.update({ where: { userId: user.id }, data })
     const { prefsToJson } = await import("@/lib/serialize")
     return ok(prefsToJson(prefs))

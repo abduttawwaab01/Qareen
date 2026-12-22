@@ -222,6 +222,8 @@ export function Settings() {
   const { navigate } = useRouter()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
+  const { data: surahs } = useApiData<{ surahs: { id: number; nameEnglish: string; ayahCount: number }[] }>('/quran/surahs')
+  const current = useApiData<{ surahId: number | null; source: string }>('/hifz/current')
 
   if (!user) return <EmptyState icon="⚙" title="Sign in to manage settings" />
 
@@ -252,7 +254,8 @@ export function Settings() {
           </summary>
           <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
             <p>Open <span className="font-medium text-foreground">Qur&apos;an</span> from the menu to browse surahs/juz and open a surah.</p>
-            <p>In the reader, tap an ayah to focus it. Use the player controls to play recitation, choose a reciter, and switch continuous/ayah mode.</p>
+            <p>In the reader, tap an ayah to focus it. Open “Meaning” to tap any word for its verified meaning, transliteration, real word voice and tajweed rules.</p>
+            <p>Use the player controls to play recitation, choose a reciter, and switch continuous/ayah mode.</p>
             <p>Use <span className="font-medium text-foreground">Audio</span> to explore reciters and set your default reciter.</p>
             <p>Use <span className="font-medium text-foreground">Search</span> to find ayat by text/reference.</p>
           </div>
@@ -289,7 +292,7 @@ export function Settings() {
             <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">▾</span>
           </summary>
           <div className="mt-2 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
-            <p>Open <span className="font-medium text-foreground">Quiz</span>, choose a mode/scope (surah or juz), and answer at your pace.</p>
+            <p>Set your quiz passage, difficulty and length under Quiz defaults above. The Quiz page starts with those saved rules; “Follow my memorization” follows the surah in your active Hifz plan.</p>
             <p>Open <span className="font-medium text-foreground">Tajweed Academy</span> to study lessons and practice rules with examples.</p>
             <p>For recitation practice, use <span className="font-medium text-foreground">Recite studio</span> to record and compare your recitation. Tajweed quality is best confirmed with a qualified teacher.</p>
           </div>
@@ -376,6 +379,107 @@ export function Settings() {
               <SelectItem value="ayah">Ayah by ayah</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+      </CardContent></Card>
+
+      <Card className="rounded-2xl"><CardContent className="p-4 space-y-4">
+        <div>
+          <div className="text-sm font-medium">Quiz defaults</div>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Quizzes open with these rules. “Follow my memorization” uses the surah of your active Hifz passage.
+          </p>
+          {current.data?.surahId && (
+            <p className="text-[11px] text-primary mt-1">
+              Currently following Surah {current.data.surahId} ({current.data.source.replace('_', ' ')})
+            </p>
+          )}
+        </div>
+        <div>
+          <Label className="text-xs">Passage scope</Label>
+          <Select value={prefs.quizScope} onValueChange={(v) => void savePrefs({ quizScope: v as typeof prefs.quizScope })}>
+            <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Follow my memorization</SelectItem>
+              <SelectItem value="all">Whole Qur&apos;an</SelectItem>
+              <SelectItem value="surah">One surah</SelectItem>
+              <SelectItem value="juz">One juz</SelectItem>
+              <SelectItem value="custom">Surah range</SelectItem>
+              <SelectItem value="review">My Hifz passages</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {prefs.quizScope === 'surah' && (
+          <div>
+            <Label className="text-xs">Surah</Label>
+            <Select value={String(prefs.quizSurah)} onValueChange={(v) => void savePrefs({ quizSurah: Number(v) })}>
+              <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+              <SelectContent className="max-h-56">
+                {(surahs?.surahs ?? []).map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.id}. {s.nameEnglish}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {prefs.quizScope === 'juz' && (
+          <div>
+            <Label className="text-xs">Juz</Label>
+            <Select value={String(prefs.quizJuz)} onValueChange={(v) => void savePrefs({ quizJuz: Number(v) })}>
+              <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 30 }, (_, i) => <SelectItem key={i + 1} value={String(i + 1)}>Juz {i + 1}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {prefs.quizScope === 'custom' && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs">From surah</Label>
+              <Select value={String(prefs.quizFromSurah)} onValueChange={(v) => {
+                const from = Number(v)
+                void savePrefs({ quizFromSurah: from, quizToSurah: Math.max(from, prefs.quizToSurah) })
+              }}>
+                <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                <SelectContent className="max-h-56">
+                  {(surahs?.surahs ?? []).map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.id}. {s.nameEnglish}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">To surah</Label>
+              <Select value={String(prefs.quizToSurah)} onValueChange={(v) => {
+                const to = Number(v)
+                void savePrefs({ quizToSurah: to, quizFromSurah: Math.min(to, prefs.quizFromSurah) })
+              }}>
+                <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                <SelectContent className="max-h-56">
+                  {(surahs?.surahs ?? []).map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.id}. {s.nameEnglish}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+        <div>
+          <Label className="text-xs">Difficulty</Label>
+          <Select value={prefs.quizDifficulty} onValueChange={(v) => void savePrefs({ quizDifficulty: v as 'beginner' | 'intermediate' | 'advanced' })}>
+            <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="beginner">Beginner</SelectItem>
+              <SelectItem value="intermediate">Intermediate</SelectItem>
+              <SelectItem value="advanced">Advanced</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs">Questions · {prefs.quizLength}</Label>
+          <Slider className="mt-2" value={[prefs.quizLength]} min={3} max={20} step={1} onValueChange={(v) => void savePrefs({ quizLength: v[0] })} />
+        </div>
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Word meanings in reader</Label>
+          <Switch checked={prefs.wordByWordEnabled} onCheckedChange={(v) => void savePrefs({ wordByWordEnabled: v })} />
+        </div>
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Play Bismillah when the app opens (Husary)</Label>
+          <Switch checked={prefs.bismillahOnLoad} onCheckedChange={(v) => void savePrefs({ bismillahOnLoad: v })} />
         </div>
       </CardContent></Card>
 

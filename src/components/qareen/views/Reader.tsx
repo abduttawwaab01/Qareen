@@ -12,7 +12,9 @@ import {
   useTajweedMarkup, ayahSegments, segmentsToWords, type TajweedWord,
 } from '../TajweedReader'
 import { TAJWEED_RULES, TAJWEED_RULE_LIST, rulesInSegments, type TajweedRule } from '@/lib/tajweed-markup'
-import { setPendingVerse } from '../pendingShare'
+import { alignedTokens, loadWbwData, wordDetail, playWordAudio, stopWordAudio, type WbwData } from '../wbw'
+import { setPendingImage, setPendingVerse } from '../pendingShare'
+import { renderAyahShareCard, shareAyahAsImage } from '../shareCard'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -77,7 +79,10 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
   const [tajSheet, setTajSheet] = useState<TajSheetState | null>(null)
   const [shareFor, setShareFor] = useState<Ayah | null>(null)
   const [meaningFor, setMeaningFor] = useState<Ayah | null>(null)
-  const [meaningWord, setMeaningWord] = useState<string | null>(null)
+  const [meaningWordIndex, setMeaningWordIndex] = useState<number | null>(null)
+  const [wbw, setWbw] = useState<WbwData | null>(null)
+  const [playingWordIndex, setPlayingWordIndex] = useState<number | null>(null)
+  const wbwRequested = useRef(false)
   const tajHintShown = useRef(false)
 
   function speakArabic(text: string) {
@@ -92,6 +97,25 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
       if (ar) u.voice = ar
       window.speechSynthesis.speak(u)
     } catch { toast.error('Could not play pronunciation') }
+  }
+
+  // Word-by-word meanings and real per-word audio load once, lazily.
+  useEffect(() => {
+    if (!meaningFor || wbwRequested.current) return
+    wbwRequested.current = true
+    loadWbwData()
+      .then(setWbw)
+      .catch(() => toast.error('Word meanings could not be loaded right now.'))
+  }, [meaningFor])
+
+  function playWordVoice(url: string, index: number) {
+    playWordAudio(url, (state) => {
+      if (state === 'playing') setPlayingWordIndex(index)
+      else {
+        setPlayingWordIndex(null)
+        if (state === 'error') toast.error('This word voice could not be played.')
+      }
+    })
   }
 
   // focus + last-read
@@ -340,8 +364,12 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                       </SelectContent>
                     </Select>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs">Show word meanings in ayah details</Label>
+                    <Switch checked={prefs.wordByWordEnabled} onCheckedChange={(v) => { void savePrefs({ wordByWordEnabled: v }).catch(() => {}) }} />
+                  </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Word-by-word display is unavailable in this build (no verified alignment dataset yet).
+                    Open “Meaning” on any ayah to tap each word for its verified meaning, transliteration, real word voice and tajweed rules.
                   </p>
                 </div>
               </SheetContent>
@@ -613,7 +641,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
       </Sheet>
 
       {/* meaning & tajweed rules dialog */}
-      <Dialog open={!!meaningFor} onOpenChange={(o) => { if (!o) { setMeaningFor(null); setMeaningWord(null) } }}>
+      <Dialog open={!!meaningFor} onOpenChange={(o) => { if (!o) { setMeaningFor(null); setMeaningWordIndex(null); stopWordAudio(); setPlayingWordIndex(null) } }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base">Meaning & tajweed rules · {s.id}:{meaningFor?.number}</DialogTitle>
@@ -622,36 +650,67 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
             const displayText = meaningFor.bismillahSplit ? meaningFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : meaningFor.uthmani
             const segs = ayahSegments(taj.markup, surahId, meaningFor.number, meaningFor.bismillahSplit) ?? []
             const rules = rulesInSegments(segs)
-            const words = displayText.split(/\s+/).filter(Boolean)
-            const clean = (x: string) => x.replace(/[\u064B-\u065F]/g, '')
-            const selectedWord = meaningWord ? segmentsToWords(segs).find((w) => clean(w.segs.map((s) => s.text).join('')) === clean(meaningWord)) : null
-            const selectedRules = selectedWord?.rules ?? []
+            const words = alignedTokens(displayText)
+            const clean = (x: string) => x.replace(/[\u064B-\u065F\u0670]/g, '')
+            const tajWords = segmentsToWords(segs)
+            const selectedTajWord = meaningWordIndex === null ? null : (
+              tajWords.length === words.length
+                ? tajWords[meaningWordIndex]
+                : tajWords.find((w) => clean(w.segs.map((s) => s.text).join('')) === clean(words[meaningWordIndex] ?? ''))
+            )
+            const selectedRules = selectedTajWord?.rules ?? []
+            const selectedIndex = meaningWordIndex ?? 0
+            const selected = meaningWordIndex === null ? null : wordDetail(wbw, surahId, meaningFor.number, selectedIndex)
+            const selectedWordText = meaningWordIndex === null ? null : words[selectedIndex]
+            const selectedAudioUrl = selected?.audioUrl
             return (
               <div className="space-y-4">
                 <div dir="rtl" className="rounded-xl bg-accent/30 p-3 text-right">
                   <Arabic text={displayText} size={Math.min(30, prefs.arabicFontSize)} />
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Tap any word — meaning, voice pronunciation &amp; tajweed</p>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Tap any word — meaning, real voice &amp; tajweed</p>
+                  {!wbw && <p className="text-[11px] text-muted-foreground mb-2">Loading verified word meanings…</p>}
                   <div dir="rtl" className="flex flex-wrap gap-1.5">
-                    {words.map((w, i) => (
-                      <button key={`${w}-${i}`} onClick={() => setMeaningWord(w)} className={cn('rounded-lg border px-2 py-1', meaningWord === w ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent')}>
-                        <span dir="rtl" className="quran-text font-scheherazade text-lg">{w}</span>
-                      </button>
-                    ))}
+                    {words.map((w, i) => {
+                      const detail = wordDetail(wbw, surahId, meaningFor.number, i)
+                      const isPauseMark = detail.meaning === null && detail.transliteration === null && detail.audioUrl === null
+                      return (
+                        <button
+                          key={`${w}-${i}`}
+                          disabled={isPauseMark}
+                          onClick={() => { setMeaningWordIndex(i); stopWordAudio(); setPlayingWordIndex(null) }}
+                          className={cn(
+                            'rounded-lg border px-2 py-1 text-center disabled:opacity-50',
+                            meaningWordIndex === i ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent',
+                          )}
+                        >
+                          <span dir="rtl" className="quran-text font-scheherazade block text-lg leading-tight">{w}</span>
+                          {prefs.wordByWordEnabled && detail.meaning && (
+                            <span className="block text-[9px] font-sans leading-tight opacity-80 max-w-28">{detail.meaning}</span>
+                          )}
+                        </button>
+                      )
+                    })}
                   </div>
-                  {meaningWord && (
+                  {selected && selectedWordText && (
                     <div className="mt-2 rounded-xl border bg-muted/30 p-3 space-y-2">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div dir="rtl" className="quran-text font-scheherazade text-2xl">{meaningWord}</div>
-                        <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => speakArabic(meaningWord)}>🔊 Pronounce</Button>
-                          <Button size="sm" variant="outline" onClick={() => speakArabic(displayText)}>🔊 Whole ayah</Button>
+                        <div dir="rtl" className="quran-text font-scheherazade text-2xl">{selectedWordText}</div>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedAudioUrl ? (
+                            <Button size="sm" variant="outline" onClick={() => playWordVoice(selectedAudioUrl, selectedIndex)}>
+                              {playingWordIndex === selectedIndex ? '⏸ Playing…' : '▶ Word voice'}
+                            </Button>
+                          ) : (
+                            <Button size="sm" variant="outline" onClick={() => speakArabic(selectedWordText)}>🔊 Pronounce</Button>
+                          )}
+                          <Button size="sm" variant="ghost" onClick={() => speakArabic(selectedWordText)}>Device voice</Button>
+                          <Button size="sm" variant="outline" onClick={() => { playFrom(meaningFor.number); setMeaningFor(null) }}>Ayah recitation</Button>
                         </div>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Word-level meanings need verified alignment data and are not fabricated here. The verified ayah translation is below; tajweed markers for this word are shown when present.
-                      </p>
+                      {selected.meaning && <p className="text-sm"><span className="text-[10px] uppercase tracking-wide text-gold mr-1.5">Word meaning</span>{selected.meaning}</p>}
+                      {selected.transliteration && <p className="text-xs italic text-muted-foreground"><span className="not-italic text-[10px] uppercase tracking-wide mr-1.5">Pronounced</span>{selected.transliteration}</p>}
                       {selectedRules.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
                           {selectedRules.map((r) => (
@@ -664,6 +723,9 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                       ) : (
                         <p className="text-[11px] text-muted-foreground">No tajweed rule marker on this word in the markup.</p>
                       )}
+                      <p className="text-[10px] text-muted-foreground border-t pt-2">
+                        Word data and audio: Quran Foundation word-by-word resource, streamed from its CDN.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -725,6 +787,53 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
             <p className="text-[11px] text-muted-foreground px-1">
               The verse is attached to your post — add a written reflection, or record your own recitation of it, and share both.
             </p>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={async () => {
+                if (!shareFor) return
+                try {
+                  const display = shareFor.bismillahSplit ? shareFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : shareFor.uthmani
+                  const result = await shareAyahAsImage({
+                    surahId,
+                    ayahNumber: shareFor.number,
+                    surahName: data?.surah.nameEnglish ?? `Surah ${surahId}`,
+                    arabic: display,
+                    translation: shareFor.translation ?? '',
+                  })
+                  toast.success(result === 'shared' ? 'Ayah image shared' : 'Ayah image saved — you can post it anywhere')
+                } catch (e) {
+                  if (!(e instanceof Error && e.name === 'AbortError')) toast.error('Could not create the ayah image')
+                }
+              }}
+            >
+              🖼️ Share as designed image
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={async () => {
+                if (!shareFor) return
+                try {
+                  const display = shareFor.bismillahSplit ? shareFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : shareFor.uthmani
+                  const blob = await renderAyahShareCard({
+                    surahId,
+                    ayahNumber: shareFor.number,
+                    surahName: data?.surah.nameEnglish ?? `Surah ${surahId}`,
+                    arabic: display,
+                    translation: shareFor.translation ?? '',
+                  })
+                  setPendingImage({ blob, caption: `${data?.surah.nameEnglish ?? 'Qur\'an'} ${surahId}:${shareFor.number}` })
+                  setShareFor(null)
+                  navigate('/community')
+                  toast.success('Ayah image attached — add a reflection and post')
+                } catch {
+                  toast.error('Could not create the ayah image')
+                }
+              }}
+            >
+              🖼️ Post ayah image to the community
+            </Button>
             <Button variant="outline" className="w-full" onClick={() => { if (shareFor) shareExternal(shareFor); setShareFor(null) }}>
               ↗ Share outside the app (text + link)
             </Button>

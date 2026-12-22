@@ -18,27 +18,39 @@ import { cn } from '@/lib/utils'
 import { ayahWords } from '@/lib/arabic'
 import { ReciteCheck } from '../ReciteCheck'
 
-type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; confidence: number; timesReviewed: number }
-type DueData = { dueNow: Passage[] }
+type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; confidence: number; timesReviewed: number; dueDate: string }
+type ReviewData = {
+  dueNow: Passage[]
+  upcoming: Passage[]
+  freePassages: Passage[]
+  focusPassage: Passage | null
+  freePractice: boolean
+}
 type SurahData = { surah: { id: number; nameEnglish: string; nameArabic: string; ayahCount: number }; ayat: { number: number; uthmani: string; translation: string | null; transliteration: string | null }[] }
 
 const STEPS = ['Listen', 'Read', 'Repeat', 'Recite & record', 'Recall check', 'Record & verify', 'Rate', 'Scheduled']
 
-export default function HifzSession({ focusPassage }: { focusPassage?: string }) {
+export default function HifzSession({ focusPassage, freePractice }: { focusPassage?: string; freePractice?: boolean }) {
   const { user } = useSession()
   const { navigate } = useRouter()
   const player = usePlayer()
-  const due = useApiData<DueData>(user ? '/hifz/review' : null)
+  const query = focusPassage
+    ? `?passage=${encodeURIComponent(focusPassage)}`
+    : freePractice
+      ? '?free=1'
+      : ''
+  const due = useApiData<ReviewData>(user ? `/hifz/review${query}` : null)
 
   const queue = useMemo<Passage[]>(() => {
     if (!due.data) return []
-    const list = due.data.dueNow
-    if (focusPassage) {
-      const first = list.find((p) => p.id === focusPassage)
-      if (first) return [first, ...list.filter((p) => p.id !== focusPassage)]
+    const focus = due.data.focusPassage
+    if (focus) {
+      const source = due.data.freePassages.length ? due.data.freePassages : due.data.dueNow
+      return [focus, ...source.filter((p) => p.id !== focus.id)].slice(0, 60)
     }
-    return list
-  }, [due.data, focusPassage])
+    if (freePractice) return due.data.freePassages.slice(0, 60)
+    return due.data.dueNow
+  }, [due.data, focusPassage, freePractice])
 
   const [idx, setIdx] = useState(0)
   const [step, setStep] = useState(0)
@@ -51,6 +63,7 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
   const [busy, setBusy] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
   const [focusReady, setFocusReady] = useState(false)
+  const [completed, setCompleted] = useState(false)
 
   // Restore active focus lock (this session only)
   useEffect(() => {
@@ -74,6 +87,8 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
   }, [focusMode, focusReady])
 
   const passage = queue[idx]
+  const remainingDue = due.data?.dueNow ?? []
+  const nextPlanned = due.data?.upcoming[0] ?? null
 
   const loadSurah = useCallback(async (surahId: number) => {
     const d = await apiGet<SurahData>(`/quran/surah/${surahId}`)
@@ -178,14 +193,15 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
       }
       setIdx(idx + 1)
     } else {
-      // session finished
+      // Session finished — offer the next day's/week's passage instead of forcing a redirect.
       if (focusMode) {
         persistFocusLock(null)
         setFocusMode(false)
         setFocusReady(false)
       }
+      setCompleted(true)
+      due.refetch()
       toast.success('Session complete — steady, gentle progress.')
-      navigate('/hifz')
     }
   }
 
@@ -193,12 +209,49 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
     return <EmptyState icon="🧠" title="Sign in to practice memorization" hint="Your session flow and revision schedule are saved to your account." />
   }
   if (due.loading) return <Spinner />
+
+  if (completed) {
+    return (
+      <div className="p-4 sm:p-6 max-w-xl mx-auto pb-32">
+        <Card className="rounded-2xl text-center">
+          <CardContent className="p-7 space-y-4">
+            <div className="text-5xl">🌿</div>
+            <div className="text-lg font-semibold">Beautiful work — you finished this passage.</div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Nothing is locked. Continue now if you feel ready, or stop here. Your rating has already updated the next review.
+            </p>
+            <div className="space-y-2 pt-2">
+              {remainingDue.length > 0 && (
+                <Button className="w-full" onClick={() => navigate('/hifz/session')}>
+                  Continue with {remainingDue.length} more due passage{remainingDue.length === 1 ? '' : 's'}
+                </Button>
+              )}
+              {nextPlanned && (
+                <Button className="w-full" variant="outline" onClick={() => navigate(`/hifz/session?passage=${nextPlanned.id}`)}>
+                  Continue with next planned passage · {nextPlanned.surahId}:{nextPlanned.fromAyah}–{nextPlanned.toAyah}
+                  <span className="block text-[10px] font-normal text-muted-foreground">due {new Date(nextPlanned.dueDate).toLocaleDateString()}</span>
+                </Button>
+              )}
+              <Button className="w-full" variant="ghost" onClick={() => navigate('/hifz/session?free=1')}>
+                Practise any passage by choice
+              </Button>
+              <Button className="w-full" variant="ghost" onClick={() => navigate('/hifz')}>
+                Back to Hifz dashboard
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
   if (!queue.length) {
     return (
       <div className="p-6 max-w-xl mx-auto">
-        <EmptyState icon="🌿" title="Nothing is due right now" hint="Your schedule is resting. Create a plan or add a passage from the reader, or check the revision calendar." />
-        <div className="flex justify-center gap-3">
+        <EmptyState icon="🌿" title="No passage is in this session yet" hint="Create a plan or add a passage from the reader. You can still practise any saved passage whenever you wish." />
+        <div className="flex justify-center gap-3 flex-wrap">
           <Button onClick={() => navigate('/hifz')}>Hifz dashboard</Button>
+          <Button variant="outline" onClick={() => navigate('/hifz/session?free=1')}>Practise any passage</Button>
           <Button variant="outline" onClick={() => navigate('/hifz/review')}>Schedule</Button>
         </div>
       </div>
@@ -361,7 +414,7 @@ export default function HifzSession({ focusPassage }: { focusPassage?: string })
                 <Badge variant="outline" className="mt-2 border-primary text-primary">Now {schedule.status}</Badge>
                 <p className="text-xs text-muted-foreground mt-3">Small, steady reviews build lifelong retention.</p>
               </div>
-              <Button className="w-full" onClick={next}>{idx < queue.length - 1 ? 'Next passage' : 'Finish session'}</Button>
+              <Button className="w-full" onClick={next}>{idx < queue.length - 1 ? 'Next passage' : 'Finish this session'}</Button>
             </>
           )}
         </CardContent>

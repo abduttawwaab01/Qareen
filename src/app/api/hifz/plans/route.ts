@@ -3,6 +3,27 @@ import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 
+const PLAN_TYPES = ["daily", "weekly", "monthly", "custom"]
+
+function defaultCadence(planType: string): number {
+  if (planType === "weekly") return 7
+  if (planType === "monthly") return 30
+  return 1
+}
+
+function cadenceFrom(scopeJson: string, planType: string): number {
+  try {
+    const parsed = JSON.parse(scopeJson)
+    if (!Array.isArray(parsed) && typeof parsed === "object" && parsed !== null) {
+      const n = Number((parsed as { cadenceDays?: unknown }).cadenceDays)
+      if (Number.isFinite(n) && n >= 1 && n <= 365) return Math.round(n)
+    }
+  } catch {
+    /* legacy array scope: daily cadence */
+  }
+  return defaultCadence(planType)
+}
+
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
@@ -11,20 +32,23 @@ export async function GET(req: NextRequest) {
       include: { passages: { select: { id: true, status: true, dueDate: true } } },
       orderBy: { createdAt: "desc" },
     })
-    return ok({ plans })
+    return ok({
+      plans: plans.map((p) => ({ ...p, cadenceDays: cadenceFrom(p.scopeJson, p.planType) })),
+    })
   } catch (err) {
     return handleError(err)
   }
 }
 
-/** Create a plan AND its passages (split into daily-chunk passages). */
+/** Create a plan AND its passages, paced by the chosen daily/weekly/monthly rhythm. */
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const body = await readJson<{
       name: string
-      planType: "daily" | "weekly" | "custom"
+      planType: string
       targetAyatPerDay: number
+      cadenceDays?: number
       surahId: number
       fromAyah: number
       toAyah: number
@@ -36,7 +60,10 @@ export async function POST(req: NextRequest) {
     const to = Math.min(surah.ayahCount, Number(body.toAyah) || surah.ayahCount)
     if (from > to) return fail("The range must go from a smaller to a larger ayah")
     const target = Math.max(1, Math.min(30, Number(body.targetAyatPerDay) || 5))
-    const planType = ["daily", "weekly", "custom"].includes(body.planType) ? body.planType : "daily"
+    const planType = PLAN_TYPES.includes(body.planType) ? body.planType : "daily"
+    const cadenceDays = planType === "custom"
+      ? Math.max(1, Math.min(365, Math.round(Number(body.cadenceDays) || 7)))
+      : defaultCadence(planType)
     const name = (body.name || `${surah.nameEnglish} ${from}-${to}`).slice(0, 80)
 
     const plan = await db.hifzPlan.create({
@@ -45,11 +72,10 @@ export async function POST(req: NextRequest) {
         name,
         planType,
         targetAyatPerDay: target,
-        scopeJson: JSON.stringify([{ surahId, fromAyah: from, toAyah: to }]),
+        scopeJson: JSON.stringify({ range: { surahId, fromAyah: from, toAyah: to }, cadenceDays }),
       },
     })
 
-    // split range into passages of `target` ayat each
     const ranges: { surahId: number; fromAyah: number; toAyah: number }[] = []
     for (let a = from; a <= to; a += target) {
       ranges.push({ surahId, fromAyah: a, toAyah: Math.min(to, a + target - 1) })
@@ -61,22 +87,30 @@ export async function POST(req: NextRequest) {
         surahId: r.surahId,
         fromAyah: r.fromAyah,
         toAyah: r.toAyah,
-        status: i === 0 ? "NEW" : "NEW",
-        dueDate: new Date(Date.now() + i * 24 * 3600 * 1000), // paced across days
+        status: "NEW",
+        dueDate: new Date(Date.now() + i * cadenceDays * 24 * 3600 * 1000),
       })),
     })
-    return ok({ plan, passagesCreated: ranges.length })
+    return ok({ plan: { ...plan, cadenceDays }, passagesCreated: ranges.length })
   } catch (err) {
     return handleError(err)
   }
 }
 
+/** Delete a plan and its passages (review logs cascade with the passages). */
 export async function DELETE(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const { id } = await readJson<{ id: string }>(req)
-    await db.hifzPlan.updateMany({ where: { id, userId: user.id }, data: { isActive: false } })
-    return ok({ archived: true })
+    const owned = await db.hifzPlan.findMany({ where: { id, userId: user.id }, select: { id: true } })
+    const ids = owned.map((p) => p.id)
+    if (ids.length) {
+      await db.$transaction([
+        db.hifzPassage.deleteMany({ where: { userId: user.id, planId: { in: ids } } }),
+        db.hifzPlan.deleteMany({ where: { id: { in: ids }, userId: user.id } }),
+      ])
+    }
+    return ok({ removed: ids.length > 0 })
   } catch (err) {
     return handleError(err)
   }

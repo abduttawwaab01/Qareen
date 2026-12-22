@@ -10,6 +10,7 @@ export function prefsToJson(p: {
   translationCodes: string
   showTransliteration: boolean
   wordByWordEnabled: boolean
+  bismillahOnLoad: boolean
   readerTheme: string
   defaultReciter: string
   arabicProficiency: string
@@ -19,6 +20,13 @@ export function prefsToJson(p: {
   dailyAyatReadGoal: number
   gamificationEnabled: boolean
   tajweed: boolean
+  quizScope: string
+  quizSurah: number
+  quizJuz: number
+  quizFromSurah: number
+  quizToSurah: number
+  quizLength: number
+  quizDifficulty: string
   onboardedAt: Date | null
 }) {
   return {
@@ -32,6 +40,7 @@ export function prefsToJson(p: {
     translationCodes: JSON.parse(p.translationCodes) as string[],
     showTransliteration: p.showTransliteration,
     wordByWordEnabled: p.wordByWordEnabled,
+    bismillahOnLoad: p.bismillahOnLoad,
     readerTheme: p.readerTheme,
     defaultReciter: p.defaultReciter,
     arabicProficiency: p.arabicProficiency,
@@ -41,6 +50,13 @@ export function prefsToJson(p: {
     dailyAyatReadGoal: p.dailyAyatReadGoal,
     gamificationEnabled: p.gamificationEnabled,
     tajweed: p.tajweed,
+    quizScope: p.quizScope,
+    quizSurah: p.quizSurah,
+    quizJuz: p.quizJuz,
+    quizFromSurah: p.quizFromSurah,
+    quizToSurah: p.quizToSurah,
+    quizLength: p.quizLength,
+    quizDifficulty: p.quizDifficulty,
     onboardedAt: p.onboardedAt,
   }
 }

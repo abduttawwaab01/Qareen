@@ -36,16 +36,22 @@ export async function POST(req: NextRequest) {
     const b = await readJson<Record<string, unknown>>(req)
     const title = clean(b.title, 160)
     if (!title) return fail("Class title is required")
-    const provider = b.provider === "link" ? "link" : "jitsi"
+    const provider = b.provider === "link" ? "link" : b.provider === "both" ? "both" : "jitsi"
     let joinUrl = clean(b.joinUrl, 1000)
     let embedUrl: string | null = null
     let roomName: string | null = null
     if (provider === "link") {
       if (!/^https?:\/\//i.test(joinUrl)) return fail("Enter a valid https meeting link")
-    } else {
+    } else if (provider === "jitsi") {
       roomName = clean(b.roomName, 100) || room()
       if (!/^[A-Za-z0-9_-]{3,100}$/.test(roomName)) return fail("Room name may only contain letters, numbers, - and _")
       joinUrl = `https://meet.jit.si/${roomName}`
+      embedUrl = `https://meet.jit.si/${encodeURIComponent(roomName)}`
+    } else {
+      // External link (Google Meet/Zoom/etc.) plus an in-app Jitsi room.
+      if (!/^https?:\/\//i.test(joinUrl)) return fail("Enter a valid https meeting link")
+      roomName = clean(b.roomName, 100) || room()
+      if (!/^[A-Za-z0-9_-]{3,100}$/.test(roomName)) return fail("Room name may only contain letters, numbers, - and _")
       embedUrl = `https://meet.jit.si/${encodeURIComponent(roomName)}`
     }
     const created = await db.liveClass.create({
@@ -54,7 +60,7 @@ export async function POST(req: NextRequest) {
         description: clean(b.description, 2000) || null,
         hostName: clean(b.hostName, 120) || me.name || "Qareen teacher",
         hostUserId: me.id,
-        provider,
+        provider: provider === "both" ? "link" : provider,
         joinUrl,
         embedUrl,
         roomName,

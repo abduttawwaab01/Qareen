@@ -12,12 +12,18 @@ export async function POST(req: NextRequest) {
     const body = await readJson<{ kind: string; scope?: string; difficulty?: string; count?: number }>(req)
     const kind = KINDS.includes(body.kind) ? body.kind : "mixed"
     const difficulty = ["beginner", "intermediate", "advanced"].includes(body.difficulty ?? "") ? body.difficulty! : "beginner"
-    const requestedCount = Math.max(3, Math.min(15, Number(body.count) || 8))
+    const requestedCount = Math.max(3, Math.min(20, Number(body.count) || 8))
     let count = requestedCount
     if (guest) count = Math.min(count, 5) // guest sample limit
-    const scope = body.scope ?? "all"
+    let scope = body.scope ?? "all"
+    if (scope.startsWith("range:")) {
+      const [, fromRaw, toRaw] = scope.split(":")
+      const from = Math.min(114, Math.max(1, Number(fromRaw) || 1))
+      const to = Math.min(114, Math.max(from, Number(toRaw) || from))
+      scope = `range:${from}:${to}`
+    }
 
-    if (kind === "dailyReview") {
+    if (kind === "dailyReview" || scope === "review") {
       if (!user) return fail("Sign in to review your own memorization", 401)
       const { questions, source } = await generateDailyReview(user.id, count)
       return ok({ questions, kind, difficulty, count: questions.length, source, guest: false })
@@ -25,7 +31,7 @@ export async function POST(req: NextRequest) {
 
     const questions = await generateQuiz({
       kind: kind as QuizKind | "mixed",
-      scope: scope as `surah:${number}` | `juz:${number}` | "all" | "review",
+      scope: scope as `surah:${number}` | `juz:${number}` | `range:${number}:${number}` | "all" | "review",
       difficulty: difficulty as "beginner" | "intermediate" | "advanced",
       count,
       guest,
