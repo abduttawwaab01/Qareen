@@ -49,8 +49,8 @@ export default function HifzReview() {
         <Card className="rounded-2xl border-primary/40 bg-accent/40">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <div className="font-medium">{data.dueNow.length} passage{data.dueNow.length === 1 ? '' : 's'} due now</div>
-              <div className="text-xs text-muted-foreground">Sorted with the hardest first.</div>
+              <div className="font-medium">{data.dueNow.length} ayah session{data.dueNow.length === 1 ? '' : 's'} due now</div>
+              <div className="text-xs text-muted-foreground">One ayah per session, hardest first.</div>
             </div>
             <Button onClick={() => navigate('/hifz/session')}>Begin</Button>
           </CardContent>

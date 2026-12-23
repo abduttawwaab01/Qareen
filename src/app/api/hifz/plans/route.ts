@@ -72,26 +72,28 @@ export async function POST(req: NextRequest) {
         name,
         planType,
         targetAyatPerDay: target,
-        scopeJson: JSON.stringify({ range: { surahId, fromAyah: from, toAyah: to }, cadenceDays }),
+        scopeJson: JSON.stringify({ range: { surahId, fromAyah: from, toAyah: to }, cadenceDays, oneAyahPerSession: true }),
       },
     })
 
-    const ranges: { surahId: number; fromAyah: number; toAyah: number }[] = []
-    for (let a = from; a <= to; a += target) {
-      ranges.push({ surahId, fromAyah: a, toAyah: Math.min(to, a + target - 1) })
-    }
+    // One passage = one ayah = one session. `target` ayat become `target`
+    // separate sessions due together on the same day; the next block is due
+    // `cadenceDays` later. Example: 5 ayat/day => 5 one-ayah sessions today.
+    const ayat: number[] = []
+    for (let a = from; a <= to; a += 1) ayat.push(a)
     await db.hifzPassage.createMany({
-      data: ranges.map((r, i) => ({
+      data: ayat.map((a, i) => ({
         userId: user.id,
         planId: plan.id,
-        surahId: r.surahId,
-        fromAyah: r.fromAyah,
-        toAyah: r.toAyah,
+        surahId,
+        fromAyah: a,
+        toAyah: a,
         status: "NEW",
-        dueDate: new Date(Date.now() + i * cadenceDays * 24 * 3600 * 1000),
+        dueDate: new Date(Date.now() + Math.floor(i / target) * cadenceDays * 24 * 3600 * 1000),
       })),
+      skipDuplicates: true,
     })
-    return ok({ plan: { ...plan, cadenceDays }, passagesCreated: ranges.length })
+    return ok({ plan: { ...plan, cadenceDays }, passagesCreated: ayat.length })
   } catch (err) {
     return handleError(err)
   }

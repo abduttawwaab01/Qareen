@@ -12,16 +12,16 @@ export async function GET(req: NextRequest) {
     const [dueNow, upcoming, all] = await Promise.all([
       db.hifzPassage.findMany({
         where: { userId: user.id, dueDate: { lte: new Date() } },
-        orderBy: [{ dueDate: "asc" }, { lapseCount: "desc" }],
+        orderBy: [{ dueDate: "asc" }, { surahId: "asc" }, { fromAyah: "asc" }, { lapseCount: "desc" }],
       }),
       db.hifzPassage.findMany({
         where: { userId: user.id, dueDate: { gt: new Date() } },
-        orderBy: { dueDate: "asc" },
+        orderBy: [{ dueDate: "asc" }, { surahId: "asc" }, { fromAyah: "asc" }],
         take: 60,
       }),
       db.hifzPassage.findMany({
         where: { userId: user.id },
-        orderBy: [{ dueDate: "asc" }, { lapseCount: "desc" }],
+        orderBy: [{ dueDate: "asc" }, { surahId: "asc" }, { fromAyah: "asc" }, { lapseCount: "desc" }],
         take: 60,
       }),
     ])

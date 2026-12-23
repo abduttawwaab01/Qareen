@@ -41,18 +41,15 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       : ''
   const due = useApiData<ReviewData>(user ? `/hifz/review${query}` : null)
 
-  const queue = useMemo<Passage[]>(() => {
-    if (!due.data) return []
-    const focus = due.data.focusPassage
-    if (focus) {
-      const source = due.data.freePassages.length ? due.data.freePassages : due.data.dueNow
-      return [focus, ...source.filter((p) => p.id !== focus.id)].slice(0, 60)
-    }
-    if (freePractice) return due.data.freePassages.slice(0, 60)
-    return due.data.dueNow
-  }, [due.data, focusPassage, freePractice])
+  // Exactly one ayah (one passage) per session — a 5-ayah/day plan is 5 sessions.
+  const passage = useMemo<Passage | null>(() => {
+    if (!due.data) return null
+    if (due.data.focusPassage) return due.data.focusPassage
+    if (freePractice) return due.data.freePassages[0] ?? null
+    return due.data.dueNow[0] ?? null
+  }, [due.data, freePractice])
 
-  const [idx, setIdx] = useState(0)
+  const [lastGrade, setLastGrade] = useState<'AGAIN' | 'HARD' | 'GOOD' | 'EASY' | null>(null)
   const [step, setStep] = useState(0)
   const [surah, setSurah] = useState<SurahData | null>(null)
   const [repeats, setRepeats] = useState(3)
@@ -86,8 +83,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [focusMode, focusReady])
 
-  const passage = queue[idx]
-  const remainingDue = due.data?.dueNow ?? []
+  const remainingDue = (due.data?.dueNow ?? []).filter((p) => p.id !== passage?.id)
   const nextPlanned = due.data?.upcoming[0] ?? null
 
   const loadSurah = useCallback(async (surahId: number) => {
@@ -96,12 +92,8 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   }, [])
 
   useEffect(() => {
-    if (passage) void loadSurah(passage.surahId).catch(() => setSurah(null))
+    if (passage) void loadSurah(passage.surahId).catch(() => {})
   }, [passage?.id])
-
-  useEffect(() => {
-    setStep(0); setRecallAnswer([]); setChecked(null); setSchedule(null); setSurah(null)
-  }, [idx])
 
   const ayat = useMemo(() => {
     if (!surah || !passage) return []
@@ -117,7 +109,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     if (words.length < 4) return null
     const i = 1 + Math.floor(Math.random() * (words.length - 1))
     return { idx: i, answer: words[i], shown: words.map((w, j) => (j === i ? '……' : w)) }
-  }, [fullText, idx])
+  }, [fullText])
 
   const recallChoices = useMemo(() => {
     if (!recallWord || !ayat.length) return []
@@ -148,9 +140,9 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   }
 
   function enableFocusMode() {
-    const ids = queue.map((p) => p.id)
-    if (!ids.length) return
-    const lock: HifzFocusLock = { sessionId: `hifz-${Date.now()}`, queue: ids, currentIndex: idx, completed: [], startedAt: new Date().toISOString() }
+    if (!passage) return
+    const ids = [passage.id]
+    const lock: HifzFocusLock = { sessionId: `hifz-${Date.now()}`, queue: ids, currentIndex: 0, completed: [], startedAt: new Date().toISOString() }
     setFocusMode(true)
     setFocusReady(true)
     persistFocusLock(lock)
@@ -161,7 +153,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     const lock = readFocusLock()
     if (!lock) return
     const completed = Array.from(new Set([...(lock.completed || []), passageId]))
-    const nextLock = { ...lock, completed, currentIndex: idx }
+    const nextLock = { ...lock, completed, currentIndex: 0 }
     writeFocusLock(nextLock)
     void apiPost('/hifz/focus', { sessionId: nextLock.sessionId, queue: nextLock.queue, currentIndex: nextLock.currentIndex, completed: nextLock.completed }).catch(() => {})
   }
@@ -172,6 +164,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     try {
       const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string }>('/hifz/review', { passageId: passage.id, grade: g, confidence })
       setSchedule(res.schedule)
+      setLastGrade(g)
       if (focusMode) markFocusCompleted(passage.id)
       toast.success(res.encouragement)
       setStep(7)
@@ -182,27 +175,20 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     }
   }
 
-  function next() {
-    const lock = readFocusLock()
-    const remaining = queue.slice(idx + 1)
-    if (remaining.length > 0) {
-      if (lock && focusMode) {
-        const nextLock = { ...lock, currentIndex: idx + 1 }
-        writeFocusLock(nextLock)
-        void apiPost('/hifz/focus', { sessionId: nextLock.sessionId, queue: nextLock.queue, currentIndex: nextLock.currentIndex, completed: nextLock.completed }).catch(() => {})
-      }
-      setIdx(idx + 1)
-    } else {
-      // Session finished — offer the next day's/week's passage instead of forcing a redirect.
-      if (focusMode) {
-        persistFocusLock(null)
-        setFocusMode(false)
-        setFocusReady(false)
-      }
-      setCompleted(true)
-      due.refetch()
-      toast.success('Session complete — steady, gentle progress.')
+  function finish() {
+    // One ayah per session — unlock and offer the next ayah as a fresh session.
+    if (focusMode) {
+      persistFocusLock(null)
+      setFocusMode(false)
+      setFocusReady(false)
     }
+    setCompleted(true)
+    due.refetch()
+    toast.success('Ayah session complete — steady, gentle progress.')
+  }
+
+  function startNextSession(id: string) {
+    navigate(`/hifz/session?passage=${encodeURIComponent(id)}`)
   }
 
   if (!user) {
@@ -211,29 +197,42 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   if (due.loading) return <Spinner />
 
   if (completed) {
+    const repeatAyah = lastGrade === 'AGAIN' || lastGrade === 'HARD'
     return (
       <div className="p-4 sm:p-6 max-w-xl mx-auto pb-32">
         <Card className="rounded-2xl text-center">
           <CardContent className="p-7 space-y-4">
             <div className="text-5xl">🌿</div>
-            <div className="text-lg font-semibold">Beautiful work — you finished this passage.</div>
+            <div className="text-lg font-semibold">
+              {repeatAyah ? 'This ayah needs one more gentle round' : `Beautiful work — ${passage?.surahId}:${passage?.fromAyah} is done`}
+            </div>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Nothing is locked. Continue now if you feel ready, or stop here. Your rating has already updated the next review.
+              {repeatAyah
+                ? 'Repeat this ayah until it feels firm, then move to the next one. You can also continue to the next ayah whenever you prefer.'
+                : 'Each ayah has its own session. Nothing is locked — start the next ayah now, or stop here. Your rating has already updated the next review.'}
             </p>
             <div className="space-y-2 pt-2">
+              {repeatAyah && passage && (
+                <Button className="w-full" onClick={() => startNextSession(passage.id)}>
+                  ⟳ Practise {passage.surahId}:{passage.fromAyah} again
+                </Button>
+              )}
               {remainingDue.length > 0 && (
-                <Button className="w-full" onClick={() => navigate('/hifz/session')}>
-                  Continue with {remainingDue.length} more due passage{remainingDue.length === 1 ? '' : 's'}
+                <Button className="w-full" variant={repeatAyah ? 'outline' : 'default'} onClick={() => startNextSession(remainingDue[0].id)}>
+                  Start next ayah session · {remainingDue[0].surahId}:{remainingDue[0].fromAyah}
+                  <span className="block text-[10px] font-normal opacity-80">
+                    {remainingDue.length} ayah session{remainingDue.length === 1 ? '' : 's'} still due today
+                  </span>
                 </Button>
               )}
               {nextPlanned && (
-                <Button className="w-full" variant="outline" onClick={() => navigate(`/hifz/session?passage=${nextPlanned.id}`)}>
-                  Continue with next planned passage · {nextPlanned.surahId}:{nextPlanned.fromAyah}–{nextPlanned.toAyah}
+                <Button className="w-full" variant="outline" onClick={() => startNextSession(nextPlanned.id)}>
+                  Continue with next planned ayah · {nextPlanned.surahId}:{nextPlanned.fromAyah}
                   <span className="block text-[10px] font-normal text-muted-foreground">due {new Date(nextPlanned.dueDate).toLocaleDateString()}</span>
                 </Button>
               )}
               <Button className="w-full" variant="ghost" onClick={() => navigate('/hifz/session?free=1')}>
-                Practise any passage by choice
+                Practise any ayah by choice
               </Button>
               <Button className="w-full" variant="ghost" onClick={() => navigate('/hifz')}>
                 Back to Hifz dashboard
@@ -245,13 +244,13 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     )
   }
 
-  if (!queue.length) {
+  if (!passage) {
     return (
       <div className="p-6 max-w-xl mx-auto">
-        <EmptyState icon="🌿" title="No passage is in this session yet" hint="Create a plan or add a passage from the reader. You can still practise any saved passage whenever you wish." />
+        <EmptyState icon="🌿" title="No ayah is in this session yet" hint="Create a plan or add ayat from the reader. You can still practise any saved ayah whenever you wish." />
         <div className="flex justify-center gap-3 flex-wrap">
           <Button onClick={() => navigate('/hifz')}>Hifz dashboard</Button>
-          <Button variant="outline" onClick={() => navigate('/hifz/session?free=1')}>Practise any passage</Button>
+          <Button variant="outline" onClick={() => navigate('/hifz/session?free=1')}>Practise any ayah</Button>
           <Button variant="outline" onClick={() => navigate('/hifz/review')}>Schedule</Button>
         </div>
       </div>
@@ -265,10 +264,10 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       <div className="flex items-center justify-between mb-2 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold">Memorization session</h1>
-          <p className="text-xs text-muted-foreground">Calm, steady repetition — one passage at a time.</p>
+          <p className="text-xs text-muted-foreground">One ayah per session — calm, steady repetition.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline">{idx + 1} / {queue.length} passages</Badge>
+          <Badge variant="outline">1 ayah / session · {remainingDue.length + 1} due today</Badge>
           {focusMode ? (
             <Badge className="bg-gold/15 text-gold border border-gold/30">Focus mode on</Badge>
           ) : (
@@ -278,11 +277,11 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       </div>
       {focusMode && (
         <div className="mb-4 rounded-xl border border-gold/30 bg-gold/[0.06] px-3 py-2 text-xs text-muted-foreground">
-          Focus mode is active for this session. Navigation is locked until you finish all {queue.length} passage{queue.length === 1 ? '' : 's'} in this session. Need help? An admin/support can reset this active session.
+          Focus mode is active for this session. Navigation is locked until you finish this ayah session. Need help? An admin/support can reset this active session.
         </div>
       )}
       <Progress value={stepPct} className="mb-5 h-1.5" />
-      <div className="text-xs text-muted-foreground mb-4">Step {step + 1} of 8 · {STEPS[step]} — Surah {passage.surahId}:{passage.fromAyah}–{passage.toAyah}</div>
+      <div className="text-xs text-muted-foreground mb-4">Step {step + 1} of 8 · {STEPS[step]} — Surah {passage.surahId}:{passage.fromAyah}</div>
 
       <Card className="rounded-2xl min-h-[280px]">
         <CardContent className="p-5 space-y-5">
@@ -290,7 +289,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           {step === 0 && (
             <>
               <p className="text-sm text-muted-foreground">Listen to the passage calmly, once or twice.</p>
-              <Button className="w-full" onClick={() => playPassage(1)} disabled={!surah}>▶ Listen to {passage.surahId}:{passage.fromAyah}–{passage.toAyah}</Button>
+              <Button className="w-full" onClick={() => playPassage(1)} disabled={!surah}>▶ Listen to {passage.surahId}:{passage.fromAyah}</Button>
             </>
           )}
 
@@ -323,7 +322,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
               <div className="rounded-xl bg-muted/60 h-28 flex items-center justify-center text-muted-foreground text-sm">Text hidden</div>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
-                label={`${passage.surahId}:${passage.fromAyah}–${passage.toAyah}`}
+                label={`${passage.surahId}:${passage.fromAyah}`}
                 onPlayReference={() => playPassage(1)}
               />
               <Button variant="outline" className="w-full" onClick={() => setStep(4)}>Reveal &amp; continue to recall check</Button>
@@ -375,7 +374,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
               <p className="text-sm text-muted-foreground">Record your voice, compare with the reciter, and confirm every word of your recitation. Recording/verification is optional — you can continue when ready.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
-                label={`${passage.surahId}:${passage.fromAyah}–${passage.toAyah}`}
+                label={`${passage.surahId}:${passage.fromAyah}`}
                 onPlayReference={() => playPassage(1)}
               />
               <div className="space-y-2">
@@ -393,7 +392,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           {/* Step 7 — Rate */}
           {step === 6 && (
             <>
-              <Label>How confident do you feel about this passage? · {confidence}/5</Label>
+              <Label>How confident do you feel about this ayah? · {confidence}/5</Label>
               <Slider value={[confidence]} min={1} max={5} onValueChange={(v) => setConfidence(v[0])} />
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" disabled={busy} onClick={() => grade('AGAIN')}>Needs repetition</Button>
@@ -414,7 +413,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 <Badge variant="outline" className="mt-2 border-primary text-primary">Now {schedule.status}</Badge>
                 <p className="text-xs text-muted-foreground mt-3">Small, steady reviews build lifelong retention.</p>
               </div>
-              <Button className="w-full" onClick={next}>{idx < queue.length - 1 ? 'Next passage' : 'Finish this session'}</Button>
+              <Button className="w-full" onClick={finish}>Finish this ayah</Button>
             </>
           )}
         </CardContent>
@@ -427,7 +426,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           <Button onClick={() => setStep(step + 1)}>Continue</Button>
         )}
         {step === 5 && <Button onClick={() => setStep(6)}>Continue to rating</Button>}
-        {step < 7 && <Button variant="ghost" className="text-muted-foreground" onClick={next}>Skip passage</Button>}
+        {step < 7 && <Button variant="ghost" className="text-muted-foreground" onClick={finish}>Skip ayah</Button>}
       </div>
     </div>
   )

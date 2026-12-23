@@ -13,15 +13,6 @@ import { audioUrlFor, usePlayer } from '../store'
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip } from 'recharts'
 import { SponsoredCard } from '../SponsoredCard'
 
-function greeting(): string {
-  const h = new Date().getHours()
-  if (h < 5) return 'Peaceful night'
-  if (h < 12) return 'Good morning'
-  if (h < 17) return 'Good afternoon'
-  if (h < 21) return 'Good evening'
-  return 'Peaceful night'
-}
-
 type Summary = {
   today: { ayahRead: number; minutesRead: number; ayahMemorized: number; revisionsDone: number; quizzesTaken: number; tajweedLessons: number } | null
   activity: { date: string; ayahRead: number; ayahMemorized: number; revisionsDone: number }[]
@@ -89,7 +80,7 @@ export default function Dashboard() {
             {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold mt-1">
-            {greeting()}, {user?.name ?? 'friend'}
+            Assalām alaykum, {user?.name ?? 'friend'}
           </h1>
           <p className="text-sm text-white/85 mt-1">
             {s.gamificationEnabled && s.streak > 0 ? `${s.streak}-day rhythm of consistency. ` : ''}A gentle, steady portion today is enough.

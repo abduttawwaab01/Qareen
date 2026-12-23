@@ -581,11 +581,11 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                   const from = focusAyah ?? 1
                   const to = Math.min(s.ayahCount, from + 2)
                   apiPost('/hifz/passages', { surahId: s.id, fromAyah: from, toAyah: to }).then(() => {
-                    toast.success(`Added ${s.id}:${from}–${to} to Hifz tracker`)
+                    toast.success(`Added ${s.id}:${from}–${to} as ${to - from + 1} one-ayah Hifz sessions`)
                   }).catch((e) => toast.error(e.message))
                 }}
               >
-                Add 3-ayah passage to Hifz
+                Add 3 ayat to Hifz (one per session)
               </Button>
             </div>
           </DialogContent>

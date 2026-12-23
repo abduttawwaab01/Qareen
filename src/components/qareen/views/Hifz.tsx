@@ -73,7 +73,7 @@ export default function Hifz() {
         fromAyah: Number(from) || 1,
         toAyah: Number(to) || 1,
       })
-      toast.success(`Plan created — ${res.passagesCreated} passages paced ${planType}`)
+      toast.success(`Plan created — ${res.passagesCreated} one-ayah sessions paced ${planType}`)
       setDialogOpen(false)
       plans.refetch()
       passages.refetch()
@@ -113,7 +113,7 @@ export default function Hifz() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Qareen Hifz</h1>
-          <p className="text-xs text-muted-foreground mt-1">Memorize at your pace — revise on a schedule that adapts to you.</p>
+          <p className="text-xs text-muted-foreground mt-1">Memorize one ayah per session — revise on a schedule that adapts to you.</p>
         </div>
         <Button onClick={() => setDialogOpen(true)}>New plan</Button>
       </div>
@@ -130,11 +130,11 @@ export default function Hifz() {
       <Card className="qareen-hero qareen-holo rounded-2xl text-white border-0">
         <CardContent className="p-5 flex items-center justify-between gap-3">
           <div>
-            <div className="font-medium">{due.length > 0 ? `${due.length} passage${due.length === 1 ? '' : 's'} ready for revision` : 'No revision is due — practice is still open'}</div>
+            <div className="font-medium">{due.length > 0 ? `${due.length} ayah${due.length === 1 ? '' : ' sessions'} ready for revision` : 'No revision is due — practice is still open'}</div>
             <div className="text-sm text-white/80 mt-0.5">
               {due.length > 0
-                ? 'A calm session of recall and gentle rating awaits. You can also practise any passage whenever you wish.'
-                : 'Your plan paces revisions, but Hifz is never locked. Memorize or review any passage today if you want to.'}
+                ? 'One ayah at a time, with calm recall and gentle rating. You can also practise any ayah whenever you wish.'
+                : 'Your plan paces revisions, but Hifz is never locked. Memorize or review any ayah today if you want to.'}
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 shrink-0">
@@ -166,11 +166,11 @@ export default function Hifz() {
       {lapsing.length > 0 && (
         <Card className="rounded-2xl border-destructive/40">
           <CardContent className="p-4">
-            <div className="text-sm font-medium text-destructive mb-2">Passages asking for extra attention</div>
+            <div className="text-sm font-medium text-destructive mb-2">Ayat asking for extra attention</div>
             <div className="space-y-1.5">
               {lapsing.slice(0, 5).map((p) => (
                 <div key={p.id} className="text-xs text-muted-foreground">
-                  Surah {p.surahId}:{p.fromAyah}–{p.toAyah} · lapsed {p.lapseCount}× — revisiting them slowly, without pressure, is exactly right.
+                  Surah {p.surahId}:{p.fromAyah} · lapsed {p.lapseCount}× — revisiting them slowly, without pressure, is exactly right.
                 </div>
               ))}
             </div>
@@ -181,9 +181,9 @@ export default function Hifz() {
       {/* passages table */}
       <Card className="rounded-2xl">
         <CardContent className="p-4">
-          <div className="text-sm font-medium mb-3">Your passages ({all.length})</div>
+          <div className="text-sm font-medium mb-3">Your ayat ({all.length})</div>
           {all.length === 0 ? (
-            <div className="text-sm text-muted-foreground py-8 text-center">Create your first plan above — even a 5-ayah daily target builds a beautiful habit.</div>
+            <div className="text-sm text-muted-foreground py-8 text-center">Create your first plan above — 5 ayat a day means 5 calm, one-ayah sessions.</div>
           ) : (
             <div className="space-y-1.5 max-h-96 overflow-y-auto scroll-elegant pr-1">
               {all.map((p) => {
@@ -220,7 +220,7 @@ export default function Hifz() {
                   <div className="min-w-0">
                     <div className="font-medium truncate">{pl.name}</div>
                     <div className="text-xs text-muted-foreground">
-                      {pl.planType} · every {pl.cadenceDays ?? (pl.planType === 'weekly' ? 7 : pl.planType === 'monthly' ? 30 : 1)} day(s) · {pl.targetAyatPerDay} ayat/passage · {pl.passages.length} passages
+                      {pl.planType} · every {pl.cadenceDays ?? (pl.planType === 'weekly' ? 7 : pl.planType === 'monthly' ? 30 : 1)} day(s) · {pl.targetAyatPerDay} ayat/day, one ayah per session · {pl.passages.length} sessions
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -239,7 +239,7 @@ export default function Hifz() {
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base">New Hifz plan</DialogTitle>
-            <DialogDescription className="text-xs">Passages are paced daily, weekly, monthly or by your own interval. You can revise any passage anytime — the plan guides, never forces.</DialogDescription>
+            <DialogDescription className="text-xs">Each ayah is memorized in its own session — e.g. 5 ayat/day gives 5 sessions a day. Paced daily, weekly, monthly or by your own interval; the plan guides, never forces.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -260,8 +260,9 @@ export default function Hifz() {
               </div>
             </div>
             <div>
-              <Label>Ayat per passage · {perDay}</Label>
+              <Label>Ayat per day · {perDay}</Label>
               <Slider className="mt-2" value={[perDay]} min={1} max={15} step={1} onValueChange={(v) => setPerDay(v[0])} />
+              <p className="text-[10px] text-muted-foreground mt-1">{perDay} ayat/day = {perDay} one-ayah session{perDay === 1 ? '' : 's'} per day. Move to the next ayah once the current one is memorized.</p>
             </div>
             <div>
               <Label>Plan rhythm</Label>
@@ -286,14 +287,14 @@ export default function Hifz() {
                   onChange={(e) => setCadenceDays(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
                   className="mt-1.5"
                 />
-                <p className="text-[10px] text-muted-foreground mt-1">The first passage is today; later passages follow this interval.</p>
+                <p className="text-[10px] text-muted-foreground mt-1">The first day's ayat are due today; later days follow this interval.</p>
               </div>
             )}
             <div>
               <Label>Name (optional)</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={`${selected?.nameEnglish ?? 'Surah'} ${from}–${to}`} className="mt-1.5" />
             </div>
-            <p className="text-[10px] text-muted-foreground">Range: {selected ? `surah ${selected.nameEnglish} has ${selected.ayahCount} ayat` : ''}</p>
+            <p className="text-[10px] text-muted-foreground">Range: {selected ? `surah ${selected.nameEnglish} has ${selected.ayahCount} ayat` : ''} · from – to inclusive</p>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialogOpen(false)}>Cancel</Button>

@@ -6,14 +6,17 @@ import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const passages = await db.hifzPassage.findMany({ where: { userId: user.id }, orderBy: { dueDate: "asc" } })
+    const passages = await db.hifzPassage.findMany({
+      where: { userId: user.id },
+      orderBy: [{ dueDate: "asc" }, { surahId: "asc" }, { fromAyah: "asc" }],
+    })
     return ok({ passages })
   } catch (err) {
     return handleError(err)
   }
 }
 
-/** Add an ad-hoc passage (e.g. favorite ayah range) to the hifz tracker. */
+/** Add ad-hoc ayat to the hifz tracker as one-ayah sessions. */
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
@@ -23,12 +26,16 @@ export async function POST(req: NextRequest) {
     const from = Math.max(1, Number(body.fromAyah) || 1)
     const to = Math.min(surah.ayahCount, Number(body.toAyah) || from)
     if (from > to) return fail("Invalid range")
-    const passage = await db.hifzPassage.upsert({
-      where: { userId_surahId_fromAyah_toAyah: { userId: user.id, surahId: surah.id, fromAyah: from, toAyah: to } },
-      create: { userId: user.id, surahId: surah.id, fromAyah: from, toAyah: to, status: "NEW", dueDate: new Date() },
-      update: {},
+    const rows = [] as { userId: string; surahId: number; fromAyah: number; toAyah: number; status: string; dueDate: Date }[]
+    for (let a = from; a <= to; a += 1) {
+      rows.push({ userId: user.id, surahId: surah.id, fromAyah: a, toAyah: a, status: "NEW", dueDate: new Date() })
+    }
+    await db.hifzPassage.createMany({ data: rows, skipDuplicates: true })
+    const passages = await db.hifzPassage.findMany({
+      where: { userId: user.id, surahId: surah.id, fromAyah: { gte: from, lte: to }, toAyah: { gte: from, lte: to } },
+      orderBy: [{ fromAyah: "asc" }],
     })
-    return ok({ passage })
+    return ok({ passages, passage: passages[0] ?? null, created: passages.length })
   } catch (err) {
     return handleError(err)
   }
