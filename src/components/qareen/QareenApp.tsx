@@ -27,6 +27,7 @@ import { Recite, Notifications, Settings, Downloads, Privacy } from './views/Acc
 import { Teacher, Classroom, StudentClasses, ParentDashboard } from './views/Classroom'
 import { Admin as AdminPanel } from './views/AdminPanel'
 import ControlCenter from './views/ControlCenter'
+import Certificate from './views/Certificate'
 import LiveClasses from './views/LiveClasses'
 import { DonationNudge } from './DonationNudge'
 import { AnnouncementOverlay } from './AnnouncementOverlay'
@@ -180,6 +181,7 @@ function Shell() {
     if (p === '/progress') return <Progress />
     if (p === '/notifications') return <Notifications />
     if (p === '/settings') return <Settings />
+    if (p === '/certificate') return <Certificate />
     if (p === '/downloads') return <Downloads />
     if (p === '/privacy') return <Privacy />
     if (p === '/teacher') return <Teacher />

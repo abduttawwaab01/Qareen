@@ -1021,7 +1021,7 @@ function Leaderboard({ data }: { data: { data: { board: LeaderRow[] } | null; lo
               <div className="min-w-0 flex-1">
                 <div className="font-medium truncate">{r.name}</div>
                 <div className="text-[11px] text-muted-foreground">
-                  {r.ayatCovered} ayat in hifz · {r.stablePassages} stable · {r.streak}-day streak
+                  {r.ayatCovered} ayat in hifz · {r.stablePassages} stable · 🔥 {r.streak}-day streak
                 </div>
               </div>
               <Badge variant="outline" className="text-[10px]">{r.xp} XP</Badge>

@@ -18,6 +18,7 @@ type Settings = {
   features: { community: boolean; communityEmbeds: boolean; uploads: boolean; adsEnabled: boolean; liveClasses: boolean; leaderboardAds: boolean; [key: string]: boolean }
   limits: { maxUploadMb: number; maxPostHours: number; maxActiveUploadsPerUser: number; feedAdEveryNPosts: number }
   contact: { superAdminEmail: string }
+  certificate?: { enabled: boolean; orgName: string; ceoName: string; ceoTitle: string; signerName: string; signerTitle: string; signatureUrl: string; footerNote: string }
 }
 
 type AdminUser = { id: string; email: string; name: string | null; role: string; isSuperAdmin: boolean; status: string }
@@ -39,7 +40,7 @@ type Activity = {
   audit: { id: string; action: string; entity: string; entityId: string | null; actorEmail: string | null; metaJson: string; createdAt: string }[]
 }
 
-const TABS = ['Settings', 'Users', 'Admins', 'Activity', 'Feedback', 'Sponsored ads', 'Live classes', 'Requests', 'Storage'] as const
+const TABS = ['Settings', 'Certificate', 'Announcements', 'Users', 'Admins', 'Activity', 'Feedback', 'Sponsored ads', 'Live classes', 'Requests', 'Storage'] as const
 type Tab = typeof TABS[number]
 
 export default function ControlCenter() {
@@ -74,6 +75,8 @@ export default function ControlCenter() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <QuickAction label="Settings" hint="Features & limits" active={tab==='Settings'} onClick={() => setTab('Settings')} />
+        <QuickAction label="Certificate 🏅" hint="CEO & signature" active={tab==='Certificate'} onClick={() => setTab('Certificate')} />
+        <QuickAction label="Announcements 📢" hint="Pin a message" active={tab==='Announcements'} onClick={() => setTab('Announcements')} />
         <QuickAction label="Users" hint="Roles, teachers, badges" active={tab==='Users'} onClick={() => setTab('Users')} />
         <QuickAction label="Activity" hint="All interactions" active={tab==='Activity'} onClick={() => setTab('Activity')} />
         <QuickAction label="Feedback" hint="Inbox & status" active={tab==='Feedback'} onClick={() => setTab('Feedback')} />
@@ -88,7 +91,9 @@ export default function ControlCenter() {
       </div>
 
       {tab === 'Settings' && (settings.loading ? <Spinner /> : settings.data ? <SettingsPanel s={settings.data.settings} refetch={settings.refetch} isSuper={!!user.isSuperAdmin} /> : null)}
-      {tab === 'Users' && (users.loading ? <Spinner /> : <UsersPanel users={users.data?.users ?? []} refetch={users.refetch} isSuper={!!user.isSuperAdmin} />)}
+      {tab === 'Certificate' && (settings.loading ? <Spinner /> : settings.data ? <CertificatePanel settings={settings.data.settings} isSuper={!!user.isSuperAdmin} onSaved={settings.refetch} /> : null)}
+      {tab === 'Announcements' && <AnnouncementsPanel />}
+      {tab === 'Users' && (users.loading ? <Spinner /> : <UsersPanel users={users.data?.users ?? []} refetch={users.refetch} isSuper={!!user.isSuperAdmin} me={user} />)}
       {tab === 'Admins' && (admins.loading ? <Spinner /> : <AdminPanel admins={admins.data?.admins ?? []} me={user} refetch={admins.refetch} />)}
       {tab === 'Activity' && (activity.loading ? <Spinner /> : activity.data ? <ActivityPanel data={activity.data} /> : null)}
       {tab === 'Feedback' && (feedback.loading ? <Spinner /> : <FeedbackPanel items={feedback.data?.feedback ?? []} refetch={feedback.refetch} />)}
@@ -229,6 +234,82 @@ function AdminPanel({ admins, me, refetch }: { admins: AdminUser[]; me: User; re
   )
 }
 
+function CertificatePanel({ settings, isSuper, onSaved }: { settings: Settings; isSuper: boolean; onSaved: () => void }) {
+  const cert = (settings as any).certificate || { enabled: true, orgName: 'Qareen', ceoName: '', ceoTitle: 'CEO', signerName: '', signerTitle: 'Director', signatureUrl: '', footerNote: '' }
+  const [draft, setDraft] = useState(cert)
+  const [saving, setSaving] = useState(false)
+  async function save() {
+    setSaving(true)
+    try {
+      await apiPatch('/admin/settings', { settings: { ...settings, certificate: draft } })
+      toast.success('Certificate settings saved')
+      onSaved()
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed to save') } finally { setSaving(false) }
+  }
+  async function onSigFile(file: File | null) {
+    if (!file) return
+    if (file.size > 400_000) { toast.error('Signature image should be under 400KB'); return }
+    const reader = new FileReader()
+    reader.onload = () => setDraft({ ...draft, signatureUrl: String(reader.result || '') })
+    reader.readAsDataURL(file)
+  }
+  return (
+    <div className="space-y-4">
+      <Card className="rounded-2xl">
+        <CardHeader><CardTitle className="text-base">🏅 Certificate control (super admin)</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between rounded-xl border p-3">
+            <div><div className="text-sm font-medium">Certificates enabled</div><div className="text-xs text-muted-foreground">Show certificate features to eligible users.</div></div>
+            <Switch checked={!!draft.enabled} onCheckedChange={(v) => setDraft({ ...draft, enabled: v })} disabled={!isSuper} />
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Label className="text-xs">Organisation name <Input value={draft.orgName || ''} onChange={(e) => setDraft({ ...draft, orgName: e.target.value })} disabled={!isSuper} /></Label>
+            <Label className="text-xs">Footer note <Input value={draft.footerNote || ''} onChange={(e) => setDraft({ ...draft, footerNote: e.target.value })} disabled={!isSuper} /></Label>
+            <Label className="text-xs">CEO / lead name <Input value={draft.ceoName || ''} onChange={(e) => setDraft({ ...draft, ceoName: e.target.value })} disabled={!isSuper} placeholder="Name shown on certificate" /></Label>
+            <Label className="text-xs">CEO title <Input value={draft.ceoTitle || ''} onChange={(e) => setDraft({ ...draft, ceoTitle: e.target.value })} disabled={!isSuper} placeholder="CEO" /></Label>
+            <Label className="text-xs">Signer name (optional) <Input value={draft.signerName || ''} onChange={(e) => setDraft({ ...draft, signerName: e.target.value })} disabled={!isSuper} /></Label>
+            <Label className="text-xs">Signer title <Input value={draft.signerTitle || ''} onChange={(e) => setDraft({ ...draft, signerTitle: e.target.value })} disabled={!isSuper} /></Label>
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs">Signature image URL / data</Label>
+            <Input value={draft.signatureUrl || ''} onChange={(e) => setDraft({ ...draft, signatureUrl: e.target.value })} disabled={!isSuper} placeholder="https://... or upload below" />
+            {isSuper && <input type="file" accept="image/*" className="text-xs" onChange={(e) => onSigFile(e.target.files?.[0] || null)} />}
+            {draft.signatureUrl && <div className="rounded-xl border bg-white p-3 inline-block"><img src={draft.signatureUrl} alt="Signature preview" className="h-16 object-contain" /></div>}
+          </div>
+          {isSuper && <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save certificate settings'}</Button>}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl overflow-hidden border-gold/30">
+        <CardHeader><CardTitle className="text-base">Preview</CardTitle></CardHeader>
+        <CardContent>
+          <div className="rounded-2xl border-2 border-gold/40 bg-[radial-gradient(circle_at_top,_rgba(245,230,172,0.25),_transparent_55%),linear-gradient(180deg,_#fffdf7,_#f8f3e6)] p-6 text-center space-y-3">
+            <div className="text-xs tracking-[0.25em] text-gold-foreground uppercase">{draft.orgName || 'Qareen'}</div>
+            <div className="font-display text-3xl text-primary">Certificate of Completion</div>
+            <div className="text-sm text-muted-foreground">This is proudly awarded to</div>
+            <div className="font-display text-2xl">Learner Name</div>
+            <div className="text-sm text-muted-foreground max-w-md mx-auto">{draft.footerNote || 'Awarded for sincere dedication to the Qur\'an.'}</div>
+            <div className="flex items-end justify-center gap-10 pt-6">
+              <div className="text-center">
+                {draft.signatureUrl ? <img src={draft.signatureUrl} alt="Signature" className="h-14 object-contain mx-auto" /> : <div className="h-14" />}
+                <div className="border-t mt-1 pt-1 text-sm font-medium">{draft.ceoName || 'CEO Name'}</div>
+                <div className="text-[11px] text-muted-foreground">{draft.ceoTitle || 'CEO'}</div>
+              </div>
+              {(draft.signerName || draft.signerTitle) && (
+                <div className="text-center">
+                  <div className="h-14" />
+                  <div className="border-t mt-1 pt-1 text-sm font-medium">{draft.signerName || 'Signer'}</div>
+                  <div className="text-[11px] text-muted-foreground">{draft.signerTitle || 'Director'}</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 function AdsPanel({ ads, refetch }: { ads: Campaign[]; refetch: () => void }) {
   const [f, setF] = useState({ title: '', sponsorName: '', body: '', targetUrl: '', imageUrl: '', placement: 'FEED', status: 'ACTIVE', priority: '0' })
   async function create() {
@@ -282,34 +363,40 @@ function RequestsPanel({ requests, refetch }: { requests: Quota[]; refetch: () =
   ))}</div>
 }
 
-function UsersPanel({ users, refetch, isSuper }: { users: any[]; refetch: () => void; isSuper: boolean }) {
+function UsersPanel({ users, refetch, isSuper, me }: { users: any[]; refetch: () => void; isSuper: boolean; me: User | null }) {
   const [busy, setBusy] = useState<string | null>(null)
-  const [create, setCreate] = useState({ email: '', password: '', name: '', role: 'LEARNER', isSuperAdmin: false, memberTier: 'STANDARD' })
+  const [q, setQ] = useState('')
+  const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED' | 'ADMIN' | 'TEACHER'>('ALL')
+  const [create, setCreate] = useState({ email: '', password: '', name: '', role: 'USER', isSuperAdmin: false, memberTier: 'STANDARD' })
   const [creating, setCreating] = useState(false)
   async function createUser() {
     setCreating(true)
     try {
       const res = await apiPost<{ credentials: { email: string; password: string } }>('/admin/users/create', create)
       toast.success(`Account created — login: ${res.credentials.email} / ${res.credentials.password}`)
-      setCreate({ email: '', password: '', name: '', role: 'LEARNER', isSuperAdmin: false, memberTier: 'STANDARD' })
+      setCreate({ email: '', password: '', name: '', role: 'USER', isSuperAdmin: false, memberTier: 'STANDARD' })
       refetch()
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setCreating(false) }
   }
-  async function act(userId: string, action: string, extra?: Record<string, unknown>) {
-    setBusy(userId + action)
-    try {
-      await apiPost('/admin/users', { userId, action, ...extra })
-      toast.success('Updated')
-      refetch()
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
+  async function save(user: any, patch: Record<string, unknown>) {
+    setBusy(user.id + JSON.stringify(patch))
+    try { await apiPatch('/admin/users', { id: user.id, ...patch }); toast.success('User updated'); refetch() }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
   }
   async function resetFocus(userId: string) {
     setBusy(userId + 'focus')
-    try {
-      await apiPost('/admin/hifz-focus/reset', { userId, reason: 'Admin/support reset from control center' })
-      toast.success('Active Hifz focus session reset')
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
+    try { await apiPost('/admin/hifz-focus/reset', { userId, reason: 'Admin/support reset from control center' }); toast.success('Active Hifz focus session reset') }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
   }
+  const filtered = users.filter((u: any) => {
+    const hay = `${u.name || ''} ${u.email} ${u.role} ${u.status}`.toLowerCase()
+    if (q && !hay.includes(q.toLowerCase())) return false
+    if (filter === 'ACTIVE') return u.status === 'ACTIVE'
+    if (filter === 'SUSPENDED') return u.status !== 'ACTIVE'
+    if (filter === 'ADMIN') return u.role === 'ADMIN' || u.isSuperAdmin
+    if (filter === 'TEACHER') return u.teacherStatus === 'APPROVED' || u.teacherStatus === 'PENDING'
+    return true
+  })
   return (
     <div className="space-y-3">
       {isSuper && (
@@ -326,52 +413,69 @@ function UsersPanel({ users, refetch, isSuper }: { users: any[]; refetch: () => 
             </Label>
             <Label className="text-xs">Member tier
               <select className="mt-1 w-full rounded-md border bg-background p-2 text-sm" value={create.memberTier} onChange={(e) => setCreate({ ...create, memberTier: e.target.value })}>
-                <option>STANDARD</option><option>UPGRADED</option>
+                <option value="STANDARD">STANDARD</option><option value="UPGRADED">UPGRADED</option>
               </select>
             </Label>
-            <div className="flex items-center gap-2 pt-6"><Switch checked={create.isSuperAdmin} onCheckedChange={(v) => setCreate({ ...create, isSuperAdmin: v })} /><span className="text-xs">Also a super admin</span></div>
+            <div className="flex items-center gap-2 pt-6"><Switch checked={create.isSuperAdmin} onCheckedChange={(v) => setCreate({ ...create, isSuperAdmin: v })} /><span className="text-xs">Make super admin</span></div>
             <div className="sm:col-span-2"><Button onClick={createUser} disabled={creating || !create.email || create.password.length < 8}>{creating ? 'Creating…' : 'Create account & show login details'}</Button></div>
           </CardContent>
         </Card>
       )}
-      <Card className="rounded-2xl"><CardContent className="p-4 text-sm text-muted-foreground">
-        Manage teacher approvals, upgraded member badges, and active Hifz focus locks. Super admin can also change roles via API.
-      </CardContent></Card>
-      {users.length === 0 && <EmptyState icon="👥" title="No users found" />}
-      {users.map((u) => (
+      <Card className="rounded-2xl">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email…" />
+            <select className="rounded-md border bg-background p-2 text-sm" value={filter} onChange={(e) => setFilter(e.target.value as any)}>
+              <option value="ALL">All users</option>
+              <option value="ACTIVE">Active</option>
+              <option value="SUSPENDED">Suspended/other</option>
+              <option value="ADMIN">Admins</option>
+              <option value="TEACHER">Teachers</option>
+            </select>
+          </div>
+          <div className="text-xs text-muted-foreground">{filtered.length} shown · {users.length} loaded. Super admin can edit, activate, deactivate, upgrade, and make teachers/admins.</div>
+        </CardContent>
+      </Card>
+      {filtered.length === 0 && <EmptyState icon="👥" title="No users found" />}
+      {filtered.map((u: any) => (
         <Card key={u.id} className="rounded-2xl">
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div>
-                <div className="font-medium text-sm flex items-center gap-2">{u.name || 'Unnamed'} <span className="text-xs text-muted-foreground">{u.email}</span></div>
-                <div className="text-xs text-muted-foreground mt-1">Role: {u.role} · Teacher: {u.teacherStatus || 'NONE'} · Member: {u.memberTier || 'STANDARD'}{u.isSuperAdmin ? ' · SUPER ADMIN' : ''}</div>
-                {u.teacherCredentials && <div className="text-xs mt-2"><span className="font-medium">Credentials:</span> {u.teacherCredentials}</div>}
-                {u.teacherCvUrl && <div className="text-xs"><span className="font-medium">CV:</span> <a className="text-primary underline" href={u.teacherCvUrl} target="_blank" rel="noreferrer">{u.teacherCvUrl}</a></div>}
-                {u.teacherCertificateUrl && <div className="text-xs"><span className="font-medium">Certificate:</span> <a className="text-primary underline" href={u.teacherCertificateUrl} target="_blank" rel="noreferrer">{u.teacherCertificateUrl}</a></div>}
-                {u.teacherBio && <div className="text-xs text-muted-foreground mt-1">{u.teacherBio}</div>}
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-medium text-sm break-words">{u.name || 'Unnamed'} {u.isSuperAdmin && <Badge className="ml-1 bg-gold/20 text-gold-foreground border-gold/40">super admin</Badge>}</div>
+                <div className="text-xs text-muted-foreground break-all">{u.email}</div>
+                <div className="text-[11px] text-muted-foreground mt-1">Joined {new Date(u.createdAt).toLocaleDateString()} · updated {new Date(u.updatedAt).toLocaleDateString()}</div>
               </div>
-              <div className="flex gap-2 flex-wrap">
-                {u.teacherStatus === 'PENDING' && (
-                  <>
-                    <Button size="sm" disabled={busy===u.id+'approve_teacher'} onClick={() => act(u.id, 'approve_teacher')}>Approve teacher</Button>
-                    <Button size="sm" variant="outline" disabled={busy===u.id+'reject_teacher'} onClick={() => act(u.id, 'reject_teacher')}>Reject</Button>
-                  </>
-                )}
-                {u.teacherStatus === 'APPROVED' && u.role === 'TEACHER' && (
-                  <Button size="sm" variant="outline" disabled={busy===u.id+'reject_teacher'} onClick={() => act(u.id, 'reject_teacher', { note: 'Access removed by admin' })}>Revoke teacher</Button>
-                )}
-                <Button size="sm" variant="outline" disabled={busy===u.id+'set_member_tier'} onClick={() => act(u.id, 'set_member_tier', { memberTier: u.memberTier === 'UPGRADED' ? 'STANDARD' : 'UPGRADED' })}>
-                  {u.memberTier === 'UPGRADED' ? 'Remove upgraded badge' : 'Mark as upgraded'}
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy===u.id+'focus'} onClick={() => resetFocus(u.id)}>Reset Hifz focus</Button>
-              </div>
+              <Badge variant={u.status === 'ACTIVE' ? 'secondary' : 'destructive'}>{u.status}</Badge>
             </div>
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <Badge variant="outline">{u.role}</Badge>
+              <Badge variant="outline">{u.memberTier || 'FREE'}</Badge>
+              <Badge variant="outline">teacher: {u.teacherStatus || 'NONE'}</Badge>
+            </div>
+            {isSuper && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => { const name = prompt('Name', u.name || ''); if (name !== null) save(u, { name }) }}>Edit name</Button>
+                {u.status !== 'ACTIVE' ? (
+                  <Button size="sm" variant="outline" disabled={!!busy} onClick={() => save(u, { status: 'ACTIVE' })}>Activate</Button>
+                ) : (
+                  <Button size="sm" variant="outline" className="text-destructive" disabled={!!busy || u.isSuperAdmin} onClick={() => { if (confirm(`Deactivate ${u.email}?`)) save(u, { status: 'SUSPENDED' }) }}>Deactivate</Button>
+                )}
+                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => save(u, { memberTier: u.memberTier === 'UPGRADED' ? 'STANDARD' : 'UPGRADED' })}>{u.memberTier === 'UPGRADED' ? 'Set STANDARD' : '⭐ Upgrade'}</Button>
+                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => save(u, { role: u.role === 'ADMIN' ? 'LEARNER' : 'ADMIN' })}>{u.role === 'ADMIN' ? 'Remove admin' : 'Make admin'}</Button>
+                {u.id !== me?.id && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => { if (confirm(`${u.isSuperAdmin ? 'Remove super admin from' : 'Grant super admin to'} ${u.email}?`)) save(u, { isSuperAdmin: !u.isSuperAdmin, role: u.isSuperAdmin ? undefined : 'ADMIN' }) }}>{u.isSuperAdmin ? 'Remove super admin' : 'Make super admin'}</Button>}
+                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => save(u, { teacherStatus: u.teacherStatus === 'APPROVED' ? 'NONE' : 'APPROVED' })}>{u.teacherStatus === 'APPROVED' ? 'Remove teacher' : 'Make teacher'}</Button>
+                {u.teacherStatus === 'PENDING' && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => save(u, { teacherStatus: 'REJECTED', teacherReviewNote: 'Reviewed by super admin' })}>Reject teacher</Button>}
+                <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => resetFocus(u.id)}>Reset Hifz focus</Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       ))}
     </div>
   )
 }
+
 function FeedbackPanel({ items, refetch }: { items: FeedbackRow[]; refetch: () => void }) {
   const [busy, setBusy] = useState<string | null>(null)
   async function setStatus(id: string, status: string) {
@@ -415,6 +519,39 @@ function FeedbackPanel({ items, refetch }: { items: FeedbackRow[]; refetch: () =
           </CardContent>
         </Card>
       ))}
+    </div>
+  )
+}
+
+function AnnouncementsPanel() {
+  const announcements = useApiData<{ posts: { id: string; body: string; createdAt: string; user?: { name?: string | null } | null }[] }>('/community/posts?announcementsOnly=1')
+  const [body, setBody] = useState('')
+  const [saving, setSaving] = useState(false)
+  async function post() {
+    if (!body.trim()) return
+    setSaving(true)
+    try { await apiPost('/community/posts', { body: body.trim(), kind: 'announcement' }); toast.success('Announcement pinned to the dashboard'); setBody(''); announcements.refetch() }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setSaving(false) }
+  }
+  async function remove(id: string) {
+    if (!confirm('Remove this pinned announcement?')) return
+    try { await apiDelete(`/community/posts/${id}`); toast.success('Announcement removed'); announcements.refetch() }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') }
+  }
+  return (
+    <div className="space-y-3">
+      <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+        <div className="text-sm font-medium">📢 Pin a dashboard announcement</div>
+        <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a short message for all learners…" maxLength={1000} />
+        <Button onClick={post} disabled={saving || !body.trim()}>{saving ? 'Pinning…' : 'Pin announcement'}</Button>
+      </CardContent></Card>
+      {(announcements.data?.posts ?? []).map((p) => (
+        <Card key={p.id} className="rounded-2xl"><CardContent className="p-4 flex items-start justify-between gap-3">
+          <div><div className="text-sm whitespace-pre-wrap">{p.body}</div><div className="text-[11px] text-muted-foreground mt-1">{new Date(p.createdAt).toLocaleString()}</div></div>
+          <Button size="sm" variant="ghost" className="text-destructive shrink-0" onClick={() => remove(p.id)}>Remove</Button>
+        </CardContent></Card>
+      ))}
+      {announcements.data && announcements.data.posts.length === 0 && <EmptyState icon="📢" title="No pinned announcements" />}
     </div>
   )
 }

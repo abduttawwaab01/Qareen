@@ -57,10 +57,10 @@ export default function Dashboard() {
   const s = summary.data
   const today = s.today
   const rings = [
-    { label: 'Reading', value: (today?.ayahRead ?? 0) / Math.max(1, prefs.dailyAyatReadGoal), color: 'var(--primary)', sub: `${today?.ayahRead ?? 0}/${prefs.dailyAyatReadGoal}` },
-    { label: 'Memorizing', value: (today?.ayahMemorized ?? 0) / Math.max(1, prefs.dailyAyatMemorizeGoal), color: 'var(--gold)', sub: `${today?.ayahMemorized ?? 0}/${prefs.dailyAyatMemorizeGoal}` },
-    { label: 'Revision', value: (today?.revisionsDone ?? 0) / 3, color: 'var(--chart-4)', sub: `${today?.revisionsDone ?? 0}/3` },
-    { label: 'Tajweed', value: (today?.tajweedLessons ?? 0) / 1, color: 'var(--chart-3)', sub: `${today?.tajweedLessons ?? 0}/1` },
+    { label: '📖 Reading', value: (today?.ayahRead ?? 0) / Math.max(1, prefs.dailyAyatReadGoal), color: 'var(--primary)', sub: `${today?.ayahRead ?? 0}/${prefs.dailyAyatReadGoal}` },
+    { label: '🧠 Memorizing', value: (today?.ayahMemorized ?? 0) / Math.max(1, prefs.dailyAyatMemorizeGoal), color: 'var(--gold)', sub: `${today?.ayahMemorized ?? 0}/${prefs.dailyAyatMemorizeGoal}` },
+    { label: '🔁 Revision', value: (today?.revisionsDone ?? 0) / 3, color: 'var(--chart-4)', sub: `${today?.revisionsDone ?? 0}/3` },
+    { label: '✨ Tajweed', value: (today?.tajweedLessons ?? 0) / 1, color: 'var(--chart-3)', sub: `${today?.tajweedLessons ?? 0}/1` },
   ]
   const week = (s.activity ?? []).slice(-7).map((a) => ({
     day: new Date(a.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' }),
@@ -83,7 +83,7 @@ export default function Dashboard() {
             Assalām alaykum, {user?.name ?? 'friend'}
           </h1>
           <p className="text-sm text-white/85 mt-1">
-            {s.gamificationEnabled && s.streak > 0 ? `${s.streak}-day rhythm of consistency. ` : ''}A gentle, steady portion today is enough.
+            {s.gamificationEnabled && s.streak > 0 ? `🔥 ${s.streak}-day rhythm of consistency. ` : '🌙 '}A gentle, steady portion today is enough.
           </p>
         </div>
       </div>
@@ -184,7 +184,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Card className="rounded-2xl">
           <CardContent className="p-4">
-            <div className="text-sm font-medium mb-3">Weekly rhythm</div>
+            <div className="text-sm font-medium mb-3">📊 Weekly rhythm {s.gamificationEnabled && s.streak > 0 && <Badge variant="outline" className="ml-1">🔥 {s.streak} day{s.streak === 1 ? '' : 's'}</Badge>}</div>
             <div className="h-36">
               {week.length ? (
                 <ResponsiveContainer width="100%" height="100%">

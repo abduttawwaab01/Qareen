@@ -205,7 +205,7 @@ export function Progress() {
       <h1 className="text-xl font-semibold">Learning analytics</h1>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <Stat label="Day streak" value={data.streak} note="gentle, not guilt" />
+        <Stat label="🔥 Day streak" value={data.streak} note="gentle, not guilt" />
         <Stat label="Ayat in hifz" value={data.coveredAyat} />
         <Stat label="Quiz accuracy" value={`${Math.round(data.avgAccuracy)}%`} />
         <Stat label="Tajweed lessons" value={data.tajweedCompleted} />

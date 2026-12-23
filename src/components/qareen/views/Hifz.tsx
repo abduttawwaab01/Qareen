@@ -112,7 +112,7 @@ export default function Hifz() {
     <div className="p-4 sm:p-6 max-w-4xl mx-auto pb-32 space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Qareen Hifz</h1>
+          <h1 className="text-xl font-semibold">🌿 Qareen Hifz</h1>
           <p className="text-xs text-muted-foreground mt-1">Memorize one ayah per session — revise on a schedule that adapts to you.</p>
         </div>
         <Button onClick={() => setDialogOpen(true)}>New plan</Button>
@@ -120,10 +120,10 @@ export default function Hifz() {
 
       {/* stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <Stat label="Ayat in plan" value={covered} />
-        <Stat label="Due now" value={due.length} accent={due.length > 0} />
-        <Stat label="Stable" value={counts.STABLE ?? 0} />
-        <Stat label="Need attention" value={lapsing.length} accent={lapsing.length > 0} />
+        <Stat label="📿 Ayat in plan" value={covered} />
+        <Stat label="🔔 Due now" value={due.length} accent={due.length > 0} />
+        <Stat label="🌳 Stable" value={counts.STABLE ?? 0} />
+        <Stat label="⚠️ Need attention" value={lapsing.length} accent={lapsing.length > 0} />
       </div>
 
       {/* due banner */}

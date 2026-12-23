@@ -100,6 +100,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     return surah.ayat.filter((a) => a.number >= passage.fromAyah && a.number <= passage.toAyah)
   }, [surah, passage])
 
+  const currentAyah = ayat[0] ?? null
   const fullText = ayat.map((a) => a.uthmani).join(' ')
 
   // recall exercise: missing word from the passage (verified text, checked locally)
@@ -202,7 +203,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       <div className="p-4 sm:p-6 max-w-xl mx-auto pb-32">
         <Card className="rounded-2xl text-center">
           <CardContent className="p-7 space-y-4">
-            <div className="text-5xl">🌿</div>
+            <div className="text-5xl">🎉🌿</div>
             <div className="text-lg font-semibold">
               {repeatAyah ? 'This ayah needs one more gentle round' : `Beautiful work — ${passage?.surahId}:${passage?.fromAyah} is done`}
             </div>
@@ -288,7 +289,13 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           {/* Step 1 — Listen */}
           {step === 0 && (
             <>
-              <p className="text-sm text-muted-foreground">Listen to the passage calmly, once or twice.</p>
+              <p className="text-sm text-muted-foreground">Follow the Arabic text while you listen to the recitation — calmly, once or twice.</p>
+              {currentAyah && (
+                <div className="rounded-2xl border bg-primary/[0.03] p-4">
+                  <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic">{currentAyah.uthmani} <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
+                  {currentAyah.translation && <p className="text-xs text-muted-foreground mt-2 text-left" dir="ltr">{currentAyah.translation}</p>}
+                </div>
+              )}
               <Button className="w-full" onClick={() => playPassage(1)} disabled={!surah}>▶ Listen to {passage.surahId}:{passage.fromAyah}</Button>
             </>
           )}
@@ -309,6 +316,12 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           {/* Step 3 — Listen & repeat */}
           {step === 2 && (
             <>
+              <p className="text-sm text-muted-foreground">Read along with the Arabic text as you repeat the recitation.</p>
+              {currentAyah && (
+                <div className="rounded-2xl border bg-primary/[0.03] p-4">
+                  <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic">{currentAyah.uthmani} <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
+                </div>
+              )}
               <Label>Repetitions · {repeats}×</Label>
               <Slider value={[repeats]} min={1} max={10} onValueChange={(v) => setRepeats(v[0])} />
               <Button variant="outline" className="w-full" onClick={() => playPassage(repeats)}>⟳ Listen ×{repeats}</Button>

@@ -163,7 +163,7 @@ export default function Quiz({ initialType, initialScope, initialAyah }: { initi
 
   return (
     <div className="p-4 sm:p-6 max-w-3xl mx-auto pb-32">
-      <h1 className="text-xl font-semibold">Interactive Qur&apos;an quizzes</h1>
+      <h1 className="text-xl font-semibold">🧠 Interactive Qur&apos;an quizzes</h1>
       <p className="text-xs text-muted-foreground mb-5">
         Every question and option is generated from the verified Uthmani text — never invented. {!user && 'Guests try a 5-question sample from short surahs.'}
       </p>
