@@ -1,93 +1,166 @@
-// Qareen — recitation verification engine (web).
-// Mirrors the mobile app's two honest modes:
+// Qareen — recitation verification engine (web & optional server ASR).
 //
-//  1. Speech-assisted (Chrome/Edge with the Web Speech API): the learner
-//     recites from memory while the engine transcribes live in Arabic, then
-//     aligns the transcript against the verified ayah word-by-word — marking
-//     correct and skipped words and returning an accuracy score.
+// The engine aligns spoken Arabic against the verified Uthmani ayah word by
+// word and flags every word as:
+//   • correct  — heard in the right order (orthography-normalised),
+//   • wrong    — a different word was heard in that position,
+//   • skipped  — the word was not heard.
 //
-//  2. Guided self-check (browsers without a recognizer): the learner recites
-//     aloud, then taps the words they stumbled on; the engine scores the same
-//     way. Honest by design — nothing is invented about audio we cannot
-//     transcribe offline. Tajweed judgment stays with a qualified teacher.
+// Three honest verification modes, in order of accuracy:
+//  1. "server" — optional server-side Arabic ASR (QAREEN_ASR_API_KEY /
+//     OPENAI_API_KEY). Audio is processed transiently and never stored.
+//  2. "speech" — Chrome/Edge Web Speech API live Arabic dictation.
+//  3. "guided" — browsers without a recogniser: the learner recites aloud and
+//     taps every word they stumbled on. Nothing is invented about audio we
+//     cannot transcribe.
 //
-// Either way the score is per-word and transparent — never a fake percentage.
+// A recitation is "tally" (passed) only when every expected word is correct.
+// Tajweed beauty remains the work of a qualified teacher — this checks the
+// words and their order, transparently.
 
 import { normalizeArabic } from "./arabic"
 
-export type WordVerdict = "correct" | "skipped"
+export type WordVerdict = "correct" | "wrong" | "skipped"
+export type ReciteMode = "speech" | "guided" | "server"
 
 export interface WordResult {
   word: string
   verdict: WordVerdict
-  heard?: string // what was recognized instead (speech mode)
+  heard?: string // recognised word in this position (speech / server mode)
 }
 
 export interface ReciteScore {
   words: WordResult[]
   score: number // 0..1 (correct / expected)
   mistakes: number
+  wrongCount: number
+  skippedCount: number
+  extraHeardCount: number
+  passed: boolean // "tally" — every word recited correctly
   transcript: string
-  mode: "speech" | "guided"
+  mode: ReciteMode
 }
 
-function lev(a: string, b: string): number {
+/** Recitation-specific folding on top of the search normaliser. */
+export function normalizeForRecitation(input: string): string {
+  return normalizeArabic(input)
+    .replace(/[ةه]/g, "ه")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    // لِلَّهِ ("to Allah") and ٱللَّهِ ("Allah") are the same spoken word
+    .replace(/^لله/, "الله")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function editDistance(a: string, b: string, maxCost = 4): number {
   const m = a.length
   const n = b.length
-  if (Math.abs(m - n) > 2) return 3
-  const d: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0))
-  for (let i = 0; i <= m; i++) d[i][0] = i
-  for (let j = 0; j <= n; j++) d[0][j] = j
-  for (let i = 1; i <= m; i++)
-    for (let j = 1; j <= n; j++)
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-  return d[m][n]
+  if (Math.abs(m - n) > maxCost) return maxCost + 1
+  let prev = Array.from({ length: n + 1 }, (_, j) => j)
+  for (let i = 1; i <= m; i++) {
+    const cur = new Array<number>(n + 1)
+    cur[0] = i
+    let rowMin = cur[0]
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (cur[j] < rowMin) rowMin = cur[j]
+    }
+    if (rowMin > maxCost) return maxCost + 1
+    prev = cur
+  }
+  return prev[n]
+}
+
+/** Orthography-tolerant word similarity in 0..1. */
+export function wordSimilarity(expected: string, heard: string): number {
+  if (expected === heard) return 1
+  if (!expected || !heard) return 0
+  const maxLen = Math.max(expected.length, heard.length)
+  const budget = Math.max(2, Math.ceil(maxLen * 0.4))
+  const d = editDistance(expected, heard, budget)
+  const sim = Math.max(0, 1 - d / maxLen)
+  // Web Speech often splits or attaches a prefix particle or definite article.
+  const shorter = expected.length < heard.length ? expected : heard
+  const longer = expected.length < heard.length ? heard : expected
+  if (shorter.length >= 3 && longer.startsWith(shorter) && longer.length - shorter.length <= 3) {
+    return Math.max(sim, 0.86)
+  }
+  return sim
 }
 
 function wordsMatch(expected: string, heard: string): boolean {
   if (expected === heard) return true
-  if (expected.length >= 4 && lev(expected, heard) <= 1) return true // uthmani orthography tolerance
-  return false
+  const sim = wordSimilarity(expected, heard)
+  const threshold = expected.length >= 5 ? 0.72 : expected.length >= 3 ? 0.75 : 1
+  return sim >= threshold
 }
 
-/** Align what was heard against the expected words (LCS with fuzzy equality). */
-export function scoreRecitation(expectedWords: string[], spoken: string, mode: "speech" | "guided"): ReciteScore {
-  const heard = normalizeArabic(spoken || "")
+/** Global word alignment (Needleman–Wunsch) with explicit substitutions. */
+export function scoreRecitation(expectedWords: string[], spoken: string, mode: ReciteMode): ReciteScore {
+  const heard = normalizeForRecitation(spoken || "")
     .split(/\s+/)
     .filter(Boolean)
-  const expected = expectedWords.map((w) => normalizeArabic(w))
+  const expected = expectedWords.map((w) => normalizeForRecitation(w)).filter(Boolean)
   const n = expected.length
   const m = heard.length
 
-  const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
-  const matchedHeard: (number | null)[] = new Array(n).fill(null)
+  // Alignment scores: exact/fuzzy match strongly rewarded; a wrong word costs
+  // slightly more than a skip so a misrecitation is flagged as "wrong" when a
+  // plausible spoken word occupies that position.
+  const sim = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
+  const dp = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      lcs[i][j] = wordsMatch(expected[i - 1], heard[j - 1]) ? lcs[i - 1][j - 1] + 1 : Math.max(lcs[i - 1][j], lcs[i][j - 1])
+      sim[i][j] = wordSimilarity(expected[i - 1], heard[j - 1])
+      const match = wordsMatch(expected[i - 1], heard[j - 1]) ? 2 + sim[i][j] : -1.5 + sim[i][j]
+      dp[i][j] = Math.max(dp[i - 1][j - 1] + match, dp[i - 1][j] - 1, dp[i][j - 1] - 1)
     }
   }
+
+  const matchedHeard: (number | null)[] = new Array(n).fill(null)
+  const verdicts: WordVerdict[] = new Array(n).fill("skipped")
   let i = n
   let j = m
   while (i > 0 && j > 0) {
-    if (wordsMatch(expected[i - 1], heard[j - 1]) && lcs[i][j] === lcs[i - 1][j - 1] + 1) {
+    const s = sim[i][j]
+    const match = wordsMatch(expected[i - 1], heard[j - 1]) ? 2 + s : -1.5 + s
+    const isDiag = dp[i][j] === dp[i - 1][j - 1] + match
+    const isUp = dp[i][j] === dp[i - 1][j] - 1
+    if (isDiag && (!isUp || match >= -1)) {
       matchedHeard[i - 1] = j - 1
+      verdicts[i - 1] = match > 0 ? "correct" : "wrong"
       i--
       j--
-    } else if (lcs[i - 1][j] >= lcs[i][j - 1]) i--
+    } else if (isUp) i--
     else j--
   }
 
-  const words: WordResult[] = expected.map((w, idx) => {
-    const hj = matchedHeard[idx]
-    if (hj !== null) return { word: w, verdict: "correct" as WordVerdict, heard: heard[hj] }
-    return { word: w, verdict: "skipped" as WordVerdict }
-  })
+  const words: WordResult[] = expectedWords
+    .map((w, idx) => ({ word: w }))
+    .filter((w) => normalizeForRecitation(w.word))
+    .map((w, idx) => ({
+      word: w.word,
+      verdict: verdicts[idx] ?? "skipped",
+      heard: matchedHeard[idx] !== null ? heard[matchedHeard[idx]!] : undefined,
+    }))
 
   const correct = words.filter((w) => w.verdict === "correct").length
+  const wrongCount = words.filter((w) => w.verdict === "wrong").length
+  const skippedCount = words.filter((w) => w.verdict === "skipped").length
+  const matchedIndices = new Set(matchedHeard.filter((x): x is number => x !== null))
+  const extraHeardCount = m - matchedIndices.size
+  const mistakes = n - correct
+  const hasTranscript = mode === "guided" || (spoken || "").trim().length > 0
+
   return {
     words,
     score: n ? correct / n : 1,
-    mistakes: n - correct,
+    mistakes,
+    wrongCount,
+    skippedCount,
+    extraHeardCount,
+    passed: hasTranscript && mistakes === 0,
     transcript: spoken || "",
     mode,
   }
@@ -172,7 +245,7 @@ export function startSpeechSession(onPartial?: (t: string) => void, onError?: (m
         setTimeout(() => {
           endedResolve = null
           res(finalText.trim())
-        }, 1500)
+        }, 1800)
       })
     },
     abort() {

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { generateQuiz, generateDailyReview, type QuizKind } from "@/lib/quiz-engine"
 
-const KINDS = ["mixed", "completeAyah", "nextWord", "nextAyah", "previousAyah", "continuePassage", "missingWord", "arrangeWords", "arrangeAyat", "identifySurah", "identifyJuz", "listening", "tajweed", "translationMatch", "dailyReview"]
+const KINDS = ["mixed", "completeAyah", "nextWord", "nextAyah", "previousAyah", "continuePassage", "missingWord", "arrangeWords", "arrangeAyat", "identifySurah", "identifyJuz", "listening", "tajweed", "translationMatch", "dailyReview", "reciteAyah"]
 
 export async function POST(req: NextRequest) {
   try {

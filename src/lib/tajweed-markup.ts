@@ -8,6 +8,8 @@
 //   Rules may nest: [o[ُوٓ[s[اْ]ۚ]  — innermost rule wins for colour.
 // A stack parser therefore reconstructs the visible text exactly.
 
+import { BISMILLAH_UTHMANI } from './arabic'
+
 export type TajweedRule =
   | 'h' | 's' | 'l' | 'n' | 'p' | 'o' | 'm' | 'q'
   | 'c' | 'f' | 'i' | 'a' | 'u' | 'w' | 'b' | 'd' | 'g'
@@ -255,6 +257,13 @@ export function rulesInSegments(segs: TajweedSegment[]): { rule: TajweedRule; co
 export function stripLeadingBismillah(segs: TajweedSegment[]): TajweedSegment[] {
   const words = segmentsToText(segs).trim().split(/\s+/)
   if (words.length < 5) return segs
+  // Only strip when the markup actually begins with the Bismillah — some ayat
+  // markup omits it, and stripping blindly would drop the first four real words
+  // (breaking both the displayed ayah and word-by-word alignment).
+  const stripDiacritics = (s: string) => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u200C]/g, '')
+  const bismillahWords = BISMILLAH_UTHMANI.split(' ').map(stripDiacritics)
+  const sameStart = bismillahWords.every((w, i) => stripDiacritics(words[i] ?? '') === w)
+  if (!sameStart) return segs
   const target = `${words[0]} ${words[1]} ${words[2]} ${words[3]}`
   let seen = ''
   let idx = 0

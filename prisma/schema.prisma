@@ -354,6 +354,13 @@ model ReviewLog {
   confidence   Int
   prevInterval Float    @default(0)
   newInterval  Float    @default(0)
+  reciteScore       Float?
+  recitePassed      Boolean?
+  reciteMistakes    Int?
+  reciteWrongCount  Int?
+  reciteSkippedCount Int?
+  reciteMode        String?
+  reciteTranscript  String?
 
   passage HifzPassage @relation(fields: [passageId], references: [id], onDelete: Cascade)
   user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -401,6 +408,52 @@ model FavoriteReciter {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, reciterId])
+}
+
+// Super-admin-added reciters and their recitations (direct audio links,
+// podcast RSS episodes, or uploaded audio files).
+model CustomReciter {
+  id          String   @id @default(cuid())
+  name        String
+  nameArabic  String?
+  style       String   @default("Murattal")
+  riwayah     String   @default("Hafs")
+  country     String?
+  source      String   @default("custom") // custom | podcast
+  level       String   @default("track") // ayah | surah | track
+  urlTemplate String? // optional SSS / AAA template for surah or ayah streams
+  coverUrl    String?
+  attribution String?
+  sourceUrl   String?
+  isActive    Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  recitations CustomRecitation[]
+
+  @@index([isActive])
+}
+
+model CustomRecitation {
+  id          String   @id @default(cuid())
+  reciterId   String
+  title       String
+  surahId     Int?
+  ayahNumber  Int?
+  audioUrl    String? // external direct audio URL
+  storagePath String? // uploaded file (Vercel Blob or local db/media)
+  mimeType    String?
+  durationSec Int?
+  sourceUrl   String? // podcast episode page / originating link
+  episodeGuid String? // dedupe key for podcast RSS imports
+  sortIndex   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  reciter CustomReciter @relation(fields: [reciterId], references: [id], onDelete: Cascade)
+
+  @@unique([reciterId, episodeGuid])
+  @@index([reciterId, surahId])
 }
 
 // ───────────────────────── Classroom & governance ─────────────────────────

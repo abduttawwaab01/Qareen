@@ -1,34 +1,44 @@
 'use client'
 
-// ReciteCheck — record your voice, compare with the reciter, and confirm
-// whether the recitation is correct (word-by-word, honestly scored).
+// ReciteCheck — recite the ayah aloud and get an honest, word-by-word tally.
 //
-// Three things happen here, all optional and all local-first:
-//  1. ▶ Play the reciter — reference audio via the shared player.
-//  2. ● Record — a private take captured with MediaRecorder (never uploaded
-//     unless the user later shares it themselves).
-//  3. Verify — Chrome/Edge: live Arabic speech recognition aligned word-by-word
-//     against the verified text, with per-word results and an accuracy score.
-//     Other browsers: guided self-check — tap the words you stumbled on.
-// Tajweed mastery remains the work of a qualified teacher; this panel is the
-// practice mirror, not a judge.
+// The Arabic text stays visible and each word is flagged live / after the take:
+//   🟢 correct  ·  🔴 wrong (a different word was heard)  ·  🟡 skipped
+// "Tally ✓" only appears when every expected word is correct — otherwise the
+// learner can retry until their recitation matches the verified ayah.
+//
+// Verification modes (best available first):
+//  1. Server-side Arabic ASR when configured (audio transient, never stored),
+//  2. Chrome/Edge Web Speech API live Arabic dictation,
+//  3. Guided self-check — tap the words you stumbled on.
+// Tajweed beauty remains the work of a qualified teacher; this checks words
+// and order, transparently.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { scoreRecitation, speechRecognitionAvailable, startSpeechSession, type ReciteScore, type ReciteSession } from '@/lib/recite-check'
+import { apiGet } from './api'
 
-type Phase = 'idle' | 'recording' | 'recording-verify' | 'done'
+type Phase = 'idle' | 'recording' | 'recording-verify' | 'scoring' | 'done'
 
 export function ReciteCheck({
   words,
   label,
   onPlayReference,
+  surahId,
+  ayahNumber,
+  required = false,
+  onResult,
 }: {
   words: string[]
   label: string
   onPlayReference: () => void
+  surahId?: number
+  ayahNumber?: number
+  required?: boolean
+  onResult?: (score: ReciteScore) => void
 }) {
   const supported = speechRecognitionAvailable()
   const [phase, setPhase] = useState<Phase>('idle')
@@ -39,12 +49,23 @@ export function ReciteCheck({
   const [result, setResult] = useState<ReciteScore | null>(null)
   const [guidedMissed, setGuidedMissed] = useState<Set<number>>(new Set())
   const [guidedOpen, setGuidedOpen] = useState(false)
+  const [serverAsr, setServerAsr] = useState(false)
+  const [attempts, setAttempts] = useState(0)
 
   const mrRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<number | null>(null)
   const speechRef = useRef<ReciteSession | null>(null)
+
+  // Check whether optional higher-accuracy server ASR is configured.
+  useEffect(() => {
+    let alive = true
+    apiGet<{ available?: boolean }>('/recite/verify')
+      .then((d) => { if (alive) setServerAsr(!!d?.available) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) window.clearInterval(timerRef.current)
@@ -67,6 +88,7 @@ export function ReciteCheck({
       }
       speechRef.current?.abort()
       cleanupStream()
+      if (takeUrl) URL.revokeObjectURL(takeUrl)
     }
   }, [clearTimer, cleanupStream])
 
@@ -86,7 +108,10 @@ export function ReciteCheck({
       const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' })
       if (blob.size > 0) {
         setTakeBlob(blob)
-        setTakeUrl(URL.createObjectURL(blob))
+        setTakeUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev)
+          return URL.createObjectURL(blob)
+        })
       }
       cleanupStream()
     }
@@ -118,30 +143,71 @@ export function ReciteCheck({
     }
   }
 
-  async function stopRecorder(): Promise<void> {
+  async function stopRecorder(): Promise<Blob | null> {
     clearTimer()
     const mr = mrRef.current
     mrRef.current = null
+    const blob = new Blob(chunksRef.current, { type: mr?.mimeType || 'audio/webm' })
     if (mr && mr.state !== 'inactive') {
-      try {
-        mr.stop()
-      } catch {
-        /* already stopped */
-      }
+      await new Promise<void>((resolve) => {
+        mr.onstop = () => {
+          const final = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' })
+          if (final.size > 0) {
+            setTakeBlob(final)
+            setTakeUrl((prev) => {
+              if (prev) URL.revokeObjectURL(prev)
+              return URL.createObjectURL(final)
+            })
+          }
+          cleanupStream()
+          resolve()
+        }
+        try { mr.stop() } catch { resolve() }
+      })
     } else {
       cleanupStream()
     }
     setPhase('done')
+    return blob.size > 0 ? blob : null
   }
 
-  /** Verify = record + (speech mode) live Arabic transcription, scored on stop. */
+  async function applyScore(score: ReciteScore) {
+    setResult(score)
+    setAttempts((a) => a + 1)
+    onResult?.(score)
+    if (score.passed) toast.success('Tally ✓ — every word correct, masha Allah!')
+    else if (score.transcript || score.mode === 'guided') {
+      toast.error(`Not quite tally — ${score.mistakes} word${score.mistakes === 1 ? '' : 's'} flagged. Recite again.`)
+    } else toast.error('Nothing was heard — try again closer to the microphone')
+  }
+
+  async function tryServerAsr(blob: Blob | null): Promise<boolean> {
+    if (!serverAsr || !blob || !surahId || !ayahNumber) return false
+    setPhase('scoring')
+    try {
+      const form = new FormData()
+      form.append('audio', blob, 'recitation.webm')
+      form.append('surahId', String(surahId))
+      form.append('ayahNumber', String(ayahNumber))
+      const res = await fetch('/api/recite/verify', { method: 'POST', body: form, credentials: 'same-origin' })
+      if (!res.ok) return false
+      const json = await res.json()
+      if (!json?.ok || !json?.data?.words) return false
+      await applyScore(json.data as ReciteScore)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** Verify = record + (server ASR or live speech) aligned word-by-word. */
   async function verify() {
-    if (phase !== 'idle') return
+    if (phase !== 'idle' && phase !== 'done') return
     setResult(null)
     setPartial('')
     setGuidedMissed(new Set())
     setGuidedOpen(false)
-    if (!supported) {
+    if (!supported && !serverAsr) {
       // guided fallback: recite aloud, then tap the words you missed
       setGuidedOpen(true)
       return
@@ -153,10 +219,15 @@ export function ReciteCheck({
     }
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const session = startSpeechSession(setPartial, (m) => toast.error(m))
-      speechRef.current = session
-      await session.start()
-      beginRecorder(true)
+      if (supported) {
+        const session = startSpeechSession(setPartial, (m) => toast.error(m))
+        speechRef.current = session
+        await session.start()
+        beginRecorder(true)
+      } else {
+        // server ASR only: record locally, transcribe on stop
+        beginRecorder(true)
+      }
     } catch (err) {
       console.warn('[ReciteCheck] verify failed', err)
       cleanupStream()
@@ -169,24 +240,30 @@ export function ReciteCheck({
   async function stopAndScore() {
     const session = speechRef.current
     speechRef.current = null
-    await stopRecorder()
+    const blob = await stopRecorder()
+    const serverScore = await tryServerAsr(blob)
+    if (serverScore) return
     if (session) {
       const transcript = await session.stop()
-      const score = scoreRecitation(words, transcript, 'speech')
-      setResult(score)
-      if (score.mistakes === 0 && transcript) toast.success('All words verified — masha Allah!')
-      else if (!transcript) toast.error('Nothing was heard — try again closer to the microphone')
+      await applyScore(scoreRecitation(words, transcript, 'speech'))
+    } else if (guidedOpen) {
+      // handled by scoreGuided
+    } else {
+      await applyScore(scoreRecitation(words, '', 'speech'))
     }
   }
 
   function scoreGuided() {
     const score = scoreRecitation(words, '', 'guided')
-    // apply the learner's honest self-report on top of the empty transcript
     const marked: ReciteScore['words'] = score.words.map((w, i) => (guidedMissed.has(i) ? { ...w, verdict: 'skipped' as const } : { ...w, verdict: 'correct' as const }))
-    const mistakes = marked.filter((w) => w.verdict === 'skipped').length
-    setResult({ words: marked, score: marked.length ? (marked.length - mistakes) / marked.length : 1, mistakes, transcript: '', mode: 'guided' })
+    const mistakes = marked.filter((w) => w.verdict !== 'correct').length
+    const passed = mistakes === 0
+    setResult({ ...score, words: marked, score: marked.length ? (marked.length - mistakes) / marked.length : 1, mistakes, wrongCount: 0, skippedCount: mistakes, passed })
     setGuidedOpen(false)
-    if (mistakes === 0) toast.success('All words accounted for — masha Allah!')
+    setAttempts((a) => a + 1)
+    onResult?.({ ...score, words: marked, score: marked.length ? (marked.length - mistakes) / marked.length : 1, mistakes, wrongCount: 0, skippedCount: mistakes, passed })
+    if (passed) toast.success('Tally ✓ — all words accounted for, masha Allah!')
+    else toast.error(`Not quite tally — ${mistakes} word${mistakes === 1 ? '' : 's'} to revisit.`)
   }
 
   function reset() {
@@ -200,27 +277,76 @@ export function ReciteCheck({
   }
 
   const timer = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
-  const showWords = result?.words
+  // Live in-progress check: show the Arabic text with live flags as they recite.
+  const liveScore = phase === 'recording-verify' && partial.trim()
+    ? scoreRecitation(words, partial, 'speech')
+    : null
+  const shownVerdicts = result?.words ?? liveScore?.words ?? null
+  const isListening = phase === 'recording-verify' || phase === 'scoring'
+  const canRetry = phase === 'idle' || phase === 'done'
 
   return (
     <div className="rounded-xl border bg-muted/30 p-3 space-y-3" data-testid="recite-check">
+      {/* Arabic follow-along text with live per-word tally flags */}
+      <div className="rounded-xl border bg-background/60 p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Arabic · follow along as you recite</span>
+          {isListening && <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">● Listening</Badge>}
+          {result && (
+            <Badge variant="outline" className={cn('text-[11px]', result.passed ? 'border-primary/60 text-primary bg-primary/10' : 'border-destructive/60 text-destructive bg-destructive/10')}>
+              {result.passed ? '✅ Tally — every word correct' : `⚠️ Not tally · ${result.mistakes} flagged`}
+            </Badge>
+          )}
+        </div>
+        <div dir="rtl" className="flex flex-wrap gap-1.5 leading-loose">
+          {words.map((w, i) => {
+            const v = shownVerdicts?.[i]?.verdict
+            const heard = shownVerdicts?.[i]?.heard
+            return (
+              <span
+                key={i}
+                title={v === 'skipped' ? 'Not heard / skipped' : v === 'wrong' ? `Heard instead: ${heard ?? 'different word'}` : v === 'correct' ? `Heard: ${heard ?? w}` : undefined}
+                className={cn(
+                  'quran-text font-scheherazade text-xl sm:text-2xl rounded-md px-1 transition-colors',
+                  v === 'correct' && 'bg-primary/15 text-primary',
+                  v === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy',
+                  v === 'skipped' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                )}
+              >
+                {w}
+              </span>
+            )
+          })}
+        </div>
+        {(shownVerdicts?.some((w) => w.verdict !== 'correct')) && (
+          <p className="text-[10px] text-muted-foreground">
+            <span className="text-primary">● right</span> · <span className="text-destructive">〰 wrong</span> · <span className="text-amber-600">● not heard</span>
+            {result && !result.passed && ' — recite the highlighted words again until every word is right.'}
+          </p>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" onClick={onPlayReference}>▶ Play the reciter</Button>
-        {phase === 'idle' && (
+        {canRetry && (
           <>
-            <Button size="sm" onClick={record}>● Record (listen back)</Button>
-            <Button size="sm" variant="outline" className="border-gold/50 text-gold-foreground" onClick={verify}>
-              {supported ? '🎙 Verify recitation' : '🧮 Self-check words'}
+            <Button size="sm" onClick={verify}>
+              {attempts > 0 ? '🎙 Recite again' : supported || serverAsr ? '🎙 Verify recitation' : '🧮 Self-check words'}
             </Button>
+            <Button size="sm" variant="ghost" onClick={record}>● Record only</Button>
           </>
         )}
         {(phase === 'recording' || phase === 'recording-verify') && (
           <Button size="sm" variant="destructive" onClick={phase === 'recording' ? stopRecorder : stopAndScore}>
-            ■ Stop ({timer})
+            ■ Stop ({timer}) &amp; check
           </Button>
         )}
-        {phase === 'done' && (
-          <Button size="sm" variant="ghost" onClick={reset}>↺ Start over</Button>
+        {phase === 'scoring' && <span className="text-xs text-muted-foreground">Checking every word…</span>}
+        {phase === 'done' && result && !result.passed && (
+          <Button size="sm" variant="outline" className="border-destructive/50 text-destructive" onClick={verify}>↺ Try again</Button>
+        )}
+        {phase === 'done' && result && (
+          <Button size="sm" variant="ghost" onClick={reset}>Reset</Button>
         )}
         <span className="text-[11px] text-muted-foreground ml-auto">{label}</span>
       </div>
@@ -228,7 +354,7 @@ export function ReciteCheck({
       {phase === 'recording' && <p className="text-xs text-destructive">Recording… recite now, then stop.</p>}
       {phase === 'recording-verify' && (
         <p className="text-xs text-destructive">
-          Recording &amp; listening… recite from memory, then stop.
+          Recording &amp; listening… recite the Arabic above, then stop.
           {partial && <span className="block mt-1 text-muted-foreground">Heard so far: {partial}</span>}
         </p>
       )}
@@ -242,7 +368,7 @@ export function ReciteCheck({
 
       {guidedOpen && (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Recite aloud from memory — then tap every word you stumbled on or forgot:</p>
+          <p className="text-xs text-muted-foreground">Recite the Arabic above aloud — then tap every word you stumbled on or forgot:</p>
           <div className="flex flex-wrap gap-1.5 justify-end" dir="rtl">
             {words.map((w, i) => (
               <button
@@ -262,35 +388,27 @@ export function ReciteCheck({
       )}
 
       {result && (
-        <div className="space-y-2 rounded-lg border bg-background/60 p-3">
+        <div className="space-y-1.5 rounded-lg border bg-background/60 p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className={cn(result.mistakes === 0 ? 'border-primary/50 text-primary' : 'border-gold/50 text-gold-foreground')}>
+            <Badge variant="outline" className={cn(result.passed ? 'border-primary/50 text-primary' : 'border-destructive/50 text-destructive')}>
               {Math.round(result.score * 100)}% words correct
             </Badge>
-            <Badge variant="outline" className="text-[10px]">{result.mode === 'speech' ? 'verified by live speech check' : 'self-checked'}</Badge>
-            {result.mistakes > 0 && <span className="text-[11px] text-muted-foreground">{result.mistakes} word{result.mistakes > 1 ? 's' : ''} to revisit — they will come back in review</span>}
+            <Badge variant="outline" className="text-[10px]">
+              {result.mode === 'server' ? 'verified by Arabic speech transcription' : result.mode === 'speech' ? 'verified by live speech check' : 'self-checked'}
+            </Badge>
+            {result.wrongCount > 0 && <span className="text-[11px] text-destructive">{result.wrongCount} misread</span>}
+            {result.skippedCount > 0 && <span className="text-[11px] text-amber-600">{result.skippedCount} skipped</span>}
           </div>
-          {showWords && (
-            <div className="flex flex-wrap gap-1.5 justify-end" dir="rtl">
-              {showWords.map((w, i) => (
-                <span
-                  key={i}
-                  title={w.verdict === 'skipped' ? 'Not heard / needs revision' : `Heard: ${w.heard ?? ''}`}
-                  className={cn(
-                    'rounded-lg border px-2 py-1 text-lg quran-text font-scheherazade',
-                    w.verdict === 'correct' ? 'border-primary/50 bg-primary/10' : 'border-destructive/60 bg-destructive/10',
-                  )}
-                >
-                  {w.word}
-                </span>
-              ))}
-            </div>
-          )}
           {result.transcript && <p className="text-[11px] text-muted-foreground">Heard: {result.transcript}</p>}
           <p className="text-[10px] text-muted-foreground">
             This check confirms word order and presence. Beauty of tajweed is refined with a teacher — recite it for someone qualified when you can.
           </p>
         </div>
+      )}
+      {required && !result?.passed && (
+        <p className="text-[11px] text-muted-foreground">
+          A complete tally is needed to continue — retry as many times as you like.
+        </p>
       )}
     </div>
   )

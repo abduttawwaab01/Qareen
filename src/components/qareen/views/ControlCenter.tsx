@@ -40,7 +40,7 @@ type Activity = {
   audit: { id: string; action: string; entity: string; entityId: string | null; actorEmail: string | null; metaJson: string; createdAt: string }[]
 }
 
-const TABS = ['Settings', 'Certificate', 'Announcements', 'Users', 'Admins', 'Activity', 'Feedback', 'Sponsored ads', 'Live classes', 'Requests', 'Storage'] as const
+const TABS = ['Settings', 'Certificate', 'Announcements', 'Users', 'Admins', 'Reciters 🎙', 'Activity', 'Feedback', 'Sponsored ads', 'Live classes', 'Requests', 'Storage'] as const
 type Tab = typeof TABS[number]
 
 export default function ControlCenter() {
@@ -55,6 +55,7 @@ export default function ControlCenter() {
   const classes = useApiData<{ classes: LiveClass[] }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Live classes' ? '/admin/live-classes' : null)
   const quotas = useApiData<{ requests: Quota[] }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Requests' ? '/admin/quota-requests' : null)
   const storage = useApiData<{ uploads: number; activeUploads: number; totalBytes: number; pendingRequests: number }>((user?.role==='ADMIN'||user?.isSuperAdmin) && tab === 'Storage' ? '/admin/uploads' : null)
+  const reciters = useApiData<{ reciters: any[] }>(user?.isSuperAdmin && tab === 'Reciters 🎙' ? '/admin/reciters' : null)
 
   if (!user) return <EmptyState icon="🔐" title="Sign in first" />
   if (user.role !== 'ADMIN' && !user.isSuperAdmin) return <EmptyState icon="⛔" title="Admin only" hint="This control surface is reserved for administrators." />
@@ -82,6 +83,7 @@ export default function ControlCenter() {
         <QuickAction label="Feedback" hint="Inbox & status" active={tab==='Feedback'} onClick={() => setTab('Feedback')} />
         <QuickAction label="Requests" hint="Quota & upgrades" active={tab==='Requests'} onClick={() => setTab('Requests')} />
         {user.isSuperAdmin && <QuickAction label="Admins" hint="Create & remove admins" active={tab==='Admins'} onClick={() => setTab('Admins')} />}
+        {user.isSuperAdmin && <QuickAction label="Reciters 🎙" hint="Add reciters & audio links" active={tab==='Reciters 🎙'} onClick={() => setTab('Reciters 🎙')} />}
       </div>
 
       <div className="flex gap-1.5 overflow-x-auto pb-1 scroll-elegant">
@@ -95,6 +97,7 @@ export default function ControlCenter() {
       {tab === 'Announcements' && <AnnouncementsPanel />}
       {tab === 'Users' && (users.loading ? <Spinner /> : <UsersPanel users={users.data?.users ?? []} refetch={users.refetch} isSuper={!!user.isSuperAdmin} me={user} />)}
       {tab === 'Admins' && (admins.loading ? <Spinner /> : <AdminPanel admins={admins.data?.admins ?? []} me={user} refetch={admins.refetch} />)}
+      {tab === 'Reciters 🎙' && (reciters.loading ? <Spinner /> : <RecitersPanel reciters={reciters.data?.reciters ?? []} refetch={reciters.refetch} />)}
       {tab === 'Activity' && (activity.loading ? <Spinner /> : activity.data ? <ActivityPanel data={activity.data} /> : null)}
       {tab === 'Feedback' && (feedback.loading ? <Spinner /> : <FeedbackPanel items={feedback.data?.feedback ?? []} refetch={feedback.refetch} />)}
       {tab === 'Sponsored ads' && (ads.loading ? <Spinner /> : <AdsPanel ads={ads.data?.campaigns ?? []} refetch={ads.refetch} />)}
@@ -604,6 +607,245 @@ function ActivityRow({ time, title, body }: { time: string; title: string; body:
     <div className="rounded-xl border px-3 py-2.5 text-xs">
       <div className="flex items-start justify-between gap-2"><div className="font-medium break-words">{title}</div><div className="text-[10px] text-muted-foreground shrink-0">{time}</div></div>
       <div className="text-muted-foreground mt-1 break-words whitespace-pre-wrap">{body}</div>
+    </div>
+  )
+}
+
+type CustomTrack = { id: string; title: string; surahId: number | null; ayahNumber: number | null; audioUrl: string | null; storagePath: string | null; sourceUrl: string | null; durationSec: number | null }
+type CustomReciter = { id: string; name: string; nameArabic: string | null; style: string; riwayah: string; country: string | null; source: string; level: string; urlTemplate: string | null; attribution: string | null; sourceUrl: string | null; isActive: boolean; recitations: CustomTrack[] }
+
+/** Super-admin reciter & recitation manager: direct audio links, podcast RSS feeds, uploads. */
+function RecitersPanel({ reciters, refetch }: { reciters: CustomReciter[]; refetch: () => void }) {
+  const [mode, setMode] = useState<'link' | 'podcast' | 'upload'>('link')
+  const [name, setName] = useState('')
+  const [nameArabic, setNameArabic] = useState('')
+  const [style, setStyle] = useState('Murattal')
+  const [riwayah, setRiwayah] = useState('Hafs')
+  const [country, setCountry] = useState('')
+  const [attribution, setAttribution] = useState('')
+  const [urlTemplate, setUrlTemplate] = useState('')
+  const [audioUrl, setAudioUrl] = useState('')
+  const [trackTitle, setTrackTitle] = useState('')
+  const [surahId, setSurahId] = useState('')
+  const [ayahNumber, setAyahNumber] = useState('')
+  const [audioFile, setAudioFile] = useState<File | null>(null)
+  const [feedUrl, setFeedUrl] = useState('')
+  const [feedTitle, setFeedTitle] = useState<string | null>(null)
+  const [episodes, setEpisodes] = useState<{ title: string; audioUrl: string; sourceUrl: string | null; episodeGuid: string | null; durationSec: number | null }[]>([])
+  const [picked, setPicked] = useState<Set<number>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [addToId, setAddToId] = useState('')
+
+  async function fetchFeed() {
+    setBusy(true)
+    try {
+      const res = await apiPost<{ title: string | null; episodes: typeof episodes }>('/admin/reciters', { action: 'preview-feed', url: feedUrl })
+      setFeedTitle(res.title)
+      setEpisodes(res.episodes || [])
+      setPicked(new Set((res.episodes || []).map((_, i) => i)))
+      toast.success(`Found ${res.episodes?.length ?? 0} playable episodes`)
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not read feed') }
+    finally { setBusy(false) }
+  }
+
+  async function createReciter(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      if (mode === 'podcast') {
+        if (!name.trim() || !episodes.length) throw new Error('Add a reciter name and fetch podcast episodes first')
+        const chosen = episodes.filter((_, i) => picked.has(i)).map((ep) => ({ ...ep, title: ep.title || 'Episode' }))
+        if (!chosen.length) throw new Error('Select at least one episode')
+        await apiPost('/admin/reciters', {
+          name: name.trim(), nameArabic: nameArabic.trim() || undefined, style, riwayah,
+          country: country.trim() || undefined, attribution: attribution.trim() || undefined,
+          source: 'podcast', level: 'track', sourceUrl: feedUrl, recitations: chosen,
+        })
+      } else if (mode === 'upload') {
+        if (!name.trim()) throw new Error('Enter a reciter name')
+        if (!audioFile && !audioUrl.trim()) throw new Error('Choose an audio file or paste a direct audio link')
+        const form = new FormData()
+        form.append('name', name.trim())
+        form.append('nameArabic', nameArabic.trim())
+        form.append('style', style)
+        form.append('riwayah', riwayah)
+        form.append('country', country.trim())
+        form.append('attribution', attribution.trim())
+        form.append('trackTitle', trackTitle.trim() || name.trim())
+        if (surahId) form.append('surahId', surahId)
+        if (ayahNumber) form.append('ayahNumber', ayahNumber)
+        if (audioUrl.trim()) form.append('audioUrl', audioUrl.trim())
+        if (audioFile) form.append('audioFile', audioFile)
+        const res = await fetch('/api/admin/reciters', { method: 'POST', body: form, credentials: 'same-origin' })
+        const json = await res.json()
+        if (!res.ok || !json?.ok) throw new Error(json?.error || 'Could not create reciter')
+      } else {
+        if (!name.trim()) throw new Error('Enter a reciter name')
+        if (!urlTemplate.trim() && !audioUrl.trim()) throw new Error('Add an SSS/AAA URL template or a direct audio link (.mp3/.m4a/.ogg/.wav)')
+        const recitations = audioUrl.trim() ? [{ title: trackTitle.trim() || name.trim(), audioUrl: audioUrl.trim(), surahId: surahId ? Number(surahId) : null, ayahNumber: ayahNumber ? Number(ayahNumber) : null }] : []
+        await apiPost('/admin/reciters', {
+          name: name.trim(), nameArabic: nameArabic.trim() || undefined, style, riwayah,
+          country: country.trim() || undefined, attribution: attribution.trim() || undefined,
+          urlTemplate: urlTemplate.trim() || undefined, level: urlTemplate.includes('AAA') ? 'ayah' : urlTemplate ? 'surah' : 'track',
+          recitations,
+        })
+      }
+      toast.success('Reciter added — available now in the Recitation Library 🎉')
+      setName(''); setNameArabic(''); setUrlTemplate(''); setAudioUrl(''); setTrackTitle(''); setSurahId(''); setAyahNumber('')
+      setAudioFile(null); setFeedUrl(''); setEpisodes([]); setFeedTitle(null); setPicked(new Set())
+      refetch()
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not add reciter') }
+    finally { setBusy(false) }
+  }
+
+  async function addTrack(e: React.FormEvent) {
+    e.preventDefault()
+    if (!addToId) return
+    setBusy(true)
+    try {
+      const form = new FormData()
+      form.append('title', trackTitle.trim())
+      if (surahId) form.append('surahId', surahId)
+      if (ayahNumber) form.append('ayahNumber', ayahNumber)
+      if (audioUrl.trim()) form.append('audioUrl', audioUrl.trim())
+      if (audioFile) form.append('audioFile', audioFile)
+      const res = await fetch(`/api/admin/reciters/${addToId}/tracks`, { method: 'POST', body: form, credentials: 'same-origin' })
+      const json = await res.json()
+      if (!res.ok || !json?.ok) throw new Error(json?.error || 'Could not add recitation')
+      toast.success('Recitation added')
+      setTrackTitle(''); setAudioUrl(''); setAudioFile(null); setSurahId(''); setAyahNumber('')
+      refetch()
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not add recitation') }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 className="text-base font-semibold">Add a reciter &amp; recitations 🎙</h2>
+            <p className="text-xs text-muted-foreground">Direct .mp3/.m4a/.ogg/.wav links, podcast RSS feeds (episodes imported automatically), SSS/AAA surah templates, or audio uploads. Appears for everyone in Recitation Library and the player.</p>
+          </div>
+          <Badge variant="outline" className="border-primary text-primary">Super admin</Badge>
+        </div>
+        <div className="flex gap-1.5 flex-wrap">
+          {(['link', 'podcast', 'upload'] as const).map((m) => (
+            <button key={m} onClick={() => setMode(m)} className={`rounded-full px-3 py-1.5 text-xs ${mode === m ? 'bg-primary text-primary-foreground' : 'border hover:bg-muted/50'}`}>
+              {m === 'link' ? '🔗 Audio link / SSS template' : m === 'podcast' ? '🎧 Podcast RSS feed' : '⬆️ Upload audio'}
+            </button>
+          ))}
+        </div>
+        <form onSubmit={createReciter} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <div className="space-y-1"><Label>Reciter name *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sheikh Muhammad Siddiq" /></div>
+            <div className="space-y-1"><Label>Arabic name</Label><Input value={nameArabic} onChange={(e) => setNameArabic(e.target.value)} dir="rtl" placeholder="الشيخ محمد صديق" /></div>
+            <div className="space-y-1"><Label>Style</Label><Input value={style} onChange={(e) => setStyle(e.target.value)} placeholder="Murattal / Mujawwad" /></div>
+            <div className="space-y-1"><Label>Riwayah</Label><Input value={riwayah} onChange={(e) => setRiwayah(e.target.value)} placeholder="Hafs / Warsh" /></div>
+            <div className="space-y-1"><Label>Country</Label><Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Egypt" /></div>
+            <div className="space-y-1"><Label>Attribution / credit</Label><Input value={attribution} onChange={(e) => setAttribution(e.target.value)} placeholder="Audio credit / source" /></div>
+          </div>
+
+          {mode === 'link' && (
+            <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+              <div className="space-y-1"><Label>Surah/ayah URL template (uses SSS = surah, AAA = ayah)</Label>
+                <Input value={urlTemplate} onChange={(e) => setUrlTemplate(e.target.value)} placeholder="https://example.com/reciter/SSS.mp3 or .../SSSAAA.mp3" />
+                <p className="text-[10px] text-muted-foreground">SSS is replaced with 001–114; AAA with 001–286. Use this for a full Qur'an or surah collection.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="space-y-1"><Label>Or a single direct audio link</Label><Input value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} placeholder="https://.../recitation.mp3" /></div>
+                <div className="space-y-1"><Label>Recitation title</Label><Input value={trackTitle} onChange={(e) => setTrackTitle(e.target.value)} placeholder="Surah Al-Fatihah" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1"><Label>Surah (optional)</Label><Input type="number" min={1} max={114} value={surahId} onChange={(e) => setSurahId(e.target.value)} placeholder="e.g. 1" /></div>
+                <div className="space-y-1"><Label>Ayah (optional)</Label><Input type="number" min={1} max={300} value={ayahNumber} onChange={(e) => setAyahNumber(e.target.value)} placeholder="e.g. 1" /></div>
+              </div>
+            </div>
+          )}
+
+          {mode === 'podcast' && (
+            <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+              <div className="flex gap-2 items-end">
+                <div className="space-y-1 flex-1"><Label>Podcast / RSS feed URL (.xml or /feed)</Label>
+                  <Input value={feedUrl} onChange={(e) => setFeedUrl(e.target.value)} placeholder="https://example.com/podcast/feed.xml" /></div>
+                <Button type="button" variant="outline" disabled={busy || !feedUrl.trim()} onClick={fetchFeed}>Fetch episodes</Button>
+              </div>
+              {feedTitle && <p className="text-xs font-medium">📻 {feedTitle} · {episodes.length} playable episodes</p>}
+              {episodes.length > 0 && (
+                <div className="max-h-48 overflow-y-auto rounded-lg border bg-background p-2 space-y-1">
+                  {episodes.map((ep, i) => (
+                    <label key={i} className="flex items-center gap-2 text-xs p-1 hover:bg-muted/40 rounded">
+                      <input type="checkbox" checked={picked.has(i)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n })} />
+                      <span className="truncate flex-1">{ep.title}</span>
+                      {ep.durationSec && <span className="text-[10px] text-muted-foreground">{Math.round(ep.durationSec / 60)}m</span>}
+                    </label>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-muted-foreground">Spotify/Apple/YouTube pages do not expose direct audio — use the podcast's RSS feed URL instead.</p>
+            </div>
+          )}
+
+          {mode === 'upload' && (
+            <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+              <div className="space-y-1"><Label>Recitation title</Label><Input value={trackTitle} onChange={(e) => setTrackTitle(e.target.value)} placeholder="Surah Al-Baqarah · verse 255" /></div>
+              <div className="space-y-1"><Label>Upload audio file (max 20 MB)</Label><Input type="file" accept="audio/*" onChange={(e) => setAudioFile(e.target.files?.[0] || null)} /></div>
+              <div className="space-y-1"><Label>Or a direct audio link</Label><Input value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} placeholder="https://.../recitation.mp3" /></div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1"><Label>Surah (optional)</Label><Input type="number" min={1} max={114} value={surahId} onChange={(e) => setSurahId(e.target.value)} /></div>
+                <div className="space-y-1"><Label>Ayah (optional)</Label><Input type="number" min={1} max={300} value={ayahNumber} onChange={(e) => setAyahNumber(e.target.value)} /></div>
+              </div>
+            </div>
+          )}
+
+          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Add reciter to the app'}</Button>
+        </form>
+      </CardContent></Card>
+
+      <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+        <h2 className="text-base font-semibold">Manage custom reciters ({reciters.length})</h2>
+        {reciters.length === 0 && <p className="text-xs text-muted-foreground">No custom reciters yet. Add one above to make it available to all learners.</p>}
+        {reciters.map((r) => (
+          <div key={r.id} className="rounded-xl border p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-medium">{r.name} {r.nameArabic && <span className="quran-text font-scheherazade text-lg ml-1">{r.nameArabic}</span>}</div>
+                <div className="text-[11px] text-muted-foreground">{r.style} · {r.riwayah} · {r.source === 'podcast' ? 'Podcast' : 'Custom'} · {r.recitations?.length ?? 0} recitations {r.urlTemplate ? '· SSS/AAA template' : ''}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className={r.isActive ? 'border-primary text-primary' : 'text-muted-foreground'}>{r.isActive ? 'Active' : 'Hidden'}</Badge>
+                <Button size="sm" variant="outline" onClick={async () => {
+                  await apiPatch(`/admin/reciters/${r.id}`, { isActive: !r.isActive }); refetch()
+                }}>{r.isActive ? 'Deactivate' : 'Activate'}</Button>
+                <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => {
+                  if (!confirm(`Delete ${r.name} and all its recitations?`)) return
+                  await apiDelete(`/admin/reciters/${r.id}`); refetch(); toast.success('Reciter removed')
+                }}>Delete</Button>
+              </div>
+            </div>
+            {r.urlTemplate && <p className="text-[10px] text-muted-foreground break-all">Template: {r.urlTemplate}</p>}
+            <div className="space-y-1">
+              {(r.recitations ?? []).slice(0, 12).map((t) => (
+                <div key={t.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-2 py-1 text-[11px]">
+                  <span className="truncate">▶ {t.title} {t.surahId ? `(${t.surahId}${t.ayahNumber ? `:${t.ayahNumber}` : ''})` : ''}</span>
+                  <button className="text-destructive shrink-0" onClick={async () => {
+                    await apiDelete(`/admin/reciters/${r.id}/tracks?trackId=${encodeURIComponent(t.id)}`); refetch()
+                  }}>Remove</button>
+                </div>
+              ))}
+              {(r.recitations?.length ?? 0) > 12 && <p className="text-[10px] text-muted-foreground">+{r.recitations.length - 12} more recitations</p>}
+            </div>
+            <div className="flex flex-wrap items-end gap-2 pt-1 border-t">
+              <div className="space-y-1 flex-1 min-w-[160px]"><Label>Add recitation to {r.name}</Label>
+                <Input value={addToId === r.id ? trackTitle : ''} onFocus={() => setAddToId(r.id)} onChange={(e) => { setAddToId(r.id); setTrackTitle(e.target.value) }} placeholder="Title (e.g. Surah Al-Kahf)" /></div>
+              <div className="space-y-1 flex-1 min-w-[200px]"><Label>Direct audio link or choose file</Label>
+                <Input value={addToId === r.id ? audioUrl : ''} onFocus={() => setAddToId(r.id)} onChange={(e) => { setAddToId(r.id); setAudioUrl(e.target.value) }} placeholder="https://.../audio.mp3" /></div>
+              <Input type="file" accept="audio/*" className="max-w-[170px] text-xs" onFocus={() => setAddToId(r.id)} onChange={(e) => { setAddToId(r.id); setAudioFile(e.target.files?.[0] || null) }} />
+              <Button size="sm" disabled={busy || addToId !== r.id} onClick={addTrack}>Add</Button>
+            </div>
+          </div>
+        ))}
+      </CardContent></Card>
     </div>
   )
 }

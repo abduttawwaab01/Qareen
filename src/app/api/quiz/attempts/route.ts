@@ -14,6 +14,15 @@ type LoggedQuestion = {
   isCorrect?: boolean
   responseMs?: number
   hintUsed?: boolean
+  recite?: {
+    score?: number
+    passed?: boolean
+    mistakes?: number
+    wrongCount?: number
+    skippedCount?: number
+    mode?: string
+    transcript?: string
+  }
 }
 
 /** Save an attempt. isCorrect is recomputed server-side from the answer data. */
@@ -33,6 +42,11 @@ export async function POST(req: NextRequest) {
 
     const graded = body.questions.map((q) => {
       let isCorrect = false
+      if (q.kind === "reciteAyah" && q.recite) {
+        const score = typeof q.recite.score === "number" ? Math.max(0, Math.min(1, q.recite.score)) : 0
+        isCorrect = q.recite.passed === true && score >= 0.9
+        return { ...q, recite: { ...q.recite, score }, isCorrect }
+      }
       const expectedOrder = q.correctOrder
       if (Array.isArray(expectedOrder)) {
         isCorrect =

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
 import { requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
+import { safeMeetingUrl } from "@/lib/meeting-links"
 
 function clean(v: unknown, max: number): string {
   return String(v ?? "").trim().replace(/[<>]/g, "").slice(0, max)
@@ -28,12 +29,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const title = clean(b.title ?? existing.title, 160)
     if (!title) return fail("Class title is required")
     const provider = b.provider === "link" ? "link" : b.provider === "both" ? "both" : b.provider === "jitsi" ? "jitsi" : (existing.provider as string)
-    let joinUrl = clean(b.joinUrl ?? existing.joinUrl, 1000)
+    let joinUrl = (b.joinUrl !== undefined ? safeMeetingUrl(b.joinUrl) : safeMeetingUrl(existing.joinUrl)) || ""
     let embedUrl = existing.embedUrl
     let roomName = existing.roomName
 
     if (provider === "link") {
-      if (!/^https?:\/\//i.test(joinUrl)) return fail("Enter a valid https meeting link")
+      if (!joinUrl) return fail("Enter a valid public https meeting link")
       embedUrl = null
       roomName = null
     } else if (provider === "jitsi") {
@@ -43,7 +44,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       embedUrl = `https://meet.jit.si/${encodeURIComponent(roomName)}`
     } else {
       // both: external meeting link + in-app Jitsi room
-      if (!/^https?:\/\//i.test(joinUrl)) return fail("Enter a valid https meeting link")
+      if (!joinUrl) return fail("Enter a valid public https meeting link")
       roomName = clean(b.roomName ?? existing.roomName ?? "", 100) || room()
       if (!/^[A-Za-z0-9_-]{3,100}$/.test(roomName)) return fail("Room name may only contain letters, numbers, - and _")
       embedUrl = `https://meet.jit.si/${encodeURIComponent(roomName)}`

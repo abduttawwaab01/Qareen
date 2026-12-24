@@ -80,7 +80,7 @@ export const DEFAULT_PREFS: Prefs = {
   onboardedAt: null,
 }
 
-export type Track = { surahId: number; ayahNumber: number; label: string; surahLevel?: boolean }
+export type Track = { surahId: number; ayahNumber: number; label: string; surahLevel?: boolean; url?: string; title?: string }
 
 type RepeatMode = 'off' | 'ayah' | 'queue'
 
@@ -99,6 +99,8 @@ export type ReciterInfo = {
   surahCount?: number | null
   surahList?: number[] | null
   items?: { surah: number; url: string; title?: string }[] | null
+  tracks?: { id: string; title: string; surahId?: number | null; ayahNumber?: number | null; url?: string | null; durationSec?: number | null }[] | null
+  custom?: boolean
   country?: string | null
   mushaf?: string | null
   bitrate?: string | null
@@ -156,11 +158,21 @@ function getReciterInfo(id: string): ReciterInfo | undefined {
 }
 
 export function resolveTrackUrl(reciterId: string, track: Track): string | null {
+  // Explicit per-track URL (custom recitation / podcast episode / upload).
+  if (track.url) return track.url
   const r = getReciterInfo(reciterId)
   if (!r) {
     // legacy: treat as EveryAyah folder
     if (!track.surahLevel) return audioUrlFor(reciterId, track.surahId, track.ayahNumber)
     return null
+  }
+  if (r.custom && Array.isArray(r.tracks)) {
+    const exact = r.tracks.find((t) => t.url && t.surahId === track.surahId && (track.ayahNumber ? t.ayahNumber === track.ayahNumber : !t.ayahNumber))
+    const bySurah = r.tracks.find((t) => t.url && t.surahId === track.surahId)
+    const byAyah = r.tracks.find((t) => t.url && t.ayahNumber === track.ayahNumber)
+    const single = r.tracks.length === 1 ? r.tracks[0] : null
+    const found = exact || bySurah || byAyah || single
+    if (found?.url) return found.url
   }
   if (r.source === 'everyayah') {
     const folder = r.folder || (r.id.startsWith('ea:') ? r.id.slice(3) : r.id)
@@ -177,7 +189,7 @@ export function resolveTrackUrl(reciterId: string, track: Track): string | null 
     return item?.url ?? null
   }
   if (typeof r.urlTemplate === 'string' && r.urlTemplate.includes('SSS')) {
-    return r.urlTemplate.replace('SSS', pad3(track.surahId))
+    return r.urlTemplate.replace('SSS', pad3(track.surahId)).replace('AAA', pad3(track.ayahNumber))
   }
   // fallback to everyayah-style if it looks like a folder
   if (!track.surahLevel && r.folder) return `https://everyayah.com/data/${r.folder}/${pad3(track.surahId)}${pad3(track.ayahNumber)}.mp3`
@@ -187,6 +199,7 @@ export function resolveTrackUrl(reciterId: string, track: Track): string | null 
 export function isAyahLevelReciter(reciterId: string): boolean {
   const r = getReciterInfo(reciterId)
   if (!r) return !reciterId.includes(':') || reciterId.startsWith('ea:') // legacy folder
+  if (r.custom) return r.level !== 'surah' // keep custom recitations / podcast episodes as individual queue items
   return r.level === 'ayah' || r.source === 'everyayah'
 }
 

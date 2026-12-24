@@ -17,6 +17,7 @@ import {
   type TajweedRule, type TajweedSegment, type TajweedRuleInfo,
 } from '@/lib/tajweed-markup'
 import { arabicFontClass } from './ui'
+import { alignedTokens } from './wbw'
 import { useSession } from './store'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -107,6 +108,25 @@ export function segmentsToWords(segs: TajweedSegment[]): TajweedWord[] {
 
 // ─────────── coloured ayah text ───────────
 
+/** Map tajweed-grouped words to their index in the verified WBW token arrays. */
+export function mapWordsToWbwIndices(words: TajweedWord[], displayText: string): number[] {
+  const hasArabic = (s: string) => /[\u0621-\u064A]/.test(s)
+  const tokenIndices = alignedTokens(displayText)
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) => hasArabic(t))
+  let ordinal = 0
+  return words.map((w) => {
+    const wordText = w.segs.map((s) => s.text).join('')
+    if (!hasArabic(wordText)) return -1
+    const idx = tokenIndices[ordinal]?.i ?? -1
+    ordinal++
+    return idx
+  })
+}
+
+// Every Arabic word on the page is tappable — with or without tajweed colouring —
+// so the full word breakdown (tajweed, meaning, pronunciation, voice) is always
+// one tap away, regardless of any translation/word-by-word display pref.
 export function TajweedAyahText({
   markup, ayahNumber, bismillahSplit, fallbackText,
   interactive = true, onWordTap, className,
@@ -116,27 +136,23 @@ export function TajweedAyahText({
   bismillahSplit?: boolean
   fallbackText: string
   interactive?: boolean
-  onWordTap?: (w: TajweedWord) => void
+  onWordTap?: (w: TajweedWord, index: number) => void
   className?: string
 }) {
   const prefs = useSession((s) => s.prefs)
-  const words = useMemo(() => {
+  const { words, wbwIndexFor } = useMemo(() => {
     const raw = markup?.[String(ayahNumber)]
-    if (!raw) return null
-    let segs = parseTajweedMarkup(raw)
-    if (bismillahSplit) segs = stripLeadingBismillah(segs)
-    return segmentsToWords(segs)
-  }, [markup, ayahNumber, bismillahSplit])
-
-  if (!words) {
-    // graceful fallback: plain Uthmani text (fetch failed or still loading)
-    return (
-      <span dir="rtl" className={cn('quran-text', arabicFontClass(prefs.arabicFont), className)}
-        style={{ fontSize: prefs.arabicFontSize, lineHeight: `${prefs.arabicLineHeight}%` }}>
-        {fallbackText}
-      </span>
-    )
-  }
+    const words: TajweedWord[] = raw
+      ? segmentsToWords(bismillahSplit ? stripLeadingBismillah(parseTajweedMarkup(raw)) : parseTajweedMarkup(raw))
+      : alignedTokens(fallbackText).map((text) => ({
+          segs: [{ text, rule: null }],
+          rules: [] as TajweedRule[],
+        }))
+    // Pause marks are separate whitespace tokens in the Uthmani text but
+    // attached to words in the tajweed markup, so match by Arabic-word order.
+    const wbwIndexFor = mapWordsToWbwIndices(words, fallbackText)
+    return { words, wbwIndexFor }
+  }, [markup, ayahNumber, bismillahSplit, fallbackText])
 
   return (
     <span
@@ -144,24 +160,37 @@ export function TajweedAyahText({
       className={cn('quran-text', arabicFontClass(prefs.arabicFont), className)}
       style={{ fontSize: prefs.arabicFontSize, lineHeight: `${prefs.arabicLineHeight}%` }}
     >
-      {words.map((w, i) => (
-        <Fragment key={i}>
-          {i > 0 && ' '}
-          <span
-            className={interactive && w.rules.length ? 'taj-word' : undefined}
-            onClick={interactive && w.rules.length && onWordTap ? () => onWordTap(w) : undefined}
-            title={interactive && w.rules.length ? w.rules.map((r) => TAJWEED_RULES[r].name).join(', ') : undefined}
-          >
-            {w.segs.map((s, j) =>
-              s.rule ? (
-                <span key={j} style={{ color: `var(--tj-${s.rule})` }}>{s.text}</span>
-              ) : (
-                <span key={j}>{s.text}</span>
-              ),
+      {words.map((w, i) => {
+        const rulesTitle = w.rules.length ? w.rules.map((r) => TAJWEED_RULES[r].name).join(', ') : undefined
+        const wbwIndex = wbwIndexFor[i] ?? -1
+        const tappable = interactive && !!onWordTap && wbwIndex >= 0
+        const body = w.segs.map((s, j) =>
+          s.rule ? (
+            <span key={j} style={{ color: `var(--tj-${s.rule})` }}>{s.text}</span>
+          ) : (
+            <span key={j}>{s.text}</span>
+          ),
+        )
+        return (
+          <Fragment key={i}>
+            {i > 0 && ' '}
+            {tappable ? (
+              <button
+                type="button"
+                onClick={() => onWordTap(w, wbwIndex)}
+                title={rulesTitle ? `${rulesTitle} · tap for full word breakdown` : 'Tap for tajweed, meaning & word voice'}
+                aria-label={`Word ${i + 1}: ${rulesTitle ? `${rulesTitle}. ` : ''}Show tajweed, meaning and pronunciation`}
+                style={{ fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', fontWeight: 'inherit' }}
+                className={cn('inline text-inherit cursor-pointer rounded-sm hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', w.rules.length && 'taj-word')}
+              >
+                {body}
+              </button>
+            ) : (
+              <span className={w.rules.length ? 'taj-word' : undefined} title={rulesTitle}>{body}</span>
             )}
-          </span>
-        </Fragment>
-      ))}
+          </Fragment>
+        )
+      })}
     </span>
   )
 }

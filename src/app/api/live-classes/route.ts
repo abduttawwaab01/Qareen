@@ -3,6 +3,7 @@ import { db } from "@/lib/db"
 import { requireUser, requireApprovedTeacher } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { getSettings } from "@/lib/settings"
+import { safeMeetingUrl } from "@/lib/meeting-links"
 
 function clean(v: unknown, max: number): string {
   return String(v ?? "").trim().replace(/[<>]/g, "").slice(0, max)
@@ -37,11 +38,11 @@ export async function POST(req: NextRequest) {
     const title = clean(b.title, 160)
     if (!title) return fail("Class title is required")
     const provider = b.provider === "link" ? "link" : b.provider === "both" ? "both" : "jitsi"
-    let joinUrl = clean(b.joinUrl, 1000)
+    let joinUrl = safeMeetingUrl(b.joinUrl) || ""
     let embedUrl: string | null = null
     let roomName: string | null = null
     if (provider === "link") {
-      if (!/^https?:\/\//i.test(joinUrl)) return fail("Enter a valid https meeting link")
+      if (!joinUrl) return fail("Enter a valid public https meeting link")
     } else if (provider === "jitsi") {
       roomName = clean(b.roomName, 100) || room()
       if (!/^[A-Za-z0-9_-]{3,100}$/.test(roomName)) return fail("Room name may only contain letters, numbers, - and _")
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
       embedUrl = `https://meet.jit.si/${encodeURIComponent(roomName)}`
     } else {
       // External link (Google Meet/Zoom/etc.) plus an in-app Jitsi room.
-      if (!/^https?:\/\//i.test(joinUrl)) return fail("Enter a valid https meeting link")
+      if (!joinUrl) return fail("Enter a valid public https meeting link")
       roomName = clean(b.roomName, 100) || room()
       if (!/^[A-Za-z0-9_-]{3,100}$/.test(roomName)) return fail("Room name may only contain letters, numbers, - and _")
       embedUrl = `https://meet.jit.si/${encodeURIComponent(roomName)}`

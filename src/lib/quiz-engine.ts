@@ -1,14 +1,15 @@
 // Qareen — quiz engine (SERVER-ONLY).
 // Every Arabic question and answer option is derived from the verified corpus
-// cache; nothing is invented at generation time. Recitation practice is never
-// auto-graded here (explicit product rule).
+// cache; nothing is invented at generation time. Spoken recitation questions
+// supply the canonical ayah text to the client's word-by-word tally checker;
+// transcription/alignment happens in recite-check.ts, never here.
 import { getCorpus, getSurahAyat, getSurahMeta } from "@/lib/corpus"
 import { ayahWords, shuffle, splitForCompletion, rng, normalizeArabic, BISMILLAH_UTHMANI } from "@/lib/arabic"
 
 export type QuizKind =
   | "completeAyah" | "nextWord" | "nextAyah" | "previousAyah" | "continuePassage"
   | "missingWord" | "arrangeWords" | "arrangeAyat" | "identifySurah" | "identifyJuz"
-  | "listening" | "tajweed" | "translationMatch" | "dailyReview"
+  | "listening" | "tajweed" | "translationMatch" | "dailyReview" | "reciteAyah"
 
 export type QuizQuestion = {
   id: string
@@ -133,7 +134,7 @@ export async function generateQuiz(opts: GenerateOptions): Promise<QuizQuestion[
   const questions: QuizQuestion[] = []
   const kinds: QuizKind[] =
     opts.kind === "mixed"
-      ? ["completeAyah", "nextWord", "nextAyah", "missingWord", "identifySurah", "translationMatch", "previousAyah", "arrangeWords", "listening", "identifyJuz"]
+      ? ["completeAyah", "nextWord", "reciteAyah", "nextAyah", "missingWord", "identifySurah", "translationMatch", "previousAyah", "arrangeWords", "listening", "identifyJuz"]
       : [opts.kind as QuizKind]
 
   let poolIdx = 0
@@ -319,6 +320,25 @@ async function buildQuestion(
         hint: "You may replay the audio as many times as you need.",
         explanation: `After ${ref} comes ${c.surahId}:${c.ayahNumber + 1}.`,
         audioRef: { surahId: c.surahId, ayahNumber: c.ayahNumber },
+      }
+    }
+    case "reciteAyah": {
+      if (!displayText.trim()) return null
+      return {
+        id: `recite-${c.surahId}-${c.ayahNumber}-${Math.floor(rand() * 1e9).toString(36)}`,
+        kind,
+        surahId: c.surahId,
+        ayahNumber: c.ayahNumber,
+        prompt: {
+          question: `Recite ${ref} aloud — Qareen flags every word until your reading is a full tally ✅.`,
+          text: displayText,
+          words: displayText.split(/\s+/).filter(Boolean),
+          recite: true,
+        },
+        choices: [],
+        correctIndex: 0,
+        hint: "Listen to the reference recitation, then read along word by word.",
+        explanation: `The verified text of ${ref} is shown above — every word is checked against the canonical Uthmani ayah.`,
       }
     }
     case "translationMatch": {

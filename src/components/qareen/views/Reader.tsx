@@ -9,7 +9,7 @@ import { useSession, usePlayer, audioUrlFor, type Track } from '../store'
 import { Arabic, BismillahHeader, Spinner, copyAyahToClipboard, useFocusRef } from '../ui'
 import {
   TajweedAyahText, RulesChipsRow, TajweedRuleDetailBody, TajweedLegendBody, TajweedWordBody,
-  useTajweedMarkup, ayahSegments, segmentsToWords, type TajweedWord,
+  useTajweedMarkup, ayahSegments, segmentsToWords, mapWordsToWbwIndices, type TajweedWord,
 } from '../TajweedReader'
 import { TAJWEED_RULES, TAJWEED_RULE_LIST, rulesInSegments, type TajweedRule } from '@/lib/tajweed-markup'
 import { alignedTokens, loadWbwData, wordDetail, playWordAudio, stopWordAudio, type WbwData } from '../wbw'
@@ -116,6 +116,15 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
         if (state === 'error') toast.error('This word voice could not be played.')
       }
     })
+  }
+
+  // Any word on the page opens its complete breakdown (tajweed first, then
+  // meaning, pronunciation & verified word voice) — no translation toggle needed.
+  function openWordBreakdown(ayah: Ayah, index: number) {
+    stopWordAudio()
+    setPlayingWordIndex(null)
+    setMeaningWordIndex(index)
+    setMeaningFor(ayah)
   }
 
   // focus + last-read
@@ -497,19 +506,13 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                     </div>
                   </div>
                   <div className="text-right">
-                    {tajOn ? (
-                      <TajweedAyahText
-                        markup={taj.markup}
-                        ayahNumber={a.number}
-                        bismillahSplit={a.bismillahSplit}
-                        fallbackText={displayText}
-                        onWordTap={(w) => setTajSheet({ type: 'word', word: w })}
-                      />
-                    ) : (
-                      <button type="button" className="w-full text-right" onClick={() => setMeaningFor(a)} aria-label={`Show meaning and tajweed rules for ayah ${a.number}`}>
-                        <Arabic text={displayText} />
-                      </button>
-                    )}
+                    <TajweedAyahText
+                      markup={tajOn ? taj.markup : null}
+                      ayahNumber={a.number}
+                      bismillahSplit={a.bismillahSplit}
+                      fallbackText={displayText}
+                      onWordTap={(_w, index) => openWordBreakdown(a, index)}
+                    />
                   </div>
                   {tajOn && !prefs.tajweed && tajSegs && (
                     <>
@@ -518,7 +521,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                         onPick={(rule) => setTajSheet({ type: 'rule', rule, count: rulesInSegments(tajSegs).find((r) => r.rule === rule)?.count })}
                         onLegend={() => setTajSheet({ type: 'legend' })}
                       />
-                      <p className="mt-1 text-[10px] text-muted-foreground">Tap any coloured word to see its rule · this ayah only</p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">Tap any word for its tajweed, meaning &amp; voice · this ayah only</p>
                     </>
                   )}
                   {prefs.showTransliteration && a.transliteration && (
@@ -651,13 +654,9 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
             const segs = ayahSegments(taj.markup, surahId, meaningFor.number, meaningFor.bismillahSplit) ?? []
             const rules = rulesInSegments(segs)
             const words = alignedTokens(displayText)
-            const clean = (x: string) => x.replace(/[\u064B-\u065F\u0670]/g, '')
             const tajWords = segmentsToWords(segs)
-            const selectedTajWord = meaningWordIndex === null ? null : (
-              tajWords.length === words.length
-                ? tajWords[meaningWordIndex]
-                : tajWords.find((w) => clean(w.segs.map((s) => s.text).join('')) === clean(words[meaningWordIndex] ?? ''))
-            )
+            const tajWordIndices = mapWordsToWbwIndices(tajWords, displayText)
+            const selectedTajWord = meaningWordIndex === null ? null : tajWords[tajWordIndices.indexOf(meaningWordIndex)] ?? null
             const selectedRules = selectedTajWord?.rules ?? []
             const selectedIndex = meaningWordIndex ?? 0
             const selected = meaningWordIndex === null ? null : wordDetail(wbw, surahId, meaningFor.number, selectedIndex)
@@ -668,49 +667,25 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                 <div dir="rtl" className="rounded-xl bg-accent/30 p-3 text-right">
                   <Arabic text={displayText} size={Math.min(30, prefs.arabicFontSize)} />
                 </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Tap any word — meaning, real voice &amp; tajweed</p>
-                  {!wbw && <p className="text-[11px] text-muted-foreground mb-2">Loading verified word meanings…</p>}
-                  <div dir="rtl" className="flex flex-wrap gap-1.5">
-                    {words.map((w, i) => {
-                      const detail = wordDetail(wbw, surahId, meaningFor.number, i)
-                      const isPauseMark = detail.meaning === null && detail.transliteration === null && detail.audioUrl === null
-                      return (
-                        <button
-                          key={`${w}-${i}`}
-                          disabled={isPauseMark}
-                          onClick={() => { setMeaningWordIndex(i); stopWordAudio(); setPlayingWordIndex(null) }}
-                          className={cn(
-                            'rounded-lg border px-2 py-1 text-center disabled:opacity-50',
-                            meaningWordIndex === i ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent',
-                          )}
-                        >
-                          <span dir="rtl" className="quran-text font-scheherazade block text-lg leading-tight">{w}</span>
-                          {prefs.wordByWordEnabled && detail.meaning && (
-                            <span className="block text-[9px] font-sans leading-tight opacity-80 max-w-28">{detail.meaning}</span>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {selected && selectedWordText && (
-                    <div className="mt-2 rounded-xl border bg-muted/30 p-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div dir="rtl" className="quran-text font-scheherazade text-2xl">{selectedWordText}</div>
-                        <div className="flex flex-wrap gap-2">
-                          {selectedAudioUrl ? (
-                            <Button size="sm" variant="outline" onClick={() => playWordVoice(selectedAudioUrl, selectedIndex)}>
-                              {playingWordIndex === selectedIndex ? '⏸ Playing…' : '▶ Word voice'}
-                            </Button>
-                          ) : (
-                            <Button size="sm" variant="outline" onClick={() => speakArabic(selectedWordText)}>🔊 Pronounce</Button>
-                          )}
-                          <Button size="sm" variant="ghost" onClick={() => speakArabic(selectedWordText)}>Device voice</Button>
-                          <Button size="sm" variant="outline" onClick={() => { playFrom(meaningFor.number); setMeaningFor(null) }}>Ayah recitation</Button>
-                        </div>
+                {selectedWordText && (
+                  <div className="rounded-xl border bg-muted/30 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div dir="rtl" className="quran-text font-scheherazade text-2xl">{selectedWordText}</div>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedAudioUrl ? (
+                          <Button size="sm" variant="outline" onClick={() => playWordVoice(selectedAudioUrl, selectedIndex)}>
+                            {playingWordIndex === selectedIndex ? '⏸ Playing…' : '▶ Word voice'}
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => speakArabic(selectedWordText)}>🔊 Pronounce</Button>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => speakArabic(selectedWordText)}>Device voice</Button>
+                        <Button size="sm" variant="outline" onClick={() => { playFrom(meaningFor.number); setMeaningFor(null) }}>Ayah recitation</Button>
                       </div>
-                      {selected.meaning && <p className="text-sm"><span className="text-[10px] uppercase tracking-wide text-gold mr-1.5">Word meaning</span>{selected.meaning}</p>}
-                      {selected.transliteration && <p className="text-xs italic text-muted-foreground"><span className="not-italic text-[10px] uppercase tracking-wide mr-1.5">Pronounced</span>{selected.transliteration}</p>}
+                    </div>
+                    {/* Tajweed first, then meaning, pronunciation & voice */}
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-gold mb-1">Tajweed rules</p>
                       {selectedRules.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
                           {selectedRules.map((r) => (
@@ -723,11 +698,44 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                       ) : (
                         <p className="text-[11px] text-muted-foreground">No tajweed rule marker on this word in the markup.</p>
                       )}
-                      <p className="text-[10px] text-muted-foreground border-t pt-2">
-                        Word data and audio: Quran Foundation word-by-word resource, streamed from its CDN.
-                      </p>
                     </div>
-                  )}
+                    {!wbw ? (
+                      <p className="text-[11px] text-muted-foreground">Loading verified word meanings…</p>
+                    ) : selected ? (
+                      <>
+                        <p className="text-sm"><span className="text-[10px] uppercase tracking-wide text-gold mr-1.5">Word meaning</span>{selected.meaning ?? 'No verified meaning for this token.'}</p>
+                        {selected.transliteration && <p className="text-xs italic text-muted-foreground"><span className="not-italic text-[10px] uppercase tracking-wide mr-1.5">Pronounced</span>{selected.transliteration}</p>}
+                      </>
+                    ) : null}
+                    <p className="text-[10px] text-muted-foreground border-t pt-2">
+                      Word data and audio: Quran Foundation word-by-word resource, streamed from its CDN.
+                    </p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Tap any word — tajweed, meaning, real voice &amp; pronunciation</p>
+                  <div dir="rtl" className="flex flex-wrap gap-1.5">
+                    {words.map((w, i) => {
+                      const detail = wordDetail(wbw, surahId, meaningFor.number, i)
+                      const isPauseMark = detail.meaning === null && detail.transliteration === null && detail.audioUrl === null
+                      return (
+                        <button
+                          key={`${w}-${i}`}
+                          disabled={isPauseMark}
+                          onClick={() => openWordBreakdown(meaningFor, i)}
+                          className={cn(
+                            'rounded-lg border px-2 py-1 text-center disabled:opacity-50',
+                            meaningWordIndex === i ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent',
+                          )}
+                        >
+                          <span dir="rtl" className="quran-text font-scheherazade block text-lg leading-tight">{w}</span>
+                          {detail.meaning && (
+                            <span className="block text-[9px] font-sans leading-tight opacity-80 max-w-28">{detail.meaning}</span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
                 {meaningFor.transliteration && (
                   <div>

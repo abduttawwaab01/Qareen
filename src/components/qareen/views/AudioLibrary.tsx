@@ -57,6 +57,16 @@ export default function AudioLibrary() {
     const meta = surahs?.surahs.find((x) => x.id === s)
     if (!meta) return
     player.setReciter(reciter.id, reciter.name)
+    if (reciter.custom && reciter.tracks?.length) {
+      const matching = reciter.tracks.filter((t) => t.url && (t.surahId === s || t.surahId === null))
+      const queue = (matching.length ? matching : reciter.tracks.filter((t) => t.url)).map((t, i) => ({
+        surahId: t.surahId || s, ayahNumber: t.ayahNumber || 1, label: t.title, url: t.url || undefined,
+      }))
+      if (!queue.length) { toast.error('No playable audio for this reciter yet'); return }
+      player.playTracks(queue, 0, { reciter: reciter.id, reciterName: reciter.name })
+      toast.success(`Playing ${reciter.name}`)
+      return
+    }
     // For ayah-level reciters we queue ayat; for surah-level the store collapses to one surah track.
     player.playTracks(
       Array.from({ length: meta.ayahCount }, (_, i) => ({ surahId: s, ayahNumber: i + 1, label: `${meta.nameEnglish} ${s}:${i + 1}` })),
@@ -68,7 +78,15 @@ export default function AudioLibrary() {
 
   function playSample(reciter: Reciter) {
     player.setReciter(reciter.id, reciter.name)
-    if (reciter.level === 'ayah' || reciter.source === 'everyayah') {
+    if (reciter.custom && reciter.tracks?.length) {
+      const first = reciter.tracks.find((t) => t.url)
+      if (first?.url) {
+        player.playTracks([{ surahId: first.surahId || 112, ayahNumber: first.ayahNumber || 1, label: first.title, url: first.url }], 0, { reciter: reciter.id, reciterName: reciter.name })
+        toast.success(`Playing ${first.title}`)
+      }
+      return
+    }
+    if (reciter.level === 'ayah' || reciter.source === 'everyayah' || reciter.urlTemplate?.includes('AAA')) {
       player.playTracks(
         [1, 2, 3, 4].map((n) => ({ surahId: 112, ayahNumber: n, label: `Al-Ikhlas 112:${n}` })),
         0,
@@ -105,6 +123,8 @@ export default function AudioLibrary() {
               <SelectItem value="everyayah">EveryAyah (ayah-level)</SelectItem>
               <SelectItem value="qurancentral">QuranCentral (surah)</SelectItem>
               <SelectItem value="mp3quran">MP3Quran (surah)</SelectItem>
+              <SelectItem value="custom">Admin-added reciters</SelectItem>
+              <SelectItem value="podcast">Podcast recitations</SelectItem>
             </SelectContent>
           </Select>
           <Select value={style} onValueChange={(v) => { setStyle(v); setShowCount(60) }}>
@@ -151,7 +171,7 @@ export default function AudioLibrary() {
                     <div className="flex flex-wrap gap-1.5 mt-1.5">
                       <Badge variant="outline" className="text-[10px]">{r.style || 'Murattal'}</Badge>
                       <Badge variant="outline" className="text-[10px]">{r.riwayah || 'Hafs'}</Badge>
-                      <Badge variant="outline" className="text-[10px]">{r.source === 'everyayah' ? 'Ayah-level' : 'Full surah'}</Badge>
+                      <Badge variant="outline" className="text-[10px]">{r.custom ? (r.source === 'podcast' ? 'Podcast' : 'Admin-added') : r.source === 'everyayah' ? 'Ayah-level' : 'Full surah'}</Badge>
                       {r.surahCount ? <Badge variant="outline" className="text-[10px]">{r.surahCount} surahs</Badge> : <Badge variant="outline" className="text-[10px]">Full Qur'an</Badge>}
                     </div>
                   </div>
@@ -185,6 +205,26 @@ export default function AudioLibrary() {
                   </div>
                 </div>
                 {r.mushaf && <p className="text-[10px] text-muted-foreground mt-2 line-clamp-1">{r.mushaf}</p>}
+                {r.custom && r.tracks?.length ? (
+                  <div className="mt-2.5 max-h-40 overflow-y-auto space-y-1 rounded-lg border bg-muted/30 p-1.5">
+                    {r.tracks.filter((t) => t.url).slice(0, 30).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          player.setReciter(r.id, r.name)
+                          player.playTracks([{ surahId: t.surahId || 112, ayahNumber: t.ayahNumber || 1, label: t.title, url: t.url || undefined }], 0, { reciter: r.id, reciterName: r.name })
+                          toast.success(`Playing ${t.title}`)
+                        }}
+                        className="w-full flex items-center justify-between gap-2 text-left text-[11px] rounded-md px-2 py-1 hover:bg-background transition-colors"
+                      >
+                        <span className="truncate">▶ {t.title}</span>
+                        {t.surahId && <span className="text-[10px] text-muted-foreground shrink-0">{t.surahId}{t.ayahNumber ? `:${t.ayahNumber}` : ''}</span>}
+                      </button>
+                    ))}
+                    {r.tracks.length > 30 && <p className="text-[10px] text-muted-foreground px-2">+{r.tracks.length - 30} more recitations</p>}
+                  </div>
+                ) : null}
                 <div className="flex gap-2 mt-3">
                   <Button size="sm" className="flex-1" onClick={() => playSurah(r)}>▶ Play selected surah</Button>
                   <Button size="sm" variant="outline" onClick={() => playSample(r)}>Sample</Button>

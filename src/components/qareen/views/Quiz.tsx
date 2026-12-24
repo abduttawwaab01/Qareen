@@ -15,6 +15,8 @@ import { Slider } from '@/components/ui/slider'
 import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import type { ReciteScore } from '@/lib/recite-check'
+import { ReciteCheck } from '../ReciteCheck'
 
 type Question = {
   id: string
@@ -43,6 +45,7 @@ const KINDS = [
   { key: 'identifySurah', label: 'Identify the surah', desc: 'Where does this verse live?' },
   { key: 'identifyJuz', label: 'Identify the juz’', desc: 'Which part of 30?' },
   { key: 'listening', label: 'Listening quiz', desc: 'Hear it, then choose what follows' },
+  { key: 'reciteAyah', label: 'Spoken recitation check', desc: 'Recite aloud — every word flagged until tally ✅' },
   { key: 'tajweed', label: 'Tajweed challenge', desc: 'Name the rule in the example' },
   { key: 'translationMatch', label: 'Translation quiz', desc: 'Match meaning (Saheeh Int’l)' },
   { key: 'dailyReview', label: 'Daily review challenge', desc: 'From your own hifz passages' },
@@ -302,11 +305,12 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
   const [hintShown, setHintShown] = useState(false)
   const [results, setResults] = useState<{ total: number; correct: number; accuracy: number; encouragement: string; attemptId: string } | null>(null)
   const [logs, setLogs] = useState<Record<string, unknown>[]>([])
+  const [reciteScore, setReciteScore] = useState<ReciteScore | null>(null)
   const startedAt = useRef(Date.now())
   const q = session.questions[idx]
 
   useEffect(() => {
-    setAnswered(null); setBuilt([]); setHintShown(false)
+    setAnswered(null); setBuilt([]); setHintShown(false); setReciteScore(null)
   }, [idx])
 
   function logAnswer(correct: boolean, answer: number | number[], responseMs: number) {
@@ -331,6 +335,22 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
     if (answered || !q.correctOrder) return
     const correct = built.length === q.correctOrder.length && built.every((v, i) => v === q.correctOrder![i])
     logAnswer(correct, built, Date.now() - startedAt.current)
+  }
+
+  function logRecite(score: ReciteScore) {
+    if (answered) return
+    setReciteScore(score)
+    setLogs((l) => [...l, {
+      kind: q.kind, surahId: q.surahId, ayahNumber: q.ayahNumber,
+      correctIndex: q.correctIndex, isCorrect: score.passed,
+      responseMs: Date.now() - startedAt.current, hintUsed: hintShown,
+      recite: {
+        score: score.score, passed: score.passed, mistakes: score.mistakes,
+        wrongCount: score.wrongCount, skippedCount: score.skippedCount,
+        mode: score.mode, transcript: score.transcript.slice(0, 1000),
+      },
+    }])
+    setAnswered({ correct: score.passed })
   }
 
   async function next() {
@@ -396,7 +416,7 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
   }
 
   const isArrange = !!q.correctOrder
-  const p = q.prompt as { question?: string; head?: string; text?: string; ref?: string; direction?: string; passage?: string[]; hideIdx?: number; source?: string }
+  const p = q.prompt as { question?: string; head?: string; text?: string; ref?: string; direction?: string; passage?: string[]; hideIdx?: number; source?: string; words?: string[] }
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto pb-32">
@@ -422,11 +442,37 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
             </div>
           )}
           {p.head && <div className="text-right"><Arabic text={p.head + ' …'} size={28} /></div>}
-          {p.text && <div className="text-right"><Arabic text={p.text} size={28} /></div>}
+          {p.text && q.kind !== 'reciteAyah' && <div className="text-right"><Arabic text={p.text} size={28} /></div>}
           {p.question && <p className="text-sm font-medium">{p.question}</p>}
           {p.source && <Badge variant="outline" className="text-[10px]">{p.source}</Badge>}
 
-          {!isArrange && q.choices.map((choice, i) => {
+          {q.kind === 'reciteAyah' && (
+            <>
+              <ReciteCheck
+                words={Array.isArray(p.words) ? (p.words as string[]) : (typeof p.text === 'string' ? p.text.split(/\s+/).filter(Boolean) : [])}
+                label={`${q.surahId}:${q.ayahNumber}`}
+                surahId={q.surahId}
+                ayahNumber={q.ayahNumber}
+                required
+                onResult={(s) => { if (s.passed) logRecite(s); else setReciteScore(s) }}
+                onPlayReference={() => player.playTracks([{ surahId: q.surahId, ayahNumber: q.ayahNumber, label: `Ayah ${q.surahId}:${q.ayahNumber}` }], 0)}
+              />
+              {!answered && (
+                <div className="space-y-1.5">
+                  <Button className="w-full" variant="outline" disabled>
+                    {reciteScore ? 'Get a full tally to continue' : 'Verify your recitation to continue'}
+                  </Button>
+                  {reciteScore && !reciteScore.passed && (
+                    <button type="button" className="w-full text-center text-[11px] text-muted-foreground underline" onClick={() => logRecite(reciteScore)}>
+                      Skip / mark this recitation as needing review
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {!isArrange && q.kind !== 'reciteAyah' && q.choices.map((choice, i) => {
             const isArabic = /[\u0600-\u06FF]/.test(choice)
             const revealed = !!answered
             const isCorrect = i === q.correctIndex
@@ -468,7 +514,7 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
           )}
 
           {hintShown && !answered && <p className="text-xs text-gold">💡 {q.hint}</p>}
-          {!answered && !isArrange && (
+          {!answered && !isArrange && q.kind !== 'reciteAyah' && (
             <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => setHintShown(true)}>Show a gentle hint</Button>
           )}
 
@@ -487,6 +533,8 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
                         </span>
                       ))}
                     </div>
+                  ) : q.kind === 'reciteAyah' ? (
+                    <span dir="rtl" className="quran-text font-scheherazade block text-right text-xl">{p.text}</span>
                   ) : (
                     <span dir="rtl" className="quran-text font-scheherazade block text-right text-xl">{q.choices[q.correctIndex]}</span>
                   )}
@@ -509,5 +557,5 @@ const KIND_LABEL: Record<string, string> = {
   completeAyah: 'Complete the ayah', nextWord: 'Next word', nextAyah: 'Next ayah', previousAyah: 'Previous ayah',
   continuePassage: 'Continue the passage', missingWord: 'Missing word', arrangeWords: 'Arrange words',
   arrangeAyat: 'Arrange ayat', identifySurah: 'Identify surah', identifyJuz: 'Identify juz', listening: 'Listening',
-  tajweed: 'Tajweed challenge', translationMatch: 'Translation match', dailyReview: 'Daily review', mixed: 'Mixed',
+  tajweed: 'Tajweed challenge', translationMatch: 'Translation match', dailyReview: 'Daily review', reciteAyah: 'Spoken recitation', mixed: 'Mixed',
 }
