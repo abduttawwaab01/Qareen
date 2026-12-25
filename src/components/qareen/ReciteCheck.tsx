@@ -20,6 +20,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { scoreRecitation, speechRecognitionAvailable, startSpeechSession, type ReciteScore, type ReciteSession } from '@/lib/recite-check'
 import { apiGet } from './api'
+import { ensureLocalAsr, transcribeLocal, getLocalAsrStatus, onLocalAsrStatus, type LocalAsrStatus } from '@/lib/local-asr'
 
 type Phase = 'idle' | 'recording' | 'recording-verify' | 'scoring' | 'done'
 
@@ -52,6 +53,7 @@ export function ReciteCheck({
   const [guidedPos, setGuidedPos] = useState(0)
   const [guidedMarks, setGuidedMarks] = useState<Record<number, 'correct' | 'wrong'>>({})
   const [serverAsr, setServerAsr] = useState(false)
+  const [localAsrStatus, setLocalAsrStatus] = useState<LocalAsrStatus>(getLocalAsrStatus())
   const [attempts, setAttempts] = useState(0)
 
   const mrRef = useRef<MediaRecorder | null>(null)
@@ -63,7 +65,10 @@ export function ReciteCheck({
   const wordsRef = useRef(words)
   const midCheckRef = useRef<number | null>(null)
   const midCheckingRef = useRef(false)
+  const localCheckRef = useRef<number | null>(null)
+  const localCheckingRef = useRef(false)
   useEffect(() => { wordsRef.current = words }, [words])
+  useEffect(() => onLocalAsrStatus((s) => setLocalAsrStatus(s)), [])
 
   // Check whether optional higher-accuracy server ASR is configured.
   useEffect(() => {
@@ -89,6 +94,7 @@ export function ReciteCheck({
     return () => {
       clearTimer()
       if (midCheckRef.current) window.clearInterval(midCheckRef.current)
+      if (localCheckRef.current) window.clearInterval(localCheckRef.current)
       try {
         mrRef.current?.stop()
       } catch {
@@ -155,10 +161,15 @@ export function ReciteCheck({
     if (midCheckRef.current) { window.clearInterval(midCheckRef.current); midCheckRef.current = null }
     midCheckingRef.current = false
   }
+  function clearLocalCheck() {
+    if (localCheckRef.current) { window.clearInterval(localCheckRef.current); localCheckRef.current = null }
+    localCheckingRef.current = false
+  }
 
   async function stopRecorder(): Promise<Blob | null> {
     clearTimer()
     clearMidCheck()
+    clearLocalCheck()
     const mr = mrRef.current
     mrRef.current = null
     const blob = new Blob(chunksRef.current, { type: mr?.mimeType || 'audio/webm' })
@@ -216,6 +227,43 @@ export function ReciteCheck({
     } catch {
       return false
     }
+  }
+
+  function startLocalMidChecks() {
+    clearLocalCheck()
+    // Kick off model load in background (cached after first download).
+    void ensureLocalAsr().catch((e) => console.warn('[ReciteCheck] local ASR load failed', e))
+    localCheckRef.current = window.setInterval(async () => {
+      if (localCheckingRef.current || finalizingRef.current) return
+      const mr = mrRef.current
+      if (!mr || mr.state === 'inactive') return
+      const snap = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' })
+      if (snap.size < 6000) return
+      localCheckingRef.current = true
+      try {
+        const transcript = await transcribeLocal(snap, 'arabic')
+        if (!transcript || !transcript.trim()) return
+        setPartial(transcript)
+        const live = scoreRecitation(wordsRef.current, transcript, 'speech')
+        if (live.passed && !finalizingRef.current) {
+          finalizingRef.current = true
+          clearLocalCheck()
+          clearMidCheck()
+          const session = speechRef.current
+          speechRef.current = null
+          try { if (session) await session.stop() } catch {}
+          await stopRecorder()
+          await applyScore(live)
+          finalizingRef.current = false
+        } else {
+          setResult((prev) => (prev?.passed ? prev : live))
+        }
+      } catch (e) {
+        console.warn('[ReciteCheck] local ASR check failed', e)
+      } finally {
+        localCheckingRef.current = false
+      }
+    }, 7000)
   }
 
   function startServerMidChecks() {
@@ -321,6 +369,8 @@ export function ReciteCheck({
         // server ASR only: record locally, transcribe on stop (and live mid-checks).
         beginRecorder(true)
       }
+      // Local in-browser Whisper ASR (no API key) — reliable fallback for live checking.
+      startLocalMidChecks()
       if (serverAsr && surahId && ayahNumber) startServerMidChecks()
     } catch (err) {
       console.warn('[ReciteCheck] verify failed', err)
@@ -341,36 +391,35 @@ export function ReciteCheck({
     const serverScore = await tryServerAsr(blob)
     if (serverScore) return
 
+    let transcript = ''
     if (session) {
-      const transcript = await session.stop()
-      if (transcript.trim()) {
-        await applyScore(scoreRecitation(words, transcript, 'speech'))
-        return
-      }
-      // Speech recognition produced nothing — don't mark every word wrong.
-      // Fall back to guided self-check while keeping the recording.
-      setPhase('done')
-      setResult(null)
-      startGuidedLive()
-      toast.error('Could not hear words clearly. Your recording is saved — use manual word-by-word check below, or try again in Chrome/Edge.')
+      transcript = await session.stop()
+    }
+
+    if (transcript.trim()) {
+      await applyScore(scoreRecitation(words, transcript, 'speech'))
       return
     }
 
-    if (serverAsr && blob) {
-      setPhase('scoring')
-      const ok = await tryServerAsr(blob)
-      if (!ok) {
-        setPhase('done')
-        startGuidedLive()
-        toast.error('Could not auto-check this take. Your recording is saved — use manual word-by-word check below.')
+    // Fallback: local in-browser Whisper (no API key). Works regardless of Web Speech.
+    if (blob && blob.size > 4000) {
+      try {
+        setPhase('scoring')
+        const local = await transcribeLocal(blob, 'arabic')
+        if (local && local.trim()) {
+          await applyScore(scoreRecitation(words, local, 'speech'))
+          return
+        }
+      } catch (e) {
+        console.warn('[ReciteCheck] local ASR final check failed', e)
       }
-      return
     }
 
-    if (guidedOpen) return
+    // Last resort: manual word-by-word check (keeps recording).
     setPhase('done')
+    setResult(null)
     startGuidedLive()
-    toast('Use the manual word-by-word check below.')
+    toast.error('Could not auto-detect speech clearly. Your recording is saved — try again (local checker will retry) or tap Word-by-word check.')
   }
 
   function startGuidedLive() {
@@ -486,6 +535,8 @@ export function ReciteCheck({
           <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Arabic · follow along as you recite</span>
           <div className="flex items-center gap-1.5">
             {isListening && <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">● Listening live</Badge>}
+            {phase === 'recording-verify' && localAsrStatus === 'loading' && <Badge variant="outline" className="text-[10px]">Loading local checker…</Badge>}
+            {phase === 'recording-verify' && localAsrStatus === 'ready' && <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">Local checker ready</Badge>}
             {guidedOpen && (
               <Badge variant="outline" className="border-primary/50 text-primary text-[10px]">Manual word-by-word check</Badge>
             )}
@@ -574,7 +625,15 @@ export function ReciteCheck({
         <div className="text-xs space-y-1">
           <p className="text-destructive">Recording &amp; listening live… recite the Arabic above. Words turn green when correct, red when wrong.</p>
           {!partial && !liveResult && (
-            <p className="text-muted-foreground">Listening for Arabic words… speak clearly near the mic. If nothing is detected, stop and use the guided word check (your recording will be saved).</p>
+            <p className="text-muted-foreground">
+              {localAsrStatus === 'loading'
+                ? 'Loading local speech engine (first time only, then cached)… keep reciting.'
+                : localAsrStatus === 'ready'
+                  ? 'Local speech engine ready — listening/checking… keep reciting.'
+                  : localAsrStatus === 'error'
+                    ? 'Local speech engine unavailable — trying browser speech. Keep reciting or use word-by-word check.'
+                    : 'Listening for Arabic words… keep reciting clearly near the mic.'}
+            </p>
           )}
           {liveResult && !liveResult.passed && liveResult.mistakes > 0 && (
             <p className="text-amber-700 dark:text-amber-300">
