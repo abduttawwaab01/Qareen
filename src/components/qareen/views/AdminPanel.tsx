@@ -30,7 +30,7 @@ type AdminStats = {
 type LessonRow = { id: string; moduleKey: string; moduleTitle: string; orderIndex: number; title: string; reviewStatus: string; isPublished: boolean; riwayah: string }
 type AuditRow = { id: string; actorEmail: string | null; action: string; entity: string; entityId: string | null; createdAt: string }
 type UserRow = {
-  id: string; email: string; name: string | null; role: string; status: string; locale: string
+  id: string; email: string; name: string | null; role: string; isSuperAdmin: boolean; status: string; locale: string
   emailVerified: boolean; createdAt: string; lastSyncAt: string | null; xp: number; streak: number
   hifzPassages: number; classesJoined: number; classesTaught: number
 }
@@ -97,7 +97,7 @@ export function AdminPanel() {
 
       <AnnouncementComposer onPosted={() => stats.refetch()} />
 
-      <UserManager onAudit={() => audit.refetch()} me={user} />
+      <UserManager onAudit={() => audit.refetch()} me={user} isSuper={!!user.isSuperAdmin} />
 
       <ModerationBox stats={stats.data} />
 
@@ -500,7 +500,7 @@ function AnnouncementComposer({ onPosted }: { onPosted: () => void }) {
 
 // ─────────── user management ───────────
 
-function UserManager({ onAudit, me }: { onAudit: () => void; me: { id: string; email: string } }) {
+function UserManager({ onAudit, me, isSuper }: { onAudit: () => void; me: { id: string; email: string }; isSuper: boolean }) {
   const [q, setQ] = useState('')
   const [role, setRole] = useState('all')
   const [status, setStatus] = useState('all')
@@ -590,7 +590,7 @@ function UserManager({ onAudit, me }: { onAudit: () => void; me: { id: string; e
                     ) : (
                       <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => patchUser(u, { status: 'ACTIVE' })}>Reactivate</Button>
                     )}
-                    <Button size="sm" variant="destructive" className="h-7 text-[11px]" disabled={isMe} onClick={() => setConfirmDelete(u)}>Erase</Button>
+                    {isSuper && <Button size="sm" variant="destructive" className="h-7 text-[11px]" disabled={isMe || u.isSuperAdmin} onClick={() => setConfirmDelete(u)}>Erase</Button>}
                     {isMe && <span className="text-[10px] text-muted-foreground">(this is your account)</span>}
                   </div>
                 </div>

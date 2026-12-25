@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 
 type Settings = {
@@ -372,6 +373,7 @@ function UsersPanel({ users, refetch, isSuper, me }: { users: any[]; refetch: ()
   const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED' | 'ADMIN' | 'TEACHER'>('ALL')
   const [create, setCreate] = useState({ email: '', password: '', name: '', role: 'USER', isSuperAdmin: false, memberTier: 'STANDARD' })
   const [creating, setCreating] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState<any>(null)
   async function createUser() {
     setCreating(true)
     try {
@@ -390,6 +392,15 @@ function UsersPanel({ users, refetch, isSuper, me }: { users: any[]; refetch: ()
     setBusy(userId + 'focus')
     try { await apiPost('/admin/hifz-focus/reset', { userId, reason: 'Admin/support reset from control center' }); toast.success('Active Hifz focus session reset') }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
+  }
+  async function deleteUser(target: any) {
+    setBusy(target.id + 'delete')
+    try {
+      await apiDelete(`/admin/users/${target.id}`)
+      toast.success(`${target.name || target.email} and all their data were permanently deleted (audit-logged)`)
+      setConfirmDelete(null)
+      refetch()
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setBusy(null) }
   }
   const filtered = users.filter((u: any) => {
     const hay = `${u.name || ''} ${u.email} ${u.role} ${u.status}`.toLowerCase()
@@ -436,7 +447,7 @@ function UsersPanel({ users, refetch, isSuper, me }: { users: any[]; refetch: ()
               <option value="TEACHER">Teachers</option>
             </select>
           </div>
-          <div className="text-xs text-muted-foreground">{filtered.length} shown · {users.length} loaded. Super admin can edit, activate, deactivate, upgrade, and make teachers/admins.</div>
+          <div className="text-xs text-muted-foreground">{filtered.length} shown · {users.length} loaded. Super admin can edit, activate, deactivate, upgrade, make teachers/admins, and permanently delete users.</div>
         </CardContent>
       </Card>
       {filtered.length === 0 && <EmptyState icon="👥" title="No users found" />}
@@ -470,11 +481,28 @@ function UsersPanel({ users, refetch, isSuper, me }: { users: any[]; refetch: ()
                 <Button size="sm" variant="outline" disabled={!!busy} onClick={() => save(u, { teacherStatus: u.teacherStatus === 'APPROVED' ? 'NONE' : 'APPROVED' })}>{u.teacherStatus === 'APPROVED' ? 'Remove teacher' : 'Make teacher'}</Button>
                 {u.teacherStatus === 'PENDING' && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => save(u, { teacherStatus: 'REJECTED', teacherReviewNote: 'Reviewed by super admin' })}>Reject teacher</Button>}
                 <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => resetFocus(u.id)}>Reset Hifz focus</Button>
+                {u.id !== me?.id && !u.isSuperAdmin && (
+                  <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => setConfirmDelete(u)}>Delete user</Button>
+                )}
               </div>
             )}
           </CardContent>
         </Card>
       ))}
+      <Dialog open={!!confirmDelete} onOpenChange={(v) => !v && setConfirmDelete(null)}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">Delete this user permanently?</DialogTitle>
+            <DialogDescription className="text-xs">
+              {confirmDelete?.name || confirmDelete?.email} ({confirmDelete?.email}) and all of their learning data, posts, and recordings will be erased for good. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={!!busy} onClick={() => deleteUser(confirmDelete)}>Delete forever</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

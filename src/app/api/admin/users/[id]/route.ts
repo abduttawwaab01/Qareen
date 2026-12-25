@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
-import { requireAdmin, requireUser } from "@/lib/auth"
+import { requireAdmin, requireSuperAdmin, requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { removeMediaFile } from "@/lib/media"
 
@@ -46,14 +46,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
 }
 
-/** Admin: permanently erase an account and all of its data (cascade). */
+/** Super admin: permanently erase an account and all of its data (cascade). */
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await requireUser(req, "ADMIN")
+    const admin = await requireSuperAdmin(req)
     const { id } = await ctx.params
-    if (id === admin.id) return fail("Admins cannot delete their own account here — use privacy → delete account", 400)
+    if (id === admin.id) return fail("You cannot delete your own account here — use privacy → delete account", 400)
     const target = await db.user.findUnique({ where: { id } })
     if (!target) return fail("User not found", 404)
+    if (target.isSuperAdmin) return fail("Cannot delete a super admin account. Remove super-admin access first.", 403)
 
     // collect recitation files BEFORE the cascade so no orphan files remain on disk
     const mediaFiles = await db.postMedia.findMany({
