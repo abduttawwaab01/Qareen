@@ -66,6 +66,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   const [verifyResult, setVerifyResult] = useState<ReciteScore | null>(null)
   const [reciteOverride, setReciteOverride] = useState(false)
   const [verifyOverride, setVerifyOverride] = useState(false)
+  const [step5Checking, setStep5Checking] = useState(false)
 
   // Restore active focus lock (this session only)
   useEffect(() => {
@@ -362,10 +363,10 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             </>
           )}
 
-          {/* Step 4 — Recite & check every word (Arabic visible, tally required) */}
+          {/* Step 4 — Recite from memory, see live transcript, then reveal & compare */}
           {step === 3 && (
             <>
-              <p className="text-sm text-muted-foreground">Recite the ayah aloud and follow the Arabic text. Every word is checked — fix the flagged words until your recitation is a full tally ✅.</p>
+              <p className="text-sm text-muted-foreground">Recite the ayah from memory — the verse is hidden while you recite. Your words appear live in Arabic; stop to reveal the ayah and compare every word. Full tally needed ✅.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
                 label={`${passage.surahId}:${passage.fromAyah}`}
@@ -435,10 +436,10 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             </>
           )}
 
-          {/* Step 6 — Full text recitation check with live word flags */}
+          {/* Step 6 — Final recitation from memory, then reveal & compare */}
           {step === 5 && (
             <>
-              <p className="text-sm text-muted-foreground">Recite once more with the verified text in front of you. Red = misread, amber = skipped, green = tally ✅. Fix the flagged words until every word is right.</p>
+              <p className="text-sm text-muted-foreground">Recite once more from memory. Your words appear live in Arabic; stop to reveal the ayah. Green = correct, red = misread, amber = skipped. Get a full tally ✅.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
                 label={`${passage.surahId}:${passage.fromAyah}`}
@@ -447,15 +448,18 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 required
                 onResult={setVerifyResult}
                 onPlayReference={() => playPassage(1)}
+                onActiveChange={setStep5Checking}
               />
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">The verified text, word by word:</p>
-                {ayat.map((a) => (
-                  <div key={a.number} className="text-right rounded-xl bg-accent/40 p-3">
-                    <Arabic text={a.uthmani} size={30} />
-                  </div>
-                ))}
-              </div>
+              {!step5Checking && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">The verified text, word by word:</p>
+                  {ayat.map((a) => (
+                    <div key={a.number} className="text-right rounded-xl bg-accent/40 p-3">
+                      <Arabic text={a.uthmani} size={30} />
+                    </div>
+                  ))}
+                </div>
+              )}
               {verifyResult?.passed || verifyOverride ? (
                 <Button className="w-full" onClick={() => setStep(6)}>Continue to rating →</Button>
               ) : (

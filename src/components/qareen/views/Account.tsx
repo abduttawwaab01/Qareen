@@ -36,6 +36,7 @@ export function Recite() {
   const [ayah, setAyah] = useState('1')
   const [data, setData] = useState<SurahData | null>(null)
   const [consent, setConsent] = useState(false)
+  const [checkActive, setCheckActive] = useState(false)
   const [recording, setRecording] = useState(false)
   const [recordings, setRecordings] = useState<{ url: string; at: string; blob: Blob }[]>([])
   const mediaRef = useRef<MediaRecorder | null>(null)
@@ -100,13 +101,18 @@ export function Recite() {
           <CardContent className="p-5 space-y-4">
             <div className="text-center space-y-3">
               <Badge variant="outline">{data?.surah.nameEnglish} {surahId}:{ayah}</Badge>
-              <div><Arabic text={current.uthmani} size={32} /></div>
-              {current.translation && <p className="text-xs text-muted-foreground">{current.translation}</p>}
+              {!checkActive && (
+                <>
+                  <div><Arabic text={current.uthmani} size={32} /></div>
+                  {current.translation && <p className="text-xs text-muted-foreground">{current.translation}</p>}
+                </>
+              )}
             </div>
             <ReciteCheck
               words={current.uthmani.split(/\s+/).filter(Boolean)}
               label={`${surahId}:${ayah}`}
               onPlayReference={() => current && player.playTracks([{ surahId: Number(surahId), ayahNumber: Number(ayah), label: `Reference ${surahId}:${ayah}` }], 0)}
+              onActiveChange={setCheckActive}
             />
           </CardContent>
         </Card>

@@ -330,15 +330,15 @@ async function buildQuestion(
         surahId: c.surahId,
         ayahNumber: c.ayahNumber,
         prompt: {
-          question: `Recite ${ref} aloud — Qareen flags every word until your reading is a full tally ✅.`,
+          question: `Recite ${ref} from memory — your words appear live in Arabic, then the ayah is revealed and compared word by word. Full tally needed ✅.`,
           text: displayText,
           words: displayText.split(/\s+/).filter(Boolean),
           recite: true,
         },
         choices: [],
         correctIndex: 0,
-        hint: "Listen to the reference recitation, then read along word by word.",
-        explanation: `The verified text of ${ref} is shown above — every word is checked against the canonical Uthmani ayah.`,
+        hint: "Listen to the reference recitation first, then recite from memory without looking at the verse.",
+        explanation: `Your recitation is compared with the verified Uthmani text of ${ref} — green = correct, red = misread, amber = skipped.`,
       }
     }
     case "translationMatch": {

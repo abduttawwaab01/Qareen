@@ -224,7 +224,12 @@ export function startSpeechSession(
       if (t) candidates.push(t)
     }
     if (!candidates.length) return ""
-    if (!expectedWords?.length || candidates.length === 1) return candidates[0]
+    if (!expectedWords?.length || candidates.length === 1) {
+      // Honest live dictation: prefer the alternative with the most Arabic
+      // script (avoids Latin transliteration / junk alternatives).
+      const arabicCount = (s: string) => (s.match(/[\u0600-\u06FF]/g) || []).length
+      return candidates.slice().sort((a, b) => arabicCount(b) - arabicCount(a) || b.length - a.length)[0]
+    }
     // Pick the alternative whose alignment best matches the expected ayah.
     let best = candidates[0]
     let bestScore = -1
