@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import { setPendingRecitation } from '../pendingShare'
 import { ReciteCheck } from '../ReciteCheck'
+import { DonationCard } from '../DonationNudge'
 
 // ─────────── Recitation studio (local recording, honest about limits) ───────────
 
@@ -237,6 +238,12 @@ export function Settings() {
         <Button size="sm" variant="outline" onClick={() => navigate('/privacy')}>Privacy &amp; data controls</Button>
         <Button size="sm" variant="outline" onClick={() => navigate('/feedback')}>✉ Send feedback to the admin</Button>
         <Button size="sm" variant="outline" onClick={() => navigate('/certificate')}>🏅 View certificate</Button>
+      </CardContent></Card>
+
+      <Card className="rounded-2xl"><CardContent className="p-4 space-y-2">
+        <div className="text-sm font-medium">💚 Support Qareen</div>
+        <p className="text-xs text-muted-foreground">Qareen stays free for every learner. Bank details for saving and proof, or WhatsApp the support/super admin team for other account options.</p>
+        <DonationCard compact />
       </CardContent></Card>
 
       <Card className="rounded-2xl qareen-surface"><CardContent className="p-4 space-y-3">

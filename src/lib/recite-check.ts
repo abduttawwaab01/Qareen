@@ -44,11 +44,17 @@ export interface ReciteScore {
 /** Recitation-specific folding on top of the search normaliser. */
 export function normalizeForRecitation(input: string): string {
   return normalizeArabic(input)
+    // Common orthographic differences that are identical in spoken recitation.
     .replace(/[ةه]/g, "ه")
     .replace(/ؤ/g, "و")
     .replace(/ئ/g, "ي")
-    // لِلَّهِ ("to Allah") and ٱللَّهِ ("Allah") are the same spoken word
+    .replace(/[ــ]/g, "")
+    // Punctuation / pause marks ASR sometimes emits between words.
+    .replace(/[،,؟?!.؛:؛«»()\[\]"'“”]/g, " ")
+    // لِلَّهِ ("to Allah") and ٱللَّهِ ("Allah") are the same spoken word.
     .replace(/^لله/, "الله")
+    // Some ASR engines transcribe long vowels differently.
+    .replace(/ى/g, "ي")
     .replace(/\s+/g, " ")
     .trim()
 }
@@ -182,7 +188,11 @@ export interface ReciteSession {
 }
 
 /** Start a live Arabic dictation session (speech mode only). */
-export function startSpeechSession(onPartial?: (t: string) => void, onError?: (m: string) => void): ReciteSession {
+export function startSpeechSession(
+  onPartial?: (t: string) => void,
+  onError?: (m: string) => void,
+  expectedWords?: string[],
+): ReciteSession {
   const w = window as unknown as {
     SpeechRecognition?: new () => SpeechRecognitionLike
     webkitSpeechRecognition?: new () => SpeechRecognitionLike
@@ -193,35 +203,67 @@ export function startSpeechSession(onPartial?: (t: string) => void, onError?: (m
   rec.lang = "ar-SA"
   rec.continuous = true
   rec.interimResults = true
-  rec.maxAlternatives = 1
+  rec.maxAlternatives = 5
 
   let finalText = ""
   let stopped = false
+  let restartTimer: number | null = null
   let endedResolve: ((t: string) => void) | null = null
+
+  const pickBest = (r: SpeechResultLike): string => {
+    const candidates: string[] = []
+    for (let i = 0; i < Math.min(r.length || 1, 5); i++) {
+      const t = r[i]?.transcript?.trim()
+      if (t) candidates.push(t)
+    }
+    if (!candidates.length) return ""
+    if (!expectedWords?.length || candidates.length === 1) return candidates[0]
+    // Pick the alternative whose alignment best matches the expected ayah.
+    let best = candidates[0]
+    let bestScore = -1
+    for (const c of candidates) {
+      const s = scoreRecitation(expectedWords, (finalText + " " + c).trim(), "speech")
+      const val = s.score * 1000 - s.wrongCount * 2 - s.extraHeardCount * 0.5
+      if (val > bestScore) { bestScore = val; best = c }
+    }
+    return best
+  }
 
   rec.onresult = (e: SpeechRecognitionEventLike) => {
     let interim = ""
     for (let k = e.resultIndex; k < e.results.length; k++) {
       const r = e.results[k]
-      if (r.isFinal) finalText += (r[0]?.transcript || "") + " "
-      else interim += r[0]?.transcript || ""
+      const picked = pickBest(r)
+      if (r.isFinal) finalText = (finalText + " " + picked).trim() + " "
+      else interim = picked
     }
     onPartial?.((finalText + " " + interim).trim())
   }
   rec.onerror = (e: { error?: string }) => {
     const code = e?.error || "unknown"
-    if (code === "not-allowed" || code === "service-not-allowed") onError?.("Microphone access denied — allow the mic to verify recitation")
-    else if (code === "no-speech") onError?.("No speech detected — try again closer to the mic")
-    else if (code !== "aborted") onError?.("Recognition issue: " + code)
+    if (code === "not-allowed" || code === "service-not-allowed") {
+      stopped = true
+      onError?.("Microphone access denied — allow the mic to verify recitation")
+    } else if (code === "no-speech" || code === "aborted") {
+      // common between breaths / restarts; ignore
+    } else if (code === "network") {
+      onError?.("Speech service network issue — keep reciting; we’ll keep trying and can verify on stop.")
+    } else if (code === "audio-capture") {
+      onError?.("No microphone detected. Please check your mic and try again.")
+    } else {
+      onError?.("Recognition issue: " + code)
+    }
   }
   rec.onend = () => {
     if (!stopped) {
-      try {
-        rec.start()
-      } catch {
-        /* restarting too fast */
-      }
+      // Chrome ends recognition periodically; restart to keep live checking.
+      if (restartTimer) window.clearTimeout(restartTimer)
+      restartTimer = window.setTimeout(() => {
+        if (stopped) return
+        try { rec.start() } catch { /* restarting too fast */ }
+      }, 250)
     } else {
+      if (restartTimer) window.clearTimeout(restartTimer)
       endedResolve?.(finalText.trim())
     }
   }
@@ -230,37 +272,32 @@ export function startSpeechSession(onPartial?: (t: string) => void, onError?: (m
     mode: "speech",
     async start() {
       stopped = false
+      finalText = ""
       rec.start()
       await new Promise((res) => setTimeout(res, 120))
     },
     async stop() {
       stopped = true
-      try {
-        rec.stop()
-      } catch {
-        /* already stopped */
-      }
+      if (restartTimer) window.clearTimeout(restartTimer)
+      try { rec.stop() } catch { /* already stopped */ }
       return await new Promise<string>((res) => {
         endedResolve = res
         setTimeout(() => {
-          endedResolve = null
-          res(finalText.trim())
+          if (endedResolve) { endedResolve = null; res(finalText.trim()) }
         }, 1800)
       })
     },
     abort() {
       stopped = true
+      if (restartTimer) window.clearTimeout(restartTimer)
       endedResolve = null
-      try {
-        rec.abort()
-      } catch {
-        /* ignore */
-      }
+      try { rec.abort() } catch { /* ignore */ }
     },
   }
 }
 
 /* minimal structural types for the vendor-prefixed Web Speech API */
+interface SpeechResultLike { isFinal: boolean; length: number; [i: number]: { transcript: string } | undefined }
 interface SpeechRecognitionLike {
   lang: string
   continuous: boolean
@@ -275,5 +312,5 @@ interface SpeechRecognitionLike {
 }
 interface SpeechRecognitionEventLike {
   resultIndex: number
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>
+  results: ArrayLike<SpeechResultLike>
 }

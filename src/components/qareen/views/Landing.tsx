@@ -8,7 +8,7 @@ import { useSession } from '../store'
 import { useEffect } from 'react'
 import { BismillahHeader } from '../ui'
 import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
-import { donationWhatsAppUrl } from '../DonationNudge'
+import { DonationCard, donationWhatsAppUrl } from '../DonationNudge'
 
 const FEATURES = [
   { icon: '📖', title: 'Read', desc: 'All 114 surahs in verified Uthmani script with translations, transliteration, and tafsir.', to: '/quran' },
@@ -70,7 +70,7 @@ export default function Landing() {
       </section>
 
       {/* trust strip */}
-      <section className="max-w-5xl mx-auto px-6 pb-16">
+      <section className="max-w-5xl mx-auto px-6 pb-8">
         <Card className="rounded-2xl">
           <CardContent className="p-6 grid gap-4 sm:grid-cols-3 text-sm">
             <div>
@@ -94,6 +94,12 @@ export default function Landing() {
             </div>
           </CardContent>
         </Card>
+      </section>
+
+      <section className="max-w-3xl mx-auto px-6 pb-16 space-y-3">
+        <h2 className="text-lg font-semibold text-primary text-center">Support Qareen 💚</h2>
+        <p className="text-xs text-muted-foreground text-center max-w-xl mx-auto">Qareen is free for every learner. If you can, support the work through the official Skoolar Technologies account below.</p>
+        <DonationCard />
       </section>
 
       <footer className="mt-auto border-t py-6 text-center text-xs text-muted-foreground">
