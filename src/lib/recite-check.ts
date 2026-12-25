@@ -190,7 +190,7 @@ export interface ReciteSession {
 /** Start a live Arabic dictation session (speech mode only). */
 export function startSpeechSession(
   onPartial?: (t: string) => void,
-  onError?: (m: string) => void,
+  onError?: (m: string, fatal?: boolean) => void,
   expectedWords?: string[],
 ): ReciteSession {
   const w = window as unknown as {
@@ -199,16 +199,23 @@ export function startSpeechSession(
   }
   const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition
   if (!Ctor) throw new Error("SpeechRecognition unavailable")
-  const rec = new Ctor()
-  rec.lang = "ar-SA"
-  rec.continuous = true
-  rec.interimResults = true
-  rec.maxAlternatives = 5
 
+  const LANGS = ["ar-SA", "ar", "ar-EG", "ar-KW", "ar-AE"]
+  let langIdx = 0
+  let rec = new Ctor()
   let finalText = ""
   let stopped = false
   let restartTimer: number | null = null
   let endedResolve: ((t: string) => void) | null = null
+  let fatalError = false
+  let gotAnyResult = false
+
+  const configure = (r: SpeechRecognitionLike) => {
+    r.lang = LANGS[Math.min(langIdx, LANGS.length - 1)]
+    r.continuous = true
+    r.interimResults = true
+    r.maxAlternatives = 5
+  }
 
   const pickBest = (r: SpeechResultLike): string => {
     const candidates: string[] = []
@@ -229,52 +236,80 @@ export function startSpeechSession(
     return best
   }
 
-  rec.onresult = (e: SpeechRecognitionEventLike) => {
-    let interim = ""
-    for (let k = e.resultIndex; k < e.results.length; k++) {
-      const r = e.results[k]
-      const picked = pickBest(r)
-      if (r.isFinal) finalText = (finalText + " " + picked).trim() + " "
-      else interim = picked
+  const attach = (r: SpeechRecognitionLike) => {
+    configure(r)
+    r.onresult = (e: SpeechRecognitionEventLike) => {
+      gotAnyResult = true
+      let interim = ""
+      for (let k = e.resultIndex; k < e.results.length; k++) {
+        const res = e.results[k]
+        const picked = pickBest(res)
+        if (res.isFinal) finalText = (finalText + " " + picked).trim() + " "
+        else interim = picked
+      }
+      onPartial?.((finalText + " " + interim).trim())
     }
-    onPartial?.((finalText + " " + interim).trim())
-  }
-  rec.onerror = (e: { error?: string }) => {
-    const code = e?.error || "unknown"
-    if (code === "not-allowed" || code === "service-not-allowed") {
-      stopped = true
-      onError?.("Microphone access denied — allow the mic to verify recitation")
-    } else if (code === "no-speech" || code === "aborted") {
-      // common between breaths / restarts; ignore
-    } else if (code === "network") {
-      onError?.("Speech service network issue — keep reciting; we’ll keep trying and can verify on stop.")
-    } else if (code === "audio-capture") {
-      onError?.("No microphone detected. Please check your mic and try again.")
-    } else {
-      onError?.("Recognition issue: " + code)
+    r.onerror = (e: { error?: string }) => {
+      const code = e?.error || "unknown"
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        stopped = true
+        fatalError = true
+        onError?.("Microphone/speech permission denied. Allow microphone access, then try again.", true)
+      } else if (code === "audio-capture") {
+        stopped = true
+        fatalError = true
+        onError?.("No microphone detected. Please check your mic and try again.", true)
+      } else if (code === "language-not-supported") {
+        // Try next Arabic locale.
+        if (langIdx < LANGS.length - 1) {
+          langIdx++
+          try { r.stop() } catch { /* ignore */ }
+          onError?.(`Switching speech language to ${LANGS[langIdx]}…`, false)
+        } else {
+          fatalError = true
+          onError?.("Arabic speech recognition is not supported in this browser. Use Chrome/Edge or guided self-check.", true)
+        }
+      } else if (code === "network") {
+        // Common when browser speech service can't be reached. Keep trying; fallback will handle.
+        onError?.("Speech service network issue — keep reciting; checking will continue.", false)
+      } else if (code === "no-speech" || code === "aborted") {
+        // common between breaths / restarts; ignore
+      } else {
+        onError?.("Recognition issue: " + code, false)
+      }
+    }
+    r.onend = () => {
+      if (!stopped && !fatalError) {
+        if (restartTimer) window.clearTimeout(restartTimer)
+        restartTimer = window.setTimeout(() => {
+          if (stopped || fatalError) return
+          try {
+            // Recreate recognition instance on restart for Chrome stability.
+            rec = new Ctor()
+            attach(rec)
+            rec.start()
+          } catch {
+            /* restarting too fast */
+          }
+        }, 250)
+      } else {
+        if (restartTimer) window.clearTimeout(restartTimer)
+        endedResolve?.(finalText.trim())
+      }
     }
   }
-  rec.onend = () => {
-    if (!stopped) {
-      // Chrome ends recognition periodically; restart to keep live checking.
-      if (restartTimer) window.clearTimeout(restartTimer)
-      restartTimer = window.setTimeout(() => {
-        if (stopped) return
-        try { rec.start() } catch { /* restarting too fast */ }
-      }, 250)
-    } else {
-      if (restartTimer) window.clearTimeout(restartTimer)
-      endedResolve?.(finalText.trim())
-    }
-  }
+
+  attach(rec)
 
   return {
     mode: "speech",
     async start() {
       stopped = false
+      fatalError = false
+      gotAnyResult = false
       finalText = ""
       rec.start()
-      await new Promise((res) => setTimeout(res, 120))
+      await new Promise((res) => setTimeout(res, 150))
     },
     async stop() {
       stopped = true
@@ -284,11 +319,12 @@ export function startSpeechSession(
         endedResolve = res
         setTimeout(() => {
           if (endedResolve) { endedResolve = null; res(finalText.trim()) }
-        }, 1800)
+        }, 1200)
       })
     },
     abort() {
       stopped = true
+      fatalError = true
       if (restartTimer) window.clearTimeout(restartTimer)
       endedResolve = null
       try { rec.abort() } catch { /* ignore */ }

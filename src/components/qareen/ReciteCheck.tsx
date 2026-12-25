@@ -279,6 +279,7 @@ export function ReciteCheck({
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true })
       if (supported) {
+        let speechFailed = false
         const session = startSpeechSession(
           (t) => {
             setPartial(t)
@@ -300,7 +301,16 @@ export function ReciteCheck({
               }
             }
           },
-          (m) => toast.error(m),
+          (m, fatal) => {
+            if (fatal) {
+              speechFailed = true
+              // Keep recording; server mid-checks or guided fallback will handle it.
+              toast.error(m)
+            } else {
+              // non-fatal hiccup (no-speech/network blip) — don't spam
+              console.warn('[ReciteCheck] speech:', m)
+            }
+          },
           wordsRef.current,
         )
         speechRef.current = session
@@ -326,23 +336,40 @@ export function ReciteCheck({
     const session = speechRef.current
     speechRef.current = null
     const blob = await stopRecorder()
+    // Prefer server ASR result when available (more accurate for Arabic Qur'an).
     const serverScore = await tryServerAsr(blob)
     if (serverScore) return
+
     if (session) {
       const transcript = await session.stop()
-      await applyScore(scoreRecitation(words, transcript, 'speech'))
-    } else if (serverAsr && blob) {
+      if (transcript.trim()) {
+        await applyScore(scoreRecitation(words, transcript, 'speech'))
+        return
+      }
+      // Speech recognition produced nothing — don't mark every word wrong.
+      // Fall back to guided self-check while keeping the recording.
+      setPhase('done')
+      setResult(null)
+      setGuidedOpen(true)
+      toast.error('Could not hear words clearly. Your recording is saved — use guided word check below, or try again in Chrome/Edge.')
+      return
+    }
+
+    if (serverAsr && blob) {
       setPhase('scoring')
       const ok = await tryServerAsr(blob)
       if (!ok) {
         setPhase('done')
-        toast.error('Could not check this take right now. Try again or use guided self-check.')
+        setGuidedOpen(true)
+        toast.error('Could not auto-check this take. Your recording is saved — use guided word check below.')
       }
-    } else if (guidedOpen) {
-      // handled by scoreGuided
-    } else {
-      await applyScore(scoreRecitation(words, '', 'speech'))
+      return
     }
+
+    if (guidedOpen) return
+    setPhase('done')
+    setGuidedOpen(true)
+    toast('Use the guided word check below to mark any words you missed.')
   }
 
   function scoreGuided() {
@@ -460,6 +487,9 @@ export function ReciteCheck({
       {phase === 'recording-verify' && (
         <div className="text-xs space-y-1">
           <p className="text-destructive">Recording &amp; listening live… recite the Arabic above. Words turn green when correct, red when wrong.</p>
+          {!partial && !liveResult && (
+            <p className="text-muted-foreground">Listening for Arabic words… speak clearly near the mic. If nothing is detected, stop and use the guided word check (your recording will be saved).</p>
+          )}
           {liveResult && !liveResult.passed && liveResult.mistakes > 0 && (
             <p className="text-amber-700 dark:text-amber-300">
               Repeat the highlighted word{liveResult.mistakes === 1 ? '' : 's'} until it turns green.
