@@ -106,6 +106,18 @@ function Shell() {
     playBismillahOnOpen(prefs.bismillahOnLoad, usePlayer.getState().playing)
   }, [ready, user?.id, prefs.bismillahOnLoad])
 
+  // Never trap a logged-out user in focus mode. Focus lock only applies when authenticated.
+  useEffect(() => {
+    if (!ready) return
+    if (!user || user.role === 'GUEST') {
+      if (readFocusLock()) {
+        try { localStorage.removeItem('qareen:hifz-focus') } catch {}
+        setFocusLocked(false)
+        window.dispatchEvent(new CustomEvent('qareen:focus-lock'))
+      }
+    }
+  }, [ready, user])
+
   if (!ready) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background">
@@ -117,6 +129,7 @@ function Shell() {
 
   const p = route.path
   const authed = !!user && user.role !== 'GUEST'
+  const focusActive = focusLocked && authed
 
   // route guards
   const needsAuth = ['/hifz', '/quiz/results', '/settings', '/progress', '/bookmarks', '/notes', '/notifications', '/downloads', '/privacy', '/recite', '/onboarding', '/live'].some((x) => p.startsWith(x))
@@ -202,7 +215,7 @@ function Shell() {
       {!bareLayout && (
         <header className="qareen-topbar sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 px-4 h-14 max-w-6xl mx-auto">
-            {!focusLocked && (
+            {!focusActive && (
               <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
                 <SheetTrigger asChild>
                   <button className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border text-muted-foreground hover:bg-muted/60" aria-label="Open menu">
@@ -278,7 +291,7 @@ function Shell() {
       )}
 
       <div className="flex flex-1">
-        {!bareLayout && !focusLocked && (
+        {!bareLayout && !focusActive && (
           <nav className="hidden lg:flex flex-col gap-0.5 w-56 shrink-0 border-r p-3" aria-label="Main navigation">
             {SIDE.filter((item) =>
               item.path !== '/admin/control' || user?.isSuperAdmin || user?.role === 'ADMIN'
@@ -317,14 +330,14 @@ function Shell() {
         <main
           className={cn(
             'flex-1 min-w-0',
-            !bareLayout && !focusLocked && dockVisible && 'pb-[calc(10.5rem+env(safe-area-inset-bottom,0px))] lg:pb-28',
-            !bareLayout && !focusLocked && !dockVisible && 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-6',
-            !bareLayout && focusLocked && dockVisible && 'pb-28 lg:pb-28',
-            !bareLayout && focusLocked && !dockVisible && 'pb-6',
+            !bareLayout && !focusActive && dockVisible && 'pb-[calc(10.5rem+env(safe-area-inset-bottom,0px))] lg:pb-28',
+            !bareLayout && !focusActive && !dockVisible && 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-6',
+            !bareLayout && focusActive && dockVisible && 'pb-28 lg:pb-28',
+            !bareLayout && focusActive && !dockVisible && 'pb-6',
           )}
           role="main"
         >
-          {focusLocked && (
+          {focusActive && (
             <div className="sticky top-0 z-30 border-b bg-gold/10 px-4 py-2 text-xs text-foreground qareen-sheen">
               <span className="font-medium">Focus mode active.</span> Finish this memorization session to unlock navigation. If you are stuck, an admin/support can reset this active session.
             </div>
@@ -338,7 +351,7 @@ function Shell() {
       <DonationNudge />
       {authed && <AnnouncementOverlay />}
 
-      {!bareLayout && !focusLocked && (
+      {!bareLayout && !focusActive && (
         <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur" aria-label="Bottom navigation" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
           <div className="grid grid-cols-5 h-16">
             {NAV.map((item) => (

@@ -216,7 +216,18 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   }
 
   if (!user) {
-    return <EmptyState icon="🧠" title="Sign in to practice memorization" hint="Your session flow and revision schedule are saved to your account." />
+    // Never trap a logged-out user in a focus-locked session.
+    if (typeof window !== 'undefined') {
+      try { localStorage.removeItem('qareen:hifz-focus') } catch {}
+    }
+    return (
+      <div className="p-4 sm:p-6 max-w-xl mx-auto pb-32">
+        <EmptyState icon="🧠" title="Sign in to practice memorization" hint="Your session flow and revision schedule are saved to your account." />
+        <div className="mt-4 flex justify-center">
+          <Button onClick={() => navigate('/auth/signin')}>Sign in</Button>
+        </div>
+      </div>
+    )
   }
   if (due.loading) return <Spinner />
 

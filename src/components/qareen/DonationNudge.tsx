@@ -5,8 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { DONATION, donationIntlWhatsAppUrl, donationWhatsAppUrl } from '@/lib/donation'
-import { adminWhatsAppUrl } from '@/lib/contact'
+import { DONATION, donationIntlWhatsAppUrl } from '@/lib/donation'
 import { toast } from 'sonner'
 
 const OPEN_AT_KEY = 'qareen-open-at'
@@ -96,14 +95,11 @@ export function DonationCard({ compact = false }: { compact?: boolean }) {
         <span className="text-muted-foreground">Account name</span><span className="font-medium">{DONATION.accountName}</span>
       </div>
       <div className="flex flex-wrap gap-2 pt-1">
-        <a href={donationWhatsAppUrl()} target="_blank" rel="noreferrer">
-          <Button size="sm" className="bg-[#25D366] hover:bg-[#20bd5a] text-white">💬 Send receipt on WhatsApp</Button>
-        </a>
         <a href={donationIntlWhatsAppUrl()} target="_blank" rel="noreferrer">
-          <Button size="sm" variant="outline">Outside Nigeria? WhatsApp the super admin</Button>
+          <Button size="sm" className="bg-[#25D366] hover:bg-[#20bd5a] text-white">💬 Outside Nigeria? WhatsApp us</Button>
         </a>
       </div>
-      <p className="text-[10px] text-muted-foreground leading-relaxed">Need a different account or channel (especially outside Nigeria)? Tap the WhatsApp button to meet/support the super admin directly and get the right details.</p>
+      <p className="text-[10px] text-muted-foreground leading-relaxed">Need a different account or channel (especially outside Nigeria)? Tap “WhatsApp us” for the right details.</p>
     </div>
   )
 }

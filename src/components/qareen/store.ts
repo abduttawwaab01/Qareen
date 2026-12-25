@@ -439,12 +439,18 @@ export const useSession = create<SessionState>((set, get) => ({
   replacedReciters: {},
   bootstrap: async () => {
     try {
-      const [me, recRes] = await Promise.all([
-        apiGet<{ user: User | null; prefs: Partial<Prefs> | null }>('/auth/me').catch(() => ({ user: null, prefs: null })),
-        apiGet<{ reciters: ReciterInfo[]; replaced?: Record<string, string> }>('/audio/reciters').catch(() => ({ reciters: [] as ReciterInfo[], replaced: {} })),
+      const [meRes, recRes] = await Promise.allSettled([
+        apiGet<{ user: User | null; prefs: Partial<Prefs> | null }>('/auth/me'),
+        apiGet<{ reciters: ReciterInfo[]; replaced?: Record<string, string> }>('/audio/reciters'),
       ])
-      const reciters = recRes.reciters ?? []
-      const replaced = recRes.replaced ?? {}
+      const existingUser = get().user
+      const existingPrefs = get().prefs
+      const me = meRes.status === 'fulfilled'
+        ? meRes.value
+        : (existingUser ? { user: existingUser, prefs: existingPrefs } : { user: null, prefs: null })
+      const recResOk = recRes.status === 'fulfilled' ? recRes.value : { reciters: [] as ReciterInfo[], replaced: {} as Record<string, string> }
+      const reciters = recResOk.reciters ?? []
+      const replaced = recResOk.replaced ?? {}
       let prefs = me.prefs ? { ...DEFAULT_PREFS, ...me.prefs } : DEFAULT_PREFS
       // migrate dead/renamed reciter ids
       if (prefs.defaultReciter && replaced[prefs.defaultReciter]) {

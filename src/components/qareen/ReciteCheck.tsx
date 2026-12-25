@@ -49,6 +49,8 @@ export function ReciteCheck({
   const [result, setResult] = useState<ReciteScore | null>(null)
   const [guidedMissed, setGuidedMissed] = useState<Set<number>>(new Set())
   const [guidedOpen, setGuidedOpen] = useState(false)
+  const [guidedPos, setGuidedPos] = useState(0)
+  const [guidedMarks, setGuidedMarks] = useState<Record<number, 'correct' | 'wrong'>>({})
   const [serverAsr, setServerAsr] = useState(false)
   const [attempts, setAttempts] = useState(0)
 
@@ -267,13 +269,12 @@ export function ReciteCheck({
     setGuidedMissed(new Set())
     setGuidedOpen(false)
     if (!supported && !serverAsr) {
-      // guided fallback: recite aloud, then tap the words you missed
-      setGuidedOpen(true)
+      startGuidedLive()
       return
     }
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setGuidedOpen(true)
-      toast('Live speech check unavailable here — use guided self-check below.')
+      startGuidedLive()
+      toast('Live speech check unavailable here — use manual word-by-word check below.')
       return
     }
     try {
@@ -350,8 +351,8 @@ export function ReciteCheck({
       // Fall back to guided self-check while keeping the recording.
       setPhase('done')
       setResult(null)
-      setGuidedOpen(true)
-      toast.error('Could not hear words clearly. Your recording is saved — use guided word check below, or try again in Chrome/Edge.')
+      startGuidedLive()
+      toast.error('Could not hear words clearly. Your recording is saved — use manual word-by-word check below, or try again in Chrome/Edge.')
       return
     }
 
@@ -360,29 +361,82 @@ export function ReciteCheck({
       const ok = await tryServerAsr(blob)
       if (!ok) {
         setPhase('done')
-        setGuidedOpen(true)
-        toast.error('Could not auto-check this take. Your recording is saved — use guided word check below.')
+        startGuidedLive()
+        toast.error('Could not auto-check this take. Your recording is saved — use manual word-by-word check below.')
       }
       return
     }
 
     if (guidedOpen) return
     setPhase('done')
+    startGuidedLive()
+    toast('Use the manual word-by-word check below.')
+  }
+
+  function startGuidedLive() {
+    setGuidedMissed(new Set())
+    setGuidedMarks({})
+    setGuidedPos(0)
+    setResult(null)
+    setPartial('')
     setGuidedOpen(true)
-    toast('Use the guided word check below to mark any words you missed.')
+  }
+
+  async function switchToGuidedLive() {
+    // Stop auto-listening but keep any recording/take; then enter manual live check.
+    const session = speechRef.current
+    speechRef.current = null
+    try { if (session) await session.stop() } catch {}
+    try { await stopRecorder() } catch {}
+    clearMidCheck()
+    startGuidedLive()
+    toast('Manual word-by-word check: tap each word as you recite it.')
+  }
+
+  function markGuided(idx: number, verdict: 'correct' | 'wrong') {
+    setGuidedMarks((prev) => {
+      const next = { ...prev, [idx]: verdict }
+      return next
+    })
+    setGuidedPos((p) => {
+      // advance to next unmarked word
+      let n = idx + 1
+      while (n < words.length && guidedMarks[n]) n++
+      return Math.min(n, words.length)
+    })
+  }
+
+  function finishGuidedLive() {
+    const score = scoreRecitation(words, '', 'guided')
+    const marked: ReciteScore['words'] = score.words.map((w, i) => {
+      const m = guidedMarks[i]
+      if (m === 'wrong') return { ...w, verdict: 'wrong' as const, heard: '(marked wrong)' }
+      if (m === 'correct') return { ...w, verdict: 'correct' as const }
+      return { ...w, verdict: 'skipped' as const }
+    })
+    const mistakes = marked.filter((w) => w.verdict !== 'correct').length
+    const passed = mistakes === 0
+    const final: ReciteScore = {
+      ...score,
+      words: marked,
+      score: marked.length ? (marked.length - mistakes) / marked.length : 1,
+      mistakes,
+      wrongCount: marked.filter((w) => w.verdict === 'wrong').length,
+      skippedCount: marked.filter((w) => w.verdict === 'skipped').length,
+      passed,
+      transcript: '[manual word-by-word check]',
+      mode: 'guided',
+    }
+    setResult(final)
+    setGuidedOpen(false)
+    setAttempts((a) => a + 1)
+    onResult?.(final)
+    if (passed) toast.success('Tally ✓ — every word marked correct, masha Allah!')
+    else toast.error(`Not quite tally — ${mistakes} word${mistakes === 1 ? '' : 's'} to revisit.`)
   }
 
   function scoreGuided() {
-    const score = scoreRecitation(words, '', 'guided')
-    const marked: ReciteScore['words'] = score.words.map((w, i) => (guidedMissed.has(i) ? { ...w, verdict: 'skipped' as const } : { ...w, verdict: 'correct' as const }))
-    const mistakes = marked.filter((w) => w.verdict !== 'correct').length
-    const passed = mistakes === 0
-    setResult({ ...score, words: marked, score: marked.length ? (marked.length - mistakes) / marked.length : 1, mistakes, wrongCount: 0, skippedCount: mistakes, passed })
-    setGuidedOpen(false)
-    setAttempts((a) => a + 1)
-    onResult?.({ ...score, words: marked, score: marked.length ? (marked.length - mistakes) / marked.length : 1, mistakes, wrongCount: 0, skippedCount: mistakes, passed })
-    if (passed) toast.success('Tally ✓ — all words accounted for, masha Allah!')
-    else toast.error(`Not quite tally — ${mistakes} word${mistakes === 1 ? '' : 's'} to revisit.`)
+    finishGuidedLive()
   }
 
   function reset() {
@@ -391,6 +445,8 @@ export function ReciteCheck({
     setTakeBlob(null)
     setPartial('')
     setGuidedMissed(new Set())
+    setGuidedMarks({})
+    setGuidedPos(0)
     setGuidedOpen(false)
     setPhase('idle')
   }
@@ -401,10 +457,25 @@ export function ReciteCheck({
     ? scoreRecitation(words, partial, 'speech')
     : null
   const isListening = phase === 'recording-verify' || phase === 'scoring'
-  const canRetry = phase === 'idle' || phase === 'done'
+  const canRetry = (phase === 'idle' || phase === 'done') && !guidedOpen
+  const guidedLiveResult: ReciteScore | null = guidedOpen ? {
+    words: words.map((w, i) => ({
+      word: w,
+      verdict: guidedMarks[i] === 'correct' ? 'correct' : guidedMarks[i] === 'wrong' ? 'wrong' : (i < guidedPos ? 'skipped' : (undefined as any)),
+      heard: guidedMarks[i] === 'wrong' ? '(marked)' : undefined,
+    })),
+    score: words.length ? Object.values(guidedMarks).filter(v => v === 'correct').length / words.length : 1,
+    mistakes: Object.values(guidedMarks).filter(v => v !== 'correct').length + Math.max(0, words.length - Object.keys(guidedMarks).length),
+    wrongCount: Object.values(guidedMarks).filter(v => v === 'wrong').length,
+    skippedCount: words.length - Object.keys(guidedMarks).length,
+    extraHeardCount: 0,
+    passed: words.length > 0 && Object.keys(guidedMarks).length === words.length && Object.values(guidedMarks).every(v => v === 'correct'),
+    transcript: '[manual word-by-word check]',
+    mode: 'guided',
+  } : null
   const liveResult = phase === 'recording-verify' ? (result ?? liveScore) : result
-  const shownVerdicts = liveResult?.words ?? null
-  const liveCorrect = liveResult?.words.filter((w) => w.verdict === 'correct').length ?? 0
+  const shownVerdicts = (guidedOpen ? guidedLiveResult?.words : liveResult?.words) ?? null
+  const liveCorrect = (guidedOpen ? guidedLiveResult?.words : liveResult?.words)?.filter((w) => w.verdict === 'correct').length ?? 0
   const liveTotal = words.length
 
   return (
@@ -415,12 +486,20 @@ export function ReciteCheck({
           <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Arabic · follow along as you recite</span>
           <div className="flex items-center gap-1.5">
             {isListening && <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">● Listening live</Badge>}
-            {liveResult && phase === 'recording-verify' && (
+            {guidedOpen && (
+              <Badge variant="outline" className="border-primary/50 text-primary text-[10px]">Manual word-by-word check</Badge>
+            )}
+            {liveResult && phase === 'recording-verify' && !guidedOpen && (
               <Badge variant="outline" className={cn('text-[11px]', liveResult.passed ? 'border-primary/60 text-primary bg-primary/10' : 'border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-500/10')}>
                 {liveResult.passed ? '✅ Tally' : `Live: ${liveCorrect}/${liveTotal} correct`}
               </Badge>
             )}
-            {result && phase !== 'recording-verify' && (
+            {guidedOpen && (
+              <Badge variant="outline" className={cn('text-[11px]', guidedLiveResult?.passed ? 'border-primary/60 text-primary bg-primary/10' : 'border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-500/10')}>
+                {guidedLiveResult?.passed ? '✅ Tally' : `${Object.keys(guidedMarks).length}/${liveTotal} marked`}
+              </Badge>
+            )}
+            {result && phase !== 'recording-verify' && !guidedOpen && (
               <Badge variant="outline" className={cn('text-[11px]', result.passed ? 'border-primary/60 text-primary bg-primary/10' : 'border-destructive/60 text-destructive bg-destructive/10')}>
                 {result.passed ? '✅ Tally — every word correct' : `⚠️ Not tally · ${result.mistakes} flagged`}
               </Badge>
@@ -432,21 +511,24 @@ export function ReciteCheck({
             const v = shownVerdicts?.[i]?.verdict
             const heard = shownVerdicts?.[i]?.heard
             const nextIdx = shownVerdicts ? shownVerdicts.findIndex((x) => x.verdict !== 'correct') : -1
-            const isCurrent = isListening && nextIdx === i
+            const isCurrent = (isListening && nextIdx === i) || (guidedOpen && guidedPos === i && !guidedMarks[i])
             return (
-              <span
+              <button
+                type="button"
                 key={i}
-                title={v === 'skipped' ? 'Not heard / skipped — recite this word' : v === 'wrong' ? `Heard instead: ${heard ?? 'different word'} — recite this word again` : v === 'correct' ? `Heard: ${heard ?? w}` : undefined}
+                onClick={() => { if (guidedOpen) markGuided(i, guidedMarks[i] === 'correct' ? 'wrong' : 'correct') }}
+                title={guidedOpen ? 'Tap to mark correct/wrong' : (v === 'skipped' ? 'Not heard / skipped — recite this word' : v === 'wrong' ? `Heard instead: ${heard ?? 'different word'} — recite this word again` : v === 'correct' ? `Heard: ${heard ?? w}` : undefined)}
                 className={cn(
                   'quran-text font-scheherazade text-xl sm:text-2xl rounded-md px-1 transition-colors',
                   v === 'correct' && 'bg-primary/15 text-primary',
-                  v === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy animate-pulse',
+                  v === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy',
                   v === 'skipped' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-                  isCurrent && 'ring-2 ring-primary/50 ring-offset-1 ring-offset-background',
+                  isCurrent && 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background',
+                  guidedOpen && 'cursor-pointer hover:bg-muted/60',
                 )}
               >
                 {w}
-              </span>
+              </button>
             )
           })}
         </div>
@@ -465,6 +547,7 @@ export function ReciteCheck({
             <Button size="sm" onClick={verify}>
               {attempts > 0 ? '🎙 Recite again (live check)' : supported ? '🎙 Recite & check live' : serverAsr ? '🎙 Record & check live' : '🧮 Self-check words'}
             </Button>
+            <Button size="sm" variant="outline" onClick={startGuidedLive}>Word-by-word check</Button>
             <Button size="sm" variant="ghost" onClick={record}>● Record only</Button>
           </>
         )}
@@ -472,6 +555,9 @@ export function ReciteCheck({
           <Button size="sm" variant="destructive" onClick={phase === 'recording' ? stopRecorder : stopAndScore}>
             ■ Stop ({timer}) &amp; check
           </Button>
+        )}
+        {phase === 'recording-verify' && (
+          <Button size="sm" variant="outline" onClick={() => void switchToGuidedLive()}>Manual word-by-word check</Button>
         )}
         {phase === 'scoring' && <span className="text-xs text-muted-foreground">Checking every word…</span>}
         {phase === 'done' && result && !result.passed && (
@@ -509,27 +595,19 @@ export function ReciteCheck({
       )}
 
       {guidedOpen && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Recite the Arabic above aloud — then tap every word you stumbled on or forgot:</p>
-          <div className="flex flex-wrap gap-1.5 justify-end" dir="rtl">
-            {words.map((w, i) => (
-              <button
-                key={i}
-                onClick={() => setGuidedMissed((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n })}
-                className={cn('rounded-lg border px-2 py-1 text-lg quran-text font-scheherazade', guidedMissed.has(i) ? 'border-destructive/60 bg-destructive/10' : 'hover:bg-muted/60')}
-                aria-pressed={guidedMissed.has(i)}
-              >
-                {w}
-              </button>
-            ))}
+        <div className="space-y-2 rounded-lg border bg-background/60 p-3">
+          <p className="text-xs text-muted-foreground">Recite the ayah aloud. Tap each word as you say it to mark it <span className="text-primary font-medium">correct</span>. Use “Wrong/missed” for the current word if you stumble. This works even when microphone auto-detection is unavailable.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={() => markGuided(Math.min(guidedPos, words.length - 1), 'correct')} disabled={guidedPos >= words.length}>✓ Correct (next)</Button>
+            <Button size="sm" variant="outline" className="border-destructive/40 text-destructive" onClick={() => markGuided(Math.min(guidedPos, words.length - 1), 'wrong')} disabled={guidedPos >= words.length}>✗ Wrong / missed</Button>
+            <Button size="sm" variant="ghost" onClick={startGuidedLive}>↺ Reset marks</Button>
+            <Button size="sm" variant="default" onClick={finishGuidedLive} className="ml-auto">🧮 Finish check</Button>
           </div>
-          <div className="flex justify-end">
-            <Button size="sm" onClick={scoreGuided}>🧮 Score my recitation</Button>
-          </div>
+          <p className="text-[11px] text-muted-foreground">Current word: <span className="font-medium text-foreground">{words[Math.min(guidedPos, words.length - 1)] ?? '—'}</span> ({Math.min(guidedPos + 1, words.length)}/{words.length})</p>
         </div>
       )}
 
-      {result && (
+      {result && !guidedOpen && (
         <div className="space-y-1.5 rounded-lg border bg-background/60 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className={cn(result.passed ? 'border-primary/50 text-primary' : 'border-destructive/50 text-destructive')}>
