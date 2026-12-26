@@ -34,6 +34,7 @@ import { AnnouncementOverlay } from './AnnouncementOverlay'
 import { Spinner } from './ui'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
+import { applyTheme, currentTheme, getStoredTheme, isDarkTheme, setThemeChoice, THEME_EVENT, type ThemeChoice } from '@/lib/theme'
 
 const NAV = [
   { path: '/dashboard', label: 'Home', icon: '⌂' },
@@ -77,18 +78,34 @@ function Shell() {
     return () => { window.removeEventListener('qareen:focus-lock', sync); window.removeEventListener('storage', sync) }
   }, [])
 
-  // theme sync (light/dark/system)
+  const [themeChoice, setThemeChoiceState] = useState<ThemeChoice>('light')
+
+  // Theme sync: this device's explicit choice wins; otherwise use account prefs.
   useEffect(() => {
-    const root = document.documentElement
     const apply = () => {
-      const dark = prefs.theme === 'dark' || (prefs.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-      root.classList.toggle('dark', dark)
+      const choice = getStoredTheme() ?? prefs.theme ?? 'light'
+      applyTheme(choice)
+      setThemeChoiceState(choice)
     }
     apply()
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
     mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
+    window.addEventListener(THEME_EVENT, apply)
+    window.addEventListener('storage', apply)
+    return () => {
+      mq.removeEventListener('change', apply)
+      window.removeEventListener(THEME_EVENT, apply)
+      window.removeEventListener('storage', apply)
+    }
   }, [prefs.theme])
+
+  function toggleTheme() {
+    const choice: ThemeChoice = isDarkTheme(getStoredTheme() ?? prefs.theme ?? 'light') ? 'light' : 'dark'
+    setThemeChoice(choice)
+    if (user && user.role !== 'GUEST') {
+      void useSession.getState().savePrefs({ theme: choice }).catch(() => {})
+    }
+  }
 
   // player reciter from prefs once reciters load
   useEffect(() => {
@@ -209,9 +226,23 @@ function Shell() {
   }
 
   const bareLayout = p === '/' || p.startsWith('/auth/') || p === '/onboarding'
+  const darkNow = isDarkTheme(themeChoice)
+  const themeToggle = (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className="h-8 px-2.5 rounded-lg border text-xs inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60"
+      aria-label={darkNow ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={darkNow ? 'Switch to light mode' : 'Switch to dark mode'}
+    >
+      <span aria-hidden className="text-sm leading-none">{darkNow ? '☀' : '☾'}</span>
+      <span className="hidden sm:inline">{darkNow ? 'Light' : 'Dark'}</span>
+    </button>
+  )
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      {bareLayout && <div className="fixed top-3 right-3 z-40 bg-background/90 backdrop-blur rounded-xl shadow-sm">{themeToggle}</div>}
       {!bareLayout && (
         <header className="qareen-topbar sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 px-4 h-14 max-w-6xl mx-auto">
@@ -270,6 +301,7 @@ function Shell() {
               <span className="hidden sm:inline">⌕ Search ayat, translations, references…</span>
               <span className="sm:hidden">⌕ Search…</span>
             </button>
+            {themeToggle}
             <a href={hrefFor('/settings')} className="text-sm text-muted-foreground hover:text-foreground" aria-label="Settings">⚙</a>
             {authed ? (
               <button

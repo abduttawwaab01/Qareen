@@ -131,6 +131,18 @@ export async function ensureLocalAsr(): Promise<void> {
   return loadPromise
 }
 
+export async function transcribePCM(audio: Float32Array, language = 'ar'): Promise<string> {
+  await ensureLocalAsr()
+  if (!worker) throw new Error('Local ASR not available')
+  // Copy because we transfer the buffer.
+  const copy = audio.slice()
+  const id = String(++msgId)
+  return await new Promise<string>((resolve, reject) => {
+    pending.set(id, { resolve, reject })
+    worker!.postMessage({ id, type: 'transcribe', audio: copy, language }, [copy.buffer])
+  })
+}
+
 export async function transcribeLocal(blob: Blob, language = 'ar'): Promise<string> {
   await ensureLocalAsr()
   if (!worker) throw new Error('Local ASR not available')
@@ -149,11 +161,7 @@ export async function transcribeLocal(blob: Blob, language = 'ar'): Promise<stri
       mono = new Float32Array(ch0)
     }
     const audio = decoded.sampleRate === 16000 ? mono : resample(mono, decoded.sampleRate, 16000)
-    const id = String(++msgId)
-    return await new Promise<string>((resolve, reject) => {
-      pending.set(id, { resolve, reject })
-      worker!.postMessage({ id, type: 'transcribe', audio, language }, [audio.buffer])
-    })
+    return await transcribePCM(audio, language)
   } finally {
     try { await audioCtx.close() } catch { /* ignore */ }
   }

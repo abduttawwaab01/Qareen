@@ -22,6 +22,7 @@ import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import { setPendingRecitation } from '../pendingShare'
 import { ReciteCheck } from '../ReciteCheck'
 import { DonationCard } from '../DonationNudge'
+import { getStoredTheme, setThemeChoice } from '@/lib/theme'
 
 // ─────────── Recitation studio (local recording, honest about limits) ───────────
 
@@ -345,7 +346,7 @@ export function Settings() {
         <div className="text-sm font-medium">Appearance</div>
         <div className="flex items-center justify-between">
           <Label className="text-xs">Theme</Label>
-          <Select value={prefs.theme} onValueChange={(v) => { void savePrefs({ theme: v as 'light' | 'dark' | 'system' }).catch(() => {}); document.documentElement.classList.toggle('dark', v === 'dark') }}>
+          <Select value={getStoredTheme() ?? prefs.theme} onValueChange={(v) => { setThemeChoice(v as 'light' | 'dark' | 'system'); void savePrefs({ theme: v as 'light' | 'dark' | 'system' }).catch(() => {}) }}>
             <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="light">Light (ivory)</SelectItem>

@@ -16,7 +16,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { normalizeForRecitation, scoreRecitation, speechRecognitionAvailable, startSpeechSession, type ReciteScore, type ReciteSession } from '@/lib/recite-check'
 import { apiGet } from './api'
-import { ensureLocalAsr, transcribeLocal, getLocalAsrStatus, onLocalAsrStatus, type LocalAsrStatus } from '@/lib/local-asr'
+import { ensureLocalAsr, transcribeLocal, transcribePCM, getLocalAsrStatus, onLocalAsrStatus, type LocalAsrStatus } from '@/lib/local-asr'
 
 type Phase = 'idle' | 'recording-verify' | 'scoring' | 'done'
 
@@ -51,6 +51,8 @@ export function ReciteCheck({
   const [revealed, setRevealed] = useState(false)
   const [serverAsr, setServerAsr] = useState(false)
   const [localAsrStatus, setLocalAsrStatus] = useState<LocalAsrStatus>(getLocalAsrStatus())
+  const [micLevel, setMicLevel] = useState(0)
+  const [statusNote, setStatusNote] = useState('')
   const [attempts, setAttempts] = useState(0)
 
   const mrRef = useRef<MediaRecorder | null>(null)
@@ -64,6 +66,12 @@ export function ReciteCheck({
   const midCheckingRef = useRef(false)
   const localCheckRef = useRef<number | null>(null)
   const localCheckingRef = useRef(false)
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  const processorRef = useRef<ScriptProcessorNode | null>(null)
+  const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null)
+  const pcmChunksRef = useRef<Float32Array[]>([])
+  const pcmRateRef = useRef(16000)
+  const lastLocalTextRef = useRef('')
   useEffect(() => { wordsRef.current = words }, [words])
   useEffect(() => onLocalAsrStatus((s) => setLocalAsrStatus(s)), [])
   // Parents hide any displayed ayah while the learner is reciting/scoring.
@@ -95,8 +103,14 @@ export function ReciteCheck({
     localCheckingRef.current = false
   }, [])
   const cleanupStream = useCallback(() => {
+    try { processorRef.current?.disconnect() } catch {}
+    try { sourceRef.current?.disconnect() } catch {}
+    processorRef.current = null
+    sourceRef.current = null
+    if (audioCtxRef.current) { try { void audioCtxRef.current.close() } catch {} audioCtxRef.current = null }
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
+    setMicLevel(0)
   }, [])
 
   useEffect(() => {
@@ -113,6 +127,76 @@ export function ReciteCheck({
     setSecs(0)
     clearTimer()
     timerRef.current = window.setInterval(() => setSecs((s) => s + 1), 1000)
+  }
+
+  function startPcmCapture(stream: MediaStream) {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      const ctx = new AudioCtx()
+      audioCtxRef.current = ctx
+      pcmRateRef.current = ctx.sampleRate || 16000
+      pcmChunksRef.current = []
+      const source = ctx.createMediaStreamSource(stream)
+      sourceRef.current = source
+      const processor = ctx.createScriptProcessor(4096, 1, 1)
+      processorRef.current = processor
+      processor.onaudioprocess = (e) => {
+        const input = e.inputBuffer.getChannelData(0)
+        // copy chunk
+        pcmChunksRef.current.push(new Float32Array(input))
+        // simple RMS for mic meter
+        let sum = 0
+        for (let i = 0; i < input.length; i += 8) { const v = input[i]; sum += v * v }
+        const rms = Math.sqrt(sum / Math.max(1, Math.floor(input.length / 8)))
+        setMicLevel(Math.min(1, rms * 8))
+      }
+      source.connect(processor)
+      // ScriptProcessor needs destination connection in some browsers.
+      const mute = ctx.createGain(); mute.gain.value = 0
+      processor.connect(mute); mute.connect(ctx.destination)
+    } catch (e) {
+      console.warn('[ReciteCheck] PCM capture unavailable', e)
+    }
+  }
+
+  function mergedPcm(maxSeconds = 45): Float32Array | null {
+    const chunks = pcmChunksRef.current
+    if (!chunks.length) return null
+    const total = chunks.reduce((n, c) => n + c.length, 0)
+    if (total < 1600) return null
+    const rate = pcmRateRef.current || 16000
+    const maxSamples = Math.floor(maxSeconds * rate)
+    const take = Math.min(total, maxSamples)
+    const start = total - take
+    const out = new Float32Array(take)
+    let offset = 0
+    let written = 0
+    for (const c of chunks) {
+      const next = offset + c.length
+      if (next <= start) { offset = next; continue }
+      const from = Math.max(0, start - offset)
+      const to = Math.min(c.length, start + take - offset)
+      if (to > from) {
+        out.set(c.subarray(from, to), written)
+        written += to - from
+      }
+      offset = next
+      if (written >= take) break
+    }
+    if (written < 1600) return null
+    // downsample to 16k for whisper
+    if (rate === 16000) return out
+    const ratio = rate / 16000
+    const outLen = Math.floor(out.length / ratio)
+    const ds = new Float32Array(outLen)
+    for (let i = 0; i < outLen; i++) {
+      const src = i * ratio
+      const lo = Math.floor(src)
+      const hi = Math.min(lo + 1, out.length - 1)
+      const t = src - lo
+      ds[i] = out[lo] * (1 - t) + out[hi] * t
+    }
+    return ds
   }
 
   function beginRecorder() {
@@ -193,6 +277,9 @@ export function ReciteCheck({
     setLocalText('')
     setFinalTranscript('')
     setRevealed(false)
+    setStatusNote('')
+    pcmChunksRef.current = []
+    lastLocalTextRef.current = ''
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setPhase('idle')
       toast.error('Recording is not supported here. Use Chrome/Edge over HTTPS with a microphone.')
@@ -201,18 +288,20 @@ export function ReciteCheck({
     setPhase('recording-verify')
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true })
+      startPcmCapture(streamRef.current)
       if (supported) {
         // No expectedWords here — the verse is hidden, so dictation is honest.
         const session = startSpeechSession((t) => setSpeechText(t), (m, fatal) => {
           if (fatal) toast.error(m)
-          else console.warn('[ReciteCheck] speech:', m)
+          else { console.warn('[ReciteCheck] speech:', m); setStatusNote(m) }
         })
         speechRef.current = session
-        await session.start()
+        try { await session.start() } catch (e) { console.warn('[ReciteCheck] speech start failed', e) }
       }
       beginRecorder()
       startLocalMidChecks()
       if (serverAsr && surahId && ayahNumber) startServerMidChecks()
+      setStatusNote('')
     } catch {
       cleanupStream()
       setPhase('idle')
@@ -222,18 +311,33 @@ export function ReciteCheck({
 
   function startLocalMidChecks() {
     clearLocalCheck()
-    void ensureLocalAsr().catch((e) => console.warn('[ReciteCheck] local ASR load failed', e))
-    localCheckRef.current = window.setInterval(async () => {
+    lastLocalTextRef.current = ''
+    const runCheck = async () => {
       if (localCheckingRef.current || finalizingRef.current) return
-      const snap = new Blob(chunksRef.current, { type: mrRef.current?.mimeType || 'audio/webm' })
-      if (snap.size < 6000) return
+      const pcm = mergedPcm(30)
+      if (!pcm || pcm.length < 16000 * 2) return // need at least ~2s of audio
       localCheckingRef.current = true
       try {
-        const transcript = await transcribeLocal(snap, 'ar')
-        if (transcript && transcript.trim()) setLocalText(transcript)
-      } catch (e) { console.warn('[ReciteCheck] local ASR check failed', e) }
-      finally { localCheckingRef.current = false }
-    }, 7000)
+        setStatusNote('Checking your recitation…')
+        const transcript = (await transcribePCM(pcm, 'ar')).trim()
+        if (transcript) {
+          lastLocalTextRef.current = transcript
+          setLocalText(transcript)
+          setStatusNote('')
+        }
+      } catch (e) {
+        console.warn('[ReciteCheck] local ASR check failed', e)
+      } finally {
+        localCheckingRef.current = false
+      }
+    }
+    void ensureLocalAsr()
+      .then(() => { void runCheck() })
+      .catch((e) => {
+        console.warn('[ReciteCheck] local ASR load failed', e)
+        setStatusNote('Local checker could not load. Browser speech will still be used if available.')
+      })
+    localCheckRef.current = window.setInterval(() => { void runCheck() }, 5000)
   }
 
   function startServerMidChecks() {
@@ -264,36 +368,62 @@ export function ReciteCheck({
 
   async function stopAndScore() {
     if (finalizingRef.current) return
+    finalizingRef.current = true
+    setStatusNote('Checking your recitation…')
     const session = speechRef.current
     speechRef.current = null
+    const pcm = mergedPcm(60)
     const blob = await stopRecorder()
-    if (await tryServerAsr(blob)) return
 
-    const transcript = (await session?.stop() || '').trim()
-    if (transcript) setFinalTranscript(transcript)
+    // 1) Server ASR (if configured) — most accurate when available.
+    if (await tryServerAsr(blob)) { finalizingRef.current = false; setStatusNote(''); return }
 
-    let chosen = transcript
-    if (blob && blob.size > 4000) {
+    // 2) Browser Web Speech transcript (live dictation).
+    const speechTranscript = (await session?.stop() || '').trim()
+    if (speechTranscript) setSpeechText(speechTranscript)
+
+    // 3) Local Qur'an-tuned Whisper on raw PCM (works offline after model cache).
+    let localTranscript = lastLocalTextRef.current.trim()
+    if (pcm && pcm.length >= 16000) {
       try {
-        const local = (await transcribeLocal(blob, 'ar')).trim()
-        if (local) {
-          setLocalText(local)
-          // Qur'an-tuned local Whisper is preferred; also compare which
-          // transcript matches the expected ayah better.
-          if (!transcript || scoreRecitation(words, local, 'speech').score >= scoreRecitation(words, transcript, 'speech').score) {
-            chosen = local
-          }
+        localTranscript = (await transcribePCM(pcm, 'ar')).trim() || localTranscript
+        if (localTranscript) setLocalText(localTranscript)
+      } catch (e) {
+        console.warn('[ReciteCheck] local ASR final check failed', e)
+        // Fallback: try decoding the recorded blob if PCM transcription failed.
+        if (!localTranscript && blob && blob.size > 4000) {
+          try { localTranscript = (await transcribeLocal(blob, 'ar')).trim() } catch {}
         }
-      } catch (e) { console.warn('[ReciteCheck] local ASR final check failed', e) }
+      }
+    }
+
+    // Pick the transcript that best matches the expected ayah (Qur'an-tuned local preferred on tie).
+    const candidates = [localTranscript, speechTranscript].filter((t) => t && normalizeForRecitation(t).length > 0)
+    let chosen = ''
+    if (candidates.length === 1) chosen = candidates[0]
+    else if (candidates.length > 1) {
+      chosen = candidates.sort((a, b) => {
+        const sa = scoreRecitation(wordsRef.current, a, 'speech')
+        const sb = scoreRecitation(wordsRef.current, b, 'speech')
+        return (sb.score - sa.score) || (sa.mistakes - sb.mistakes)
+      })[0]
+      // Prefer local on exact tie (Qur'an-tuned).
+      const sa = scoreRecitation(wordsRef.current, candidates[0], 'speech')
+      const sb = scoreRecitation(wordsRef.current, candidates[1], 'speech')
+      if (sa.score === sb.score && sa.mistakes === sb.mistakes && localTranscript) chosen = localTranscript
     }
 
     setFinalTranscript(chosen)
-    applyScore(scoreRecitation(words, chosen, 'speech'))
+    setStatusNote('')
+    finalizingRef.current = false
+    applyScore(scoreRecitation(wordsRef.current, chosen, 'speech'))
   }
 
   function reset() {
     setResult(null); setTakeUrl(null); setTakeBlob(null)
     setSpeechText(''); setLocalText(''); setFinalTranscript(''); setRevealed(false)
+    setStatusNote(''); setMicLevel(0)
+    pcmChunksRef.current = []; lastLocalTextRef.current = ''
     setPhase('idle')
   }
 
@@ -323,12 +453,29 @@ export function ReciteCheck({
           </div>
         </div>
         <div dir="rtl" className="quran-text font-scheherazade text-xl sm:text-2xl leading-loose min-h-[3rem] rounded-md bg-muted/20 p-2">
-          {liveText || <span className="text-xs text-muted-foreground not-quran-font">What you say will appear here live…</span>}
+          {liveText
+            ? <span className="whitespace-pre-wrap">{liveText}</span>
+            : <span className="text-xs text-muted-foreground not-quran-font" dir="ltr">What you say will appear here live in Arabic…</span>}
         </div>
-        {phase === 'recording-verify' && !liveText && (
-          <p className="text-[11px] text-muted-foreground">
-            {localAsrStatus === 'loading' ? 'Loading local speech engine (first time only, then cached)… keep reciting.' : 'Speak clearly near the mic. The verse is hidden — recite from memory.'}
-          </p>
+        {phase === 'recording-verify' && (
+          <div className="space-y-1.5" dir="ltr">
+            <div className="flex items-center gap-2">
+              <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
+                <div className="h-full rounded-full bg-primary transition-all duration-150" style={{ width: `${Math.max(4, Math.round(micLevel * 100))}%` }} />
+              </div>
+              <span className="text-[10px] text-muted-foreground w-14 shrink-0">{micLevel > 0.02 ? 'Mic heard' : 'Mic…'}</span>
+            </div>
+            {!liveText && (
+              <p className="text-[11px] text-muted-foreground">
+                {localAsrStatus === 'loading'
+                  ? 'Loading local Qur’an speech checker (first time only, then cached)… keep reciting, your words will appear here.'
+                  : localAsrStatus === 'error'
+                    ? 'Local checker unavailable — using browser speech. Keep reciting clearly near the mic.'
+                    : 'Recite from memory now. Your Arabic words will appear here live as you speak.'}
+              </p>
+            )}
+            {statusNote && <p className="text-[11px] text-muted-foreground">{statusNote}</p>}
+          </div>
         )}
       </div>
 

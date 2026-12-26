@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *):not(:is(.reader-parchment *, .reader-ivory *)));
 
 /* ── Qareen Arabic fonts (OFL-licensed, bundled) ── */
 @font-face {
@@ -95,10 +95,11 @@
   --primary-foreground: #ffffff;
   /* Deep forest green #064E3B */
   --primary-deep: oklch(0.375 0.08 166);
-  /* Muted Islamic gold #C8A45D; solid gold uses a deeper shade for white text */
-  --gold: oklch(0.72 0.082 84);
-  --gold-foreground: oklch(0.28 0.04 84);
-  --gold-solid: oklch(0.54 0.11 76);
+  /* Muted Islamic gold: deep enough for legible text on ivory/white surfaces;
+     solid gold is deeper still so white button text stays readable. */
+  --gold: oklch(0.46 0.09 76);
+  --gold-foreground: oklch(0.34 0.06 78);
+  --gold-solid: oklch(0.47 0.1 72);
   --destructive-foreground: #ffffff;
   --secondary: oklch(0.955 0.008 120);
   --secondary-foreground: oklch(0.32 0.03 160);
