@@ -9,6 +9,8 @@
 // NEXT_PUBLIC_QURANLAB_KEY. When absent or unavailable, callers fall back to
 // the existing local Whisper / Web Speech / server ASR engines.
 
+import { formatDecodedArabic } from "./arabic-transcript"
+
 export type QuranLabStatus = 'idle' | 'loading' | 'ready' | 'error' | 'unavailable'
 
 type ChunkHandler = (text: string, settledCount: number, isFinal: boolean) => void
@@ -139,7 +141,9 @@ export async function ensureQuranLab(): Promise<QuranLabModel> {
 
 function textFromChunk(chunk: any): { text: string; settledCount: number; isFinal: boolean } {
   const d = chunk?.decoded || chunk
-  const text = typeof d?.text === 'string' ? d.text : ''
+  // decoded.text is space-separated CTC token names ("ب i س م i | …");
+  // reconstruct joined Arabic words for display and word-by-word comparison.
+  const text = formatDecodedArabic(d)
   const settledCount = typeof d?.settled === 'number' ? d.settled : (Array.isArray(d?.tokens) ? d.tokens.length : 0)
   const isFinal = !!d?.isFinal
   return { text: text.trim(), settledCount, isFinal }

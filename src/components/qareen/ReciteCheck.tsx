@@ -15,29 +15,12 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { normalizeForRecitation, scoreRecitation, speechRecognitionAvailable, startSpeechSession, type ReciteScore, type ReciteSession } from '@/lib/recite-check'
+import { formatArabicTranscript } from '@/lib/arabic-transcript'
 import { apiGet } from './api'
 import { ensureLocalAsr, transcribeLocal, transcribePCM, getLocalAsrStatus, onLocalAsrStatus, type LocalAsrStatus } from '@/lib/local-asr'
 import { ensureQuranLab, startQuranLabTake, quranLabConfigured, getQuranLabStatus, onQuranLabStatus, type QuranLabStatus, type QuranLabTake } from '@/lib/quranlab-asr'
 
 type Phase = 'idle' | 'recording-verify' | 'scoring' | 'done'
-
-function cleanTranscriptForDisplay(text: string): string {
-  const t = (text || '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim()
-  if (!t) return ''
-  const arabic = (t.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g) || []).length
-  const latin = (t.match(/[A-Za-z]/g) || []).length
-  // Hide mostly-Latin junk (e.g. wrong-language Web Speech output).
-  if (latin > 0 && arabic === 0) return ''
-  // If mixed, keep Arabic-script words and normal punctuation.
-  if (latin > 0 && arabic > 0) {
-    return t
-      .split(/\s+/)
-      .filter((w) => /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(w) || /^[0-9،؟.!:؛\-]+$/.test(w))
-      .join(' ')
-      .trim()
-  }
-  return t
-}
 
 export function ReciteCheck({
   words,
@@ -537,9 +520,9 @@ export function ReciteCheck({
 
   const timer = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
   const arabicWordCount = (s: string) => (normalizeForRecitation(s).match(/\S+/g) || []).length
-  const displaySpeech = cleanTranscriptForDisplay(speechText)
-  const displayLocal = cleanTranscriptForDisplay(localText)
-  const displayFinal = cleanTranscriptForDisplay(finalTranscript)
+  const displaySpeech = formatArabicTranscript(speechText, wordsRef.current)
+  const displayLocal = formatArabicTranscript(localText, wordsRef.current)
+  const displayFinal = formatArabicTranscript(finalTranscript, wordsRef.current)
   const liveText = revealed
     ? (displayFinal || displayLocal || displaySpeech)
     : (arabicWordCount(displayLocal) >= arabicWordCount(displaySpeech) ? (displayLocal || displaySpeech) : (displaySpeech || displayLocal))
