@@ -21,6 +21,24 @@ import { ensureQuranLab, startQuranLabTake, quranLabConfigured, getQuranLabStatu
 
 type Phase = 'idle' | 'recording-verify' | 'scoring' | 'done'
 
+function cleanTranscriptForDisplay(text: string): string {
+  const t = (text || '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!t) return ''
+  const arabic = (t.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g) || []).length
+  const latin = (t.match(/[A-Za-z]/g) || []).length
+  // Hide mostly-Latin junk (e.g. wrong-language Web Speech output).
+  if (latin > 0 && arabic === 0) return ''
+  // If mixed, keep Arabic-script words and normal punctuation.
+  if (latin > 0 && arabic > 0) {
+    return t
+      .split(/\s+/)
+      .filter((w) => /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(w) || /^[0-9،؟.!:؛\-]+$/.test(w))
+      .join(' ')
+      .trim()
+  }
+  return t
+}
+
 export function ReciteCheck({
   words,
   label,
@@ -519,9 +537,12 @@ export function ReciteCheck({
 
   const timer = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
   const arabicWordCount = (s: string) => (normalizeForRecitation(s).match(/\S+/g) || []).length
+  const displaySpeech = cleanTranscriptForDisplay(speechText)
+  const displayLocal = cleanTranscriptForDisplay(localText)
+  const displayFinal = cleanTranscriptForDisplay(finalTranscript)
   const liveText = revealed
-    ? (finalTranscript || speechText || localText)
-    : (arabicWordCount(localText) >= arabicWordCount(speechText) ? (localText || speechText) : speechText)
+    ? (displayFinal || displayLocal || displaySpeech)
+    : (arabicWordCount(displayLocal) >= arabicWordCount(displaySpeech) ? (displayLocal || displaySpeech) : (displaySpeech || displayLocal))
 
   return (
     <div className="rounded-xl border bg-muted/30 p-3 space-y-3" data-testid="recite-check">
@@ -544,7 +565,7 @@ export function ReciteCheck({
             )}
           </div>
         </div>
-        <div dir="rtl" className="quran-text font-scheherazade text-xl sm:text-2xl leading-loose min-h-[3rem] rounded-md bg-muted/20 p-2">
+        <div dir="rtl" lang="ar" className="quran-text font-scheherazade text-xl sm:text-2xl leading-loose min-h-[3rem] rounded-md bg-muted/20 p-2 [unicode-bidi:embed]">
           {liveText
             ? <span className="whitespace-pre-wrap">{liveText}</span>
             : <span className="text-xs text-muted-foreground not-quran-font" dir="ltr">What you say will appear here live in Arabic…</span>}
@@ -567,6 +588,9 @@ export function ReciteCheck({
               </p>
             )}
             {statusNote && <p className="text-[11px] text-muted-foreground">{statusNote}</p>}
+            {!quranLabConfigured() && phase === 'recording-verify' && (
+              <p className="text-[11px] text-amber-700/90">Quran Lab key is not active on this deployment, so browser/local fallback is being used. Add NEXT_PUBLIC_QURANLAB_KEY in Vercel and redeploy to enable Quran-specific checking.</p>
+            )}
           </div>
         )}
       </div>

@@ -224,16 +224,22 @@ export function startSpeechSession(
       if (t) candidates.push(t)
     }
     if (!candidates.length) return ""
-    if (!expectedWords?.length || candidates.length === 1) {
-      // Honest live dictation: prefer the alternative with the most Arabic
-      // script (avoids Latin transliteration / junk alternatives).
-      const arabicCount = (s: string) => (s.match(/[\u0600-\u06FF]/g) || []).length
-      return candidates.slice().sort((a, b) => arabicCount(b) - arabicCount(a) || b.length - a.length)[0]
+    const arabicCount = (s: string) => (s.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g) || []).length
+    const latinCount = (s: string) => (s.match(/[A-Za-z]/g) || []).length
+    const arabicish = candidates.filter((c) => {
+      const a = arabicCount(c)
+      const l = latinCount(c)
+      return a > 0 && a >= l
+    })
+    const pool = arabicish.length ? arabicish : candidates
+    if (!expectedWords?.length || pool.length === 1) {
+      // Honest live dictation: prefer Arabic script (avoids Latin junk/transliteration).
+      return pool.slice().sort((a, b) => arabicCount(b) - arabicCount(a) || b.length - a.length)[0]
     }
     // Pick the alternative whose alignment best matches the expected ayah.
-    let best = candidates[0]
+    let best = pool[0]
     let bestScore = -1
-    for (const c of candidates) {
+    for (const c of pool) {
       const s = scoreRecitation(expectedWords, (finalText + " " + c).trim(), "speech")
       const val = s.score * 1000 - s.wrongCount * 2 - s.extraHeardCount * 0.5
       if (val > bestScore) { bestScore = val; best = c }
