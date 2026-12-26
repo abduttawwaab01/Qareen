@@ -41,3 +41,6 @@ coverage/
 
 # Next.js generated agent help (do not commit)
 AGENTS.md
+
+# Quran Lab skill freshness check
+.agents/skills/quranlab-sdk/quranlab-sdk.checked
