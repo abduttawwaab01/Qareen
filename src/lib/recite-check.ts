@@ -143,12 +143,12 @@ export function scoreRecitation(expectedWords: string[], spoken: string, mode: R
   }
 
   const words: WordResult[] = expectedWords
-    .map((w, idx) => ({ word: w }))
-    .filter((w) => normalizeForRecitation(w.word))
-    .map((w, idx) => ({
+    .map((w, idx) => ({ word: w, idx }))
+    .filter((w) => normalizeForRecitation(w.word).length > 0)
+    .map((w) => ({
       word: w.word,
-      verdict: verdicts[idx] ?? "skipped",
-      heard: matchedHeard[idx] !== null ? heard[matchedHeard[idx]!] : undefined,
+      verdict: verdicts[w.idx] ?? "skipped",
+      heard: matchedHeard[w.idx] != null ? heard[matchedHeard[w.idx]!] : undefined,
     }))
 
   const correct = words.filter((w) => w.verdict === "correct").length

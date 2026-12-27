@@ -1,29 +1,43 @@
 'use client'
 
-// ReciteCheck — recite from memory, see a live Arabic transcript of what you
-// actually said, then reveal the verified ayah and compare word-by-word.
+// ReciteCheck — recite from memory, follow the real ayah word-by-word, then
+// reveal the verified ayah and see what matched.
 //
 // Flow (memorization-first):
-//  1. Verse is hidden. Learner recites from memory while the mic records.
-//  2. A live Arabic transcript of the learner's words appears as they recite
-//     (Web Speech -> local Whisper -> server ASR fallback).
-//  3. On Stop, the real ayah is revealed under the live transcript and every
-//     word is compared (correct / wrong / skipped). "Tally" only when all match.
-import { useCallback, useEffect, useRef, useState } from 'react'
+//  1. The verse is hidden. Learner recites from memory while the mic records.
+//  2. Live follow-along shows the actual (canonical Tanzil) Quran words as the
+//     recitation is recognized — never ASR-generated/joined text. Default is
+//     progressive reveal (upcoming words stay hidden) with an opt-in "Show full
+//     ayah to follow along" toggle.
+//  3. On Stop, the real ayah is revealed and every word is compared
+//     (green = correct, red = flagged/wrong, amber = not reached/skipped).
+//     Full tally is required to pass.
+//
+// Recognition engines (best first):
+//  - Quran Lab TajweedFormer (Quran-specific, in-browser): position tracking via
+//    model.reference units + decoded tokens, and correctness via the documented
+//    calibrated engine (docs/engine) over session.finish() heads. Unvalidated
+//    checks are labeled as not validated.
+//  - Local Qur'an Whisper (in-browser), Web Speech, or optional server ASR as
+//    fallbacks; fallback correctness uses Qareen's own word alignment.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { normalizeForRecitation, scoreRecitation, speechRecognitionAvailable, startSpeechSession, type ReciteScore, type ReciteSession } from '@/lib/recite-check'
-import { formatArabicTranscript } from '@/lib/arabic-transcript'
+import { alignWordSequence, alignTokenCursor, canonicalWordsFromAyahs } from '@/lib/recite-align'
+import { analyzeTake, type CtcHead } from '@/lib/quranlab-engine'
 import { apiGet } from './api'
 import { ensureLocalAsr, transcribeLocal, transcribePCM, getLocalAsrStatus, onLocalAsrStatus, type LocalAsrStatus } from '@/lib/local-asr'
-import { ensureQuranLab, startQuranLabTake, quranLabConfigured, getQuranLabStatus, onQuranLabStatus, type QuranLabStatus, type QuranLabTake } from '@/lib/quranlab-asr'
+import { ensureQuranLab, startQuranLabTake, quranLabConfigured, getQuranLabStatus, onQuranLabStatus, getQuranLabReferenceUnits, getQuranLabCalibration, type QuranLabStatus, type QuranLabTake, type QuranLabReferenceUnits } from '@/lib/quranlab-asr'
 
 type Phase = 'idle' | 'recording-verify' | 'scoring' | 'done'
 
 export function ReciteCheck({
   words,
+  ayat,
   label,
   onPlayReference,
   surahId,
@@ -33,6 +47,8 @@ export function ReciteCheck({
   onActiveChange,
 }: {
   words: string[]
+  /** Canonical ayah segments (preferred). When present, used for display, reference alignment, and reporting. */
+  ayat?: Array<{ number: number; uthmani: string }>
   label: string
   onPlayReference: () => void
   surahId?: number
@@ -48,7 +64,6 @@ export function ReciteCheck({
   const [secs, setSecs] = useState(0)
   const [speechText, setSpeechText] = useState('')
   const [localText, setLocalText] = useState('')
-  const [finalTranscript, setFinalTranscript] = useState('')
   const [result, setResult] = useState<ReciteScore | null>(null)
   const [revealed, setRevealed] = useState(false)
   const [serverAsr, setServerAsr] = useState(false)
@@ -57,6 +72,10 @@ export function ReciteCheck({
   const [micLevel, setMicLevel] = useState(0)
   const [statusNote, setStatusNote] = useState('')
   const [attempts, setAttempts] = useState(0)
+  const [cursor, setCursor] = useState(-1)
+  const [showFullAyah, setShowFullAyah] = useState(false)
+  const [heardPreview, setHeardPreview] = useState('')
+  const [signalConfidence, setSignalConfidence] = useState<number | null>(null)
 
   const mrRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
@@ -78,17 +97,56 @@ export function ReciteCheck({
   const quranLabTakeRef = useRef<QuranLabTake | null>(null)
   const quranLabTextRef = useRef('')
   const quranLabWantedRef = useRef(false)
+  const quranLabTokensRef = useRef<number[]>([])
+  const cursorRef = useRef(-1)
+
   useEffect(() => { wordsRef.current = words }, [words])
   useEffect(() => { return onLocalAsrStatus((s) => setLocalAsrStatus(s)) }, [])
   useEffect(() => { return onQuranLabStatus((s) => setQuranLabStatus(s)) }, [])
-  // Parents hide any displayed ayah while the learner is reciting/scoring.
-  const hideVerse = phase === 'recording-verify' || phase === 'scoring' || (phase === 'done' && !revealed)
-  useEffect(() => {
-    onActiveChange?.(hideVerse)
-    return () => onActiveChange?.(false)
-  }, [hideVerse, onActiveChange])
 
-  // Check whether optional higher-accuracy server ASR is configured.
+  const canonical = useMemo(() => {
+    if (ayat && ayat.length) return canonicalWordsFromAyahs(ayat)
+    return (words || []).map((word, i) => ({ word, ayahNumber: ayahNumber || 0, wordIndex: i }))
+  }, [ayat, words, ayahNumber])
+  const canonicalWords = useMemo(() => canonical.map((w) => w.word), [canonical])
+  const canonicalRef = useRef(canonicalWords)
+  useEffect(() => { canonicalRef.current = canonicalWords }, [canonicalWords])
+
+  // Expected reference units concatenated across ayat (for Quran Lab token cursor).
+  const [refUnits, setRefUnits] = useState<{ units: number[]; wordsPerUnit: number[]; wordCount: number } | null>(null)
+  const refUnitsRef = useRef<{ units: number[]; wordsPerUnit: number[]; wordCount: number } | null>(null)
+  useEffect(() => { refUnitsRef.current = refUnits }, [refUnits])
+  useEffect(() => {
+    let alive = true
+    if (!quranLabConfigured() || !surahId || !ayat?.length) { setRefUnits(null); return }
+    ;(async () => {
+      try {
+        const refs: QuranLabReferenceUnits[] = []
+        for (const a of ayat) {
+          const r = await getQuranLabReferenceUnits(surahId, a.number)
+          if (r) refs.push(r)
+        }
+        if (!alive || !refs.length) return
+        // Concatenate units and remap word indices to the combined canonical list.
+        const units: number[] = []
+        const wordsPerUnit: number[] = []
+        let wordOffset = 0
+        refs.forEach((r, idx) => {
+          r.units.forEach((u, i) => { units.push(u); wordsPerUnit.push((r.words[i] ?? 0) + wordOffset) })
+          // wordCount from reference is authoritative for that ayah's units.
+          const count = typeof r.wordCount === 'number' ? r.wordCount : (Math.max(-1, ...r.words) + 1)
+          wordOffset += count
+          if (idx < refs.length - 1) { /* word bar already present in units */ }
+        })
+        setRefUnits({ units, wordsPerUnit, wordCount: wordOffset })
+      } catch { /* reference is optional; follow-along falls back */ }
+    })()
+    return () => { alive = false }
+  }, [surahId, ayat?.map((a) => `${a.number}:${a.uthmani}`).join('|')])
+
+  const hideVerse = phase === 'recording-verify' || phase === 'scoring' || (phase === 'done' && !revealed)
+  useEffect(() => { onActiveChange?.(hideVerse); return () => onActiveChange?.(false) }, [hideVerse, onActiveChange])
+
   useEffect(() => {
     let alive = true
     apiGet<{ available?: boolean }>('/recite/verify')
@@ -97,24 +155,14 @@ export function ReciteCheck({
     return () => { alive = false }
   }, [])
 
-  // Preload Quran Lab model when configured (Quran-specific recogniser).
   useEffect(() => {
     if (!quranLabConfigured()) return
     void ensureQuranLab().catch(() => {})
   }, [])
 
-  const clearTimer = useCallback(() => {
-    if (timerRef.current) window.clearInterval(timerRef.current)
-    timerRef.current = null
-  }, [])
-  const clearMidCheck = useCallback(() => {
-    if (midCheckRef.current) { window.clearInterval(midCheckRef.current); midCheckRef.current = null }
-    midCheckingRef.current = false
-  }, [])
-  const clearLocalCheck = useCallback(() => {
-    if (localCheckRef.current) { window.clearInterval(localCheckRef.current); localCheckRef.current = null }
-    localCheckingRef.current = false
-  }, [])
+  const clearTimer = useCallback(() => { if (timerRef.current) window.clearInterval(timerRef.current); timerRef.current = null }, [])
+  const clearMidCheck = useCallback(() => { if (midCheckRef.current) { window.clearInterval(midCheckRef.current); midCheckRef.current = null } midCheckingRef.current = false }, [])
+  const clearLocalCheck = useCallback(() => { if (localCheckRef.current) { window.clearInterval(localCheckRef.current); localCheckRef.current = null } localCheckingRef.current = false }, [])
   const cleanupStream = useCallback(() => {
     try { processorRef.current?.disconnect() } catch {}
     try { sourceRef.current?.disconnect() } catch {}
@@ -140,8 +188,7 @@ export function ReciteCheck({
   }, [clearTimer, clearMidCheck, clearLocalCheck, cleanupStream])
 
   function startTimer() {
-    setSecs(0)
-    clearTimer()
+    setSecs(0); clearTimer()
     timerRef.current = window.setInterval(() => setSecs((s) => s + 1), 1000)
   }
 
@@ -160,6 +207,13 @@ export function ReciteCheck({
     return out
   }
 
+  function advanceCursor(next: number) {
+    if (next <= cursorRef.current) return
+    const capped = Math.min(next, canonicalRef.current.length - 1)
+    cursorRef.current = capped
+    setCursor(capped)
+  }
+
   function startPcmCapture(stream: MediaStream) {
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
@@ -173,29 +227,22 @@ export function ReciteCheck({
       processorRef.current = processor
       processor.onaudioprocess = (e) => {
         const input = e.inputBuffer.getChannelData(0)
-        // copy chunk for local whisper / final merge
         const copy = new Float32Array(input)
         pcmChunksRef.current.push(copy)
-        // simple RMS for mic meter
         let sum = 0
         for (let i = 0; i < input.length; i += 8) { const v = input[i]; sum += v * v }
         const rms = Math.sqrt(sum / Math.max(1, Math.floor(input.length / 8)))
         setMicLevel(Math.min(1, rms * 8))
-        // Stream 16k PCM to Quran Lab engine when active.
         const take = quranLabTakeRef.current
         if (take) {
           try { take.pushPcm(downsampleTo16k(copy, pcmRateRef.current)) } catch {}
         }
       }
       source.connect(processor)
-      // ScriptProcessor needs destination connection in some browsers.
       const mute = ctx.createGain(); mute.gain.value = 0
       processor.connect(mute); mute.connect(ctx.destination)
-      // Resume if suspended (mobile gesture policy).
       void ctx.resume().catch(() => {})
-    } catch (e) {
-      console.warn('[ReciteCheck] PCM capture unavailable', e)
-    }
+    } catch (e) { console.warn('[ReciteCheck] PCM capture unavailable', e) }
   }
 
   function mergedPcm(maxSeconds = 45): Float32Array | null {
@@ -215,15 +262,11 @@ export function ReciteCheck({
       if (next <= start) { offset = next; continue }
       const from = Math.max(0, start - offset)
       const to = Math.min(c.length, start + take - offset)
-      if (to > from) {
-        out.set(c.subarray(from, to), written)
-        written += to - from
-      }
+      if (to > from) { out.set(c.subarray(from, to), written); written += to - from }
       offset = next
       if (written >= take) break
     }
     if (written < 1600) return null
-    // downsample to 16k for whisper
     if (rate === 16000) return out
     const ratio = rate / 16000
     const outLen = Math.floor(out.length / ratio)
@@ -244,10 +287,7 @@ export function ReciteCheck({
     mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunksRef.current.push(e.data) }
     mr.onstop = () => {
       const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' })
-      if (blob.size > 0) {
-        setTakeBlob(blob)
-        setTakeUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob) })
-      }
+      if (blob.size > 0) { setTakeBlob(blob); setTakeUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob) }) }
       cleanupStream()
     }
     mrRef.current = mr
@@ -264,12 +304,8 @@ export function ReciteCheck({
       await new Promise<void>((resolve) => {
         mr.onstop = () => {
           const final = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' })
-          if (final.size > 0) {
-            setTakeBlob(final)
-            setTakeUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(final) })
-          }
-          cleanupStream()
-          resolve()
+          if (final.size > 0) { setTakeBlob(final); setTakeUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(final) }) }
+          cleanupStream(); resolve()
         }
         try { mr.stop() } catch { resolve() }
       })
@@ -296,33 +332,23 @@ export function ReciteCheck({
       form.append('surahId', String(surahId))
       form.append('ayahNumber', String(ayahNumber))
       const res = await fetch('/api/recite/verify', { method: 'POST', body: form, credentials: 'same-origin' })
-      if (!res.ok) {
-        if ([401,402,403,503].includes(res.status)) setServerAsr(false)
-        return false
-      }
+      if (!res.ok) { if ([401, 402, 403, 503].includes(res.status)) setServerAsr(false); return false }
       const json = await res.json()
       if (!json?.ok || !json?.data?.words) return false
-      if (typeof json.data.transcript === 'string' && json.data.transcript) setFinalTranscript(json.data.transcript)
       applyScore(json.data as ReciteScore)
       return true
     } catch { return false }
   }
 
-  /** Start memorization-first recitation: verse hidden, live transcript shown. */
   async function verify() {
     if (phase !== 'idle' && phase !== 'done') return
-    setResult(null)
-    setSpeechText('')
-    setLocalText('')
-    setFinalTranscript('')
-    setRevealed(false)
-    setStatusNote('')
-    pcmChunksRef.current = []
-    lastLocalTextRef.current = ''
+    setResult(null); setSpeechText(''); setLocalText(''); setRevealed(false); setStatusNote('')
+    setCursor(-1); cursorRef.current = -1; setHeardPreview(''); setSignalConfidence(null)
+    pcmChunksRef.current = []; lastLocalTextRef.current = ''
     quranLabWantedRef.current = false
     const oldTake = quranLabTakeRef.current; quranLabTakeRef.current = null
     if (oldTake) void oldTake.cancel()
-    quranLabTextRef.current = ''
+    quranLabTextRef.current = ''; quranLabTokensRef.current = []
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setPhase('idle')
       toast.error('Recording is not supported here. Use Chrome/Edge over HTTPS with a microphone.')
@@ -332,15 +358,15 @@ export function ReciteCheck({
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true })
       startPcmCapture(streamRef.current)
-      // Quran Lab (Quran-specific, best when configured) — starts async and
-      // receives buffered PCM once ready.
       if (quranLabConfigured()) void startQuranLabEngine()
       if (supported) {
-        // No expectedWords here — the verse is hidden, so dictation is honest.
-        const session = startSpeechSession((t) => setSpeechText(t), (m, fatal) => {
-          if (fatal) toast.error(m)
-          else { console.warn('[ReciteCheck] speech:', m); setStatusNote(m) }
-        })
+        const session = startSpeechSession((t) => {
+          setSpeechText(t)
+          // Fallback cursor from transcript alignment (position only).
+          const a = alignWordSequence(canonicalRef.current, t)
+          if (a.cursor >= 0) advanceCursor(a.cursor)
+          if (t.trim()) setHeardPreview(t.trim().split(/\s+/).slice(-6).join(' '))
+        }, (m, fatal) => { if (fatal) toast.error(m); else { console.warn('[ReciteCheck] speech:', m); setStatusNote(m) } })
         speechRef.current = session
         try { await session.start() } catch (e) { console.warn('[ReciteCheck] speech start failed', e) }
       }
@@ -349,8 +375,7 @@ export function ReciteCheck({
       if (serverAsr && surahId && ayahNumber) startServerMidChecks()
       if (!quranLabConfigured()) setStatusNote('')
     } catch {
-      cleanupStream()
-      setPhase('idle')
+      cleanupStream(); setPhase('idle')
       toast.error('Microphone permission is needed to recite. Please allow the mic and try again.')
     }
   }
@@ -358,25 +383,50 @@ export function ReciteCheck({
   async function startQuranLabEngine() {
     if (!quranLabConfigured()) return
     quranLabWantedRef.current = true
-    quranLabTextRef.current = ''
+    quranLabTextRef.current = ''; quranLabTokensRef.current = []
     try {
       setStatusNote('Loading Quran recitation checker…')
-      const take = await startQuranLabTake((text) => {
-        quranLabTextRef.current = text
-        setLocalText(text)
+      // Ensure reference units are ready for live follow-along.
+      if (!refUnitsRef.current && surahId && ayat?.length) {
+        try {
+          const refs: QuranLabReferenceUnits[] = []
+          for (const a of ayat) { const r = await getQuranLabReferenceUnits(surahId, a.number); if (r) refs.push(r) }
+          if (refs.length) {
+            const units: number[] = []; const wordsPerUnit: number[] = []; let wordOffset = 0
+            refs.forEach((r) => { r.units.forEach((u, i) => { units.push(u); wordsPerUnit.push((r.words[i] ?? 0) + wordOffset) }); wordOffset += typeof r.wordCount === 'number' ? r.wordCount : (Math.max(-1, ...r.words) + 1) })
+            const ru = { units, wordsPerUnit, wordCount: wordOffset }
+            refUnitsRef.current = ru; setRefUnits(ru)
+          }
+        } catch {}
+      }
+      const take = await startQuranLabTake((chunk) => {
+        if (chunk.text) { quranLabTextRef.current = chunk.text; setLocalText(chunk.text) }
+        // Position follow-along from decoded token ids (no judgement).
+        const ids = chunk.tokenIds
+        if (ids.length) {
+          quranLabTokensRef.current = ids
+          const ru = refUnitsRef.current
+          if (ru?.units?.length) {
+            const pos = alignTokenCursor(ids, ru.units, ru.wordsPerUnit)
+            if (pos.cursorWord >= 0) advanceCursor(pos.cursorWord)
+          }
+        }
+        const confs = (chunk.decoded?.tokens || []).map((t: any) => Number(t?.confidence)).filter((n: number) => Number.isFinite(n) && n > 0)
+        if (confs.length) setSignalConfidence(confs.reduce((a, b) => a + b, 0) / confs.length)
+        // Secondary "heard" preview from decoded words only when word boundaries exist.
+        const wordsDecoded = chunk.decoded?.words
+        if (Array.isArray(wordsDecoded) && wordsDecoded.length) {
+          const preview = wordsDecoded.map((w: any) => String(w?.text || '')).filter(Boolean).slice(-6).join(' ')
+          if (preview) setHeardPreview(preview)
+        }
       })
-      // If verification was cancelled before model loaded, discard.
       if (!quranLabWantedRef.current) { await take.cancel(); return }
       quranLabTakeRef.current = take
-      // Flush buffered PCM so early recitation isn't lost.
       const rate = pcmRateRef.current || 16000
-      for (const chunk of pcmChunksRef.current) {
-        try { take.pushPcm(downsampleTo16k(chunk, rate)) } catch {}
-      }
+      for (const chunk of pcmChunksRef.current) { try { take.pushPcm(downsampleTo16k(chunk, rate)) } catch {} }
       setStatusNote('')
     } catch (e) {
       console.warn('[ReciteCheck] Quran Lab engine unavailable', e)
-      // Fall back silently to local/Web Speech engines.
     }
   }
 
@@ -385,10 +435,9 @@ export function ReciteCheck({
     lastLocalTextRef.current = ''
     const runCheck = async () => {
       if (localCheckingRef.current || finalizingRef.current) return
-      // Skip local-whisper polling when Quran Lab is actively producing text.
-      if (quranLabTakeRef.current && quranLabTextRef.current.trim()) return
+      if (quranLabTakeRef.current && quranLabTokensRef.current.length > 0) return
       const pcm = mergedPcm(30)
-      if (!pcm || pcm.length < 16000 * 2) return // need at least ~2s of audio
+      if (!pcm || pcm.length < 16000 * 2) return
       localCheckingRef.current = true
       try {
         setStatusNote('Checking your recitation…')
@@ -396,20 +445,18 @@ export function ReciteCheck({
         if (transcript) {
           lastLocalTextRef.current = transcript
           setLocalText(transcript)
+          const a = alignWordSequence(canonicalRef.current, transcript)
+          if (a.cursor >= 0) advanceCursor(a.cursor)
+          setHeardPreview(transcript.split(/\s+/).slice(-6).join(' '))
           setStatusNote('')
         }
-      } catch (e) {
-        console.warn('[ReciteCheck] local ASR check failed', e)
-      } finally {
-        localCheckingRef.current = false
-      }
+      } catch (e) { console.warn('[ReciteCheck] local ASR check failed', e) }
+      finally { localCheckingRef.current = false }
     }
-    void ensureLocalAsr()
-      .then(() => { void runCheck() })
-      .catch((e) => {
-        console.warn('[ReciteCheck] local ASR load failed', e)
-        setStatusNote('Local checker could not load. Browser speech will still be used if available.')
-      })
+    void ensureLocalAsr().then(() => { void runCheck() }).catch((e) => {
+      console.warn('[ReciteCheck] local ASR load failed', e)
+      setStatusNote('Local checker could not load. Browser speech will still be used if available.')
+    })
     localCheckRef.current = window.setInterval(() => { void runCheck() }, 5000)
   }
 
@@ -428,13 +475,14 @@ export function ReciteCheck({
         form.append('surahId', String(surahId))
         form.append('ayahNumber', String(ayahNumber))
         const res = await fetch('/api/recite/verify', { method: 'POST', body: form, credentials: 'same-origin' })
-        if (!res.ok) {
-          if ([401,402,403,503].includes(res.status)) { setServerAsr(false); clearMidCheck() }
-          return
-        }
+        if (!res.ok) { if ([401, 402, 403, 503].includes(res.status)) { setServerAsr(false); clearMidCheck() } return }
         const json = await res.json()
-        if (typeof json?.data?.transcript === 'string' && json.data.transcript) setLocalText(json.data.transcript)
-      } catch { /* next tick will retry */ }
+        if (typeof json?.data?.transcript === 'string' && json.data.transcript) {
+          setLocalText(json.data.transcript)
+          const a = alignWordSequence(canonicalRef.current, json.data.transcript)
+          if (a.cursor >= 0) advanceCursor(a.cursor)
+        }
+      } catch { /* next tick */ }
       finally { midCheckingRef.current = false }
     }, 6000)
   }
@@ -448,31 +496,36 @@ export function ReciteCheck({
     const pcm = mergedPcm(60)
     const blob = await stopRecorder()
 
-    // 1) Quran Lab (Quran-specific recogniser) — best signal when configured.
-    let quranLabTranscript = quranLabTextRef.current.trim()
+    // 1) Quran Lab (Quran-specific) — full take + calibrated engine.
+    let qlFinish: { text: string; heads: Record<string, CtcHead> | null } | null = null
     const qlTake = quranLabTakeRef.current
     quranLabTakeRef.current = null
     quranLabWantedRef.current = false
     if (qlTake) {
       try {
-        const t = (await qlTake.finish()).trim()
-        if (t) quranLabTranscript = t
-      } catch (e) {
-        console.warn('[ReciteCheck] Quran Lab finish failed', e)
-      }
+        const fin = await qlTake.finish()
+        qlFinish = { text: fin.text, heads: fin.heads as Record<string, CtcHead> | null }
+        if (fin.text) setLocalText(fin.text)
+        // Report recited range (analytics / SDK accounting) regardless of outcome.
+        if (surahId && ayat?.length) {
+          const from = Math.min(...ayat.map((a) => a.number))
+          const to = Math.max(...ayat.map((a) => a.number))
+          qlTake.reportRecited(surahId, from, to)
+        }
+      } catch (e) { console.warn('[ReciteCheck] Quran Lab finish failed', e) }
     }
-    if (quranLabTranscript) setLocalText(quranLabTranscript)
 
-    // 2) Server ASR (optional) — only used when Quran Lab didn't produce a result.
-    if (!quranLabTranscript && await tryServerAsr(blob)) { finalizingRef.current = false; setStatusNote(''); return }
+    // 2) Optional server ASR (when Quran Lab didn't produce a usable result).
+    const hasQuranLabHeads = !!(qlFinish?.heads && qlFinish.heads['log_probs'] && qlFinish.heads['inter1_log_probs'])
+    if (!hasQuranLabHeads && !qlFinish?.text && await tryServerAsr(blob)) { finalizingRef.current = false; setStatusNote(''); return }
 
-    // 3) Browser Web Speech transcript (live dictation).
+    // 3) Browser Web Speech.
     const speechTranscript = (await session?.stop() || '').trim()
     if (speechTranscript) setSpeechText(speechTranscript)
 
-    // 4) Local Qur'an-tuned Whisper on raw PCM (offline fallback).
+    // 4) Local Qur'an Whisper fallback.
     let localTranscript = lastLocalTextRef.current.trim()
-    if (!quranLabTranscript && pcm && pcm.length >= 16000) {
+    if (!hasQuranLabHeads && pcm && pcm.length >= 16000) {
       try {
         localTranscript = (await transcribePCM(pcm, 'ar')).trim() || localTranscript
         if (localTranscript) setLocalText(localTranscript)
@@ -484,63 +537,122 @@ export function ReciteCheck({
       }
     }
 
-    // Pick the transcript that best matches the expected ayah.
-    // Prefer Quran Lab (Quran-specific) on tie.
-    const candidates = [quranLabTranscript, localTranscript, speechTranscript].filter((t) => t && normalizeForRecitation(t).length > 0)
+    // Choose best fallback transcript for non-engine scoring / heard preview.
+    const candidates = [qlFinish?.text || '', localTranscript, speechTranscript].filter((t) => t && normalizeForRecitation(t).length > 0)
     let chosen = ''
     if (candidates.length === 1) chosen = candidates[0]
     else if (candidates.length > 1) {
       chosen = candidates.sort((a, b) => {
-        const sa = scoreRecitation(wordsRef.current, a, 'speech')
-        const sb = scoreRecitation(wordsRef.current, b, 'speech')
+        const sa = scoreRecitation(canonicalRef.current, a, 'speech')
+        const sb = scoreRecitation(canonicalRef.current, b, 'speech')
         return (sb.score - sa.score) || (sa.mistakes - sb.mistakes)
       })[0]
-      const best = scoreRecitation(wordsRef.current, chosen, 'speech')
-      const qlScore = quranLabTranscript ? scoreRecitation(wordsRef.current, quranLabTranscript, 'speech') : null
-      if (qlScore && qlScore.score === best.score && qlScore.mistakes === best.mistakes) chosen = quranLabTranscript
+      const best = scoreRecitation(canonicalRef.current, chosen, 'speech')
+      const qlScore = qlFinish?.text ? scoreRecitation(canonicalRef.current, qlFinish.text, 'speech') : null
+      if (qlScore && qlScore.score === best.score && qlScore.mistakes === best.mistakes) chosen = qlFinish?.text || chosen
+    }
+    if (chosen) setHeardPreview(chosen.split(/\s+/).slice(-8).join(' '))
+
+    // Preferred scoring: Quran Lab calibrated engine (documented, vector-checked).
+    let scored: ReciteScore | null = null
+    const cal = getQuranLabCalibration()
+    const ru = refUnitsRef.current || refUnits
+    if (hasQuranLabHeads && cal && ru?.units?.length) {
+      try {
+        const analysis = analyzeTake({
+          heads: qlFinish!.heads!,
+          calibration: cal.calibration,
+          context: cal.context,
+          units: ru.units,
+          wordCount: ru.wordCount || canonicalRef.current.length,
+          preset: 'strict',
+          // Unvalidated checks are shown with an explicit "not validated" label.
+          optIn: ['unvalidated', 'experimental'],
+        })
+        const flaggedWords = new Set<number>()
+        for (const f of analysis.flags) flaggedWords.add(f.word)
+        // Position cursor from token alignment is our "reached" signal.
+        const reached = Math.max(cursorRef.current, alignWordSequence(canonicalRef.current, chosen || speechTranscript || localTranscript).cursor)
+        const wordsResult = canonicalRef.current.map((word, idx) => {
+          if (flaggedWords.has(idx)) return { word, verdict: 'wrong' as const, heard: undefined }
+          if (idx <= reached) return { word, verdict: 'correct' as const, heard: undefined }
+          return { word, verdict: 'skipped' as const, heard: undefined }
+        })
+        // If engine found nothing flagged but we have no meaningful audio evidence, fall through.
+        const anyHeard = (quranLabTokensRef.current.length > 0) || normalizeForRecitation(chosen || speechTranscript || localTranscript).length > 0
+        if (anyHeard) {
+          const correct = wordsResult.filter((w) => w.verdict === 'correct').length
+          const wrongCount = wordsResult.filter((w) => w.verdict === 'wrong').length
+          const skippedCount = wordsResult.filter((w) => w.verdict === 'skipped').length
+          scored = {
+            words: wordsResult,
+            score: wordsResult.length ? correct / wordsResult.length : 1,
+            mistakes: wrongCount + skippedCount,
+            wrongCount,
+            skippedCount,
+            extraHeardCount: 0,
+            passed: anyHeard && wrongCount === 0 && skippedCount === 0,
+            transcript: chosen || '[Quran Lab calibrated check]',
+            mode: 'speech',
+          }
+        }
+      } catch (e) {
+        console.warn('[ReciteCheck] calibrated engine scoring failed, using fallback', e)
+      }
     }
 
-    setFinalTranscript(chosen)
+    // Fallback scoring: Qareen word alignment over the best available transcript.
+    if (!scored) {
+      scored = scoreRecitation(canonicalRef.current, chosen, 'speech')
+      // If Quran Lab gave us token evidence but no transcript text, don't fail silently as "empty".
+      if (!normalizeForRecitation(chosen).length && quranLabTokensRef.current.length > 0) {
+        const reached = cursorRef.current
+        const wordsResult = canonicalRef.current.map((word, idx) => ({ word, verdict: (idx <= reached ? 'correct' : 'skipped') as 'correct' | 'skipped' }))
+        const correct = wordsResult.filter((w) => w.verdict === 'correct').length
+        const skippedCount = wordsResult.filter((w) => w.verdict === 'skipped').length
+        scored = { words: wordsResult, score: wordsResult.length ? correct / wordsResult.length : 1, mistakes: skippedCount, wrongCount: 0, skippedCount, extraHeardCount: 0, passed: skippedCount === 0 && wordsResult.length > 0, transcript: '[Quran Lab audio detected]', mode: 'speech' }
+      }
+    }
+
+    // Keep cursor at end when fully passed (nice visual).
+    if (scored.passed) advanceCursor(canonicalRef.current.length - 1)
+
     setStatusNote('')
     finalizingRef.current = false
-    applyScore(scoreRecitation(wordsRef.current, chosen, 'speech'))
+    applyScore(scored)
   }
 
   function reset() {
     quranLabWantedRef.current = false
     const take = quranLabTakeRef.current; quranLabTakeRef.current = null
     if (take) void take.cancel()
-    quranLabTextRef.current = ''
+    quranLabTextRef.current = ''; quranLabTokensRef.current = []
     setResult(null); setTakeUrl(null); setTakeBlob(null)
-    setSpeechText(''); setLocalText(''); setFinalTranscript(''); setRevealed(false)
-    setStatusNote(''); setMicLevel(0)
+    setSpeechText(''); setLocalText(''); setHeardPreview(''); setRevealed(false)
+    setStatusNote(''); setMicLevel(0); setCursor(-1); cursorRef.current = -1; setSignalConfidence(null)
     pcmChunksRef.current = []; lastLocalTextRef.current = ''
     setPhase('idle')
   }
 
   const timer = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
-  const arabicWordCount = (s: string) => (normalizeForRecitation(s).match(/\S+/g) || []).length
-  const displaySpeech = formatArabicTranscript(speechText, wordsRef.current)
-  const displayLocal = formatArabicTranscript(localText, wordsRef.current)
-  const displayFinal = formatArabicTranscript(finalTranscript, wordsRef.current)
-  const liveText = revealed
-    ? (displayFinal || displayLocal || displaySpeech)
-    : (arabicWordCount(displayLocal) >= arabicWordCount(displaySpeech) ? (displayLocal || displaySpeech) : (displaySpeech || displayLocal))
+  const active = phase === 'recording-verify'
+  const progressCount = Math.max(0, cursor + 1)
+  const total = canonicalWords.length
 
   return (
     <div className="rounded-xl border bg-muted/30 p-3 space-y-3" data-testid="recite-check">
-      {/* LIVE TRANSCRIPT OF WHAT THE USER IS SAYING (before reveal verse is hidden) */}
+      {/* LIVE FOLLOW-ALONG (canonical Quran words only) */}
       <div className="rounded-xl border bg-background/60 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {revealed ? 'What you recited' : 'Live transcript · recite from memory'}
+            {revealed ? 'What was checked' : 'Following the ayah · recite from memory'}
           </span>
           <div className="flex items-center gap-1.5">
-            {phase === 'recording-verify' && <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">● Listening live</Badge>}
-            {phase === 'recording-verify' && quranLabConfigured() && (quranLabStatus === 'loading' || quranLabStatus === 'idle') && <Badge variant="outline" className="text-[10px]">Loading Quran checker…</Badge>}
+            {active && <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">● Listening live</Badge>}
+            {active && quranLabConfigured() && (quranLabStatus === 'loading' || quranLabStatus === 'idle') && <Badge variant="outline" className="text-[10px]">Loading Quran checker…</Badge>}
             {quranLabConfigured() && quranLabStatus === 'ready' && <Badge variant="outline" className="text-[10px] text-primary border-primary/30">Quran checker ready</Badge>}
-            {phase === 'recording-verify' && (!quranLabConfigured() || quranLabStatus === 'error' || quranLabStatus === 'unavailable') && localAsrStatus === 'loading' && <Badge variant="outline" className="text-[10px]">Loading local checker…</Badge>}
-            {phase === 'recording-verify' && (!quranLabConfigured() || quranLabStatus === 'error' || quranLabStatus === 'unavailable') && localAsrStatus === 'ready' && <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">Local checker ready</Badge>}
+            {active && (!quranLabConfigured() || quranLabStatus === 'error' || quranLabStatus === 'unavailable') && localAsrStatus === 'loading' && <Badge variant="outline" className="text-[10px]">Loading local checker…</Badge>}
+            {active && (!quranLabConfigured() || quranLabStatus === 'error' || quranLabStatus === 'unavailable') && localAsrStatus === 'ready' && <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">Local checker ready</Badge>}
             {result && (
               <Badge variant="outline" className={cn('text-[11px]', result.passed ? 'border-primary/60 text-primary bg-primary/10' : 'border-destructive/60 text-destructive bg-destructive/10')}>
                 {result.passed ? '✅ Tally — every word correct' : `⚠️ Not tally · ${result.mistakes} flagged`}
@@ -548,12 +660,49 @@ export function ReciteCheck({
             )}
           </div>
         </div>
-        <div dir="rtl" lang="ar" className="quran-text font-scheherazade text-xl sm:text-2xl leading-loose min-h-[3rem] rounded-md bg-muted/20 p-2 [unicode-bidi:embed]">
-          {liveText
-            ? <span className="whitespace-pre-wrap">{liveText}</span>
-            : <span className="text-xs text-muted-foreground not-quran-font" dir="ltr">What you say will appear here live in Arabic…</span>}
+
+        {/* Canonical word follow-along (no ASR-generated Quran text). */}
+        <div dir="rtl" lang="ar" className="min-h-[3.25rem] rounded-md bg-muted/20 p-3">
+          <div className="flex flex-wrap gap-x-2 gap-y-2 leading-loose justify-start" aria-label="Ayah words">
+            {canonicalWords.map((w, i) => {
+              const isCurrent = i === cursor
+              const isPast = i <= cursor
+              const visible = showFullAyah || isPast || revealed
+              return (
+                <span
+                  key={`${i}-${w}`}
+                  className={cn(
+                    'quran-text font-scheherazade text-xl sm:text-2xl rounded-md px-1.5 py-0.5 transition-all duration-150 [unicode-bidi:isolate]',
+                    visible ? 'opacity-100' : 'opacity-0 select-none',
+                    !revealed && isCurrent && 'bg-primary/15 text-primary ring-1 ring-primary/30',
+                    !revealed && isPast && !isCurrent && 'text-foreground/90',
+                    !revealed && !isPast && showFullAyah && 'text-muted-foreground/50',
+                    revealed && result?.words[i]?.verdict === 'correct' && 'bg-primary/15 text-primary',
+                    revealed && result?.words[i]?.verdict === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy',
+                    revealed && result?.words[i]?.verdict === 'skipped' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                  )}
+                >
+                  {visible ? w : 'ـ'}
+                </span>
+              )
+            })}
+          </div>
+          {!revealed && !showFullAyah && cursor < 0 && (
+            <p className="text-xs text-muted-foreground mt-2" dir="ltr">The ayah is hidden for memorisation. Your place will appear here as you recite.</p>
+          )}
         </div>
-        {phase === 'recording-verify' && (
+
+        <div className="flex items-center justify-between gap-2 flex-wrap" dir="ltr">
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+              <input type="checkbox" checked={showFullAyah} onChange={(e) => setShowFullAyah(e.target.checked)} className="accent-primary" />
+              Show full ayah to follow along
+            </label>
+          </div>
+          <span className="text-[11px] text-muted-foreground">{Math.min(progressCount, total)}/{total} words reached</span>
+        </div>
+
+        {active && (
           <div className="space-y-1.5" dir="ltr">
             <div className="flex items-center gap-2">
               <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
@@ -561,68 +710,43 @@ export function ReciteCheck({
               </div>
               <span className="text-[10px] text-muted-foreground w-14 shrink-0">{micLevel > 0.02 ? 'Mic heard' : 'Mic…'}</span>
             </div>
-            {!liveText && (
-              <p className="text-[11px] text-muted-foreground">
-                {localAsrStatus === 'loading'
-                  ? 'Loading local Qur’an speech checker (first time only, then cached)… keep reciting, your words will appear here.'
-                  : localAsrStatus === 'error'
-                    ? 'Local checker unavailable — using browser speech. Keep reciting clearly near the mic.'
-                    : 'Recite from memory now. Your Arabic words will appear here live as you speak.'}
-              </p>
-            )}
             {statusNote && <p className="text-[11px] text-muted-foreground">{statusNote}</p>}
-            {!quranLabConfigured() && phase === 'recording-verify' && (
-              <p className="text-[11px] text-amber-700/90">Quran Lab key is not active on this deployment, so browser/local fallback is being used. Add NEXT_PUBLIC_QURANLAB_KEY in Vercel and redeploy to enable Quran-specific checking.</p>
+            {!quranLabConfigured() && (
+              <p className="text-[11px] text-amber-700/90">Quran Lab key is not active on this deployment, so browser/local fallback is being used. Add NEXT_PUBLIC_QURANLAB_KEY in Vercel and redeploy for Quran-specific checking.</p>
+            )}
+            {heardPreview && (
+              <p className="text-[11px] text-muted-foreground">Heard (preview): <span dir="rtl" lang="ar" className="font-scheherazade text-base">{heardPreview}</span></p>
+            )}
+            {active && signalConfidence != null && (
+              <p className="text-[10px] text-muted-foreground">Quran Lab signal: {Math.round(signalConfidence * 100)}%</p>
             )}
           </div>
         )}
       </div>
 
-      {/* REAL AYAH REVEALED ONLY AFTER STOP, WITH WORD-BY-WORD COMPARISON */}
-      {revealed && (
-        <div className="rounded-xl border bg-background/60 p-3 space-y-2">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Actual ayah · comparison</div>
-          <div dir="rtl" className="flex flex-wrap gap-1.5 leading-loose">
-            {result?.words.map((w, i) => (
-              <span
-                key={i}
-                title={w.verdict === 'wrong' ? `You said: ${w.heard ?? 'different word'}` : w.verdict === 'correct' ? `Heard: ${w.heard ?? w.word}` : 'Not heard'}
-                className={cn(
-                  'quran-text font-scheherazade text-xl sm:text-2xl rounded-md px-1',
-                  w.verdict === 'correct' && 'bg-primary/15 text-primary',
-                  w.verdict === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy',
-                  w.verdict === 'skipped' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-                )}
-              >
-                {w.word}
-              </span>
-            )) ?? words.map((w, i) => <span key={i} className="quran-text font-scheherazade text-xl sm:text-2xl px-1">{w}</span>)}
+      {/* REVEALED COMPARISON */}
+      {revealed && result && (
+        <div className="rounded-xl border bg-background/60 p-3 space-y-2" dir="ltr">
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Result · actual ayah comparison</div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+            <span><span className="text-primary">● correct</span> · <span className="text-destructive">〰 flagged</span> · <span className="text-amber-600">● not reached</span></span>
+            {result.wrongCount > 0 && <span className="text-destructive">{result.wrongCount} flagged</span>}
+            {result.skippedCount > 0 && <span className="text-amber-600">{result.skippedCount} not reached</span>}
+            <span className="ml-auto">{Math.round(result.score * 100)}% words correct</span>
           </div>
-          {result && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-              <span><span className="text-primary">● correct</span> · <span className="text-destructive">〰 wrong</span> · <span className="text-amber-600">● not heard</span></span>
-              {result.wrongCount > 0 && <span className="text-destructive">{result.wrongCount} misread</span>}
-              {result.skippedCount > 0 && <span className="text-amber-600">{result.skippedCount} skipped</span>}
-              <span className="ml-auto">{Math.round(result.score * 100)}% words correct</span>
-            </div>
-          )}
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" onClick={onPlayReference}>▶ Play the reciter</Button>
         {(phase === 'idle' || phase === 'done') && (
-          <Button size="sm" onClick={verify}>
-            {attempts > 0 ? '🎙 Recite again from memory' : '🎙 Recite from memory & check'}
-          </Button>
+          <Button size="sm" onClick={verify}>{attempts > 0 ? '🎙 Recite again from memory' : '🎙 Recite from memory & check'}</Button>
         )}
         {phase === 'recording-verify' && (
           <Button size="sm" variant="destructive" onClick={stopAndScore}>■ Stop ({timer}) &amp; reveal ayah</Button>
         )}
-        {phase === 'scoring' && <span className="text-xs text-muted-foreground">Comparing with the ayah…</span>}
-        {phase === 'done' && (
-          <Button size="sm" variant="ghost" onClick={reset}>Reset</Button>
-        )}
+        {phase === 'scoring' && <span className="text-xs text-muted-foreground">Checking your recitation…</span>}
+        {phase === 'done' && <Button size="sm" variant="ghost" onClick={reset}>Reset</Button>}
         <span className="text-[11px] text-muted-foreground ml-auto">{label}</span>
       </div>
 
@@ -636,7 +760,7 @@ export function ReciteCheck({
       {required && !result?.passed && (
         <p className="text-[11px] text-muted-foreground">A complete tally is needed to continue — retry as many times as you like.</p>
       )}
-      <p className="text-[10px] text-muted-foreground">Quran text reference: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim). Automatic checking assists memorisation; a qualified teacher confirms tajweed.</p>
+      <p className="text-[10px] text-muted-foreground">Quran text reference: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim). Automatic checking uses Quran Lab signals when available and assists memorisation; some automatic checks are not validated yet. A qualified teacher confirms tajweed.</p>
     </div>
   )
 }

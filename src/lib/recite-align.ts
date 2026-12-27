@@ -1,0 +1,138 @@
+import { normalizeForRecitation, wordSimilarity } from "./recite-check"
+
+export type AlignVerdict = "correct" | "wrong" | "skipped"
+
+export interface AlignedWord<T = string> {
+  word: T
+  verdict: AlignVerdict
+  heard?: string
+  expectedNorm: string
+}
+
+/**
+ * Align heard words to expected words (Needleman-Wunsch). Returns per-expected
+ * verdicts and the index of the last expected word that was actually matched
+ * (correct or wrong) — useful as a monotonic "cursor" for follow-along.
+ */
+export function alignWordSequence(
+  expectedWords: string[],
+  spoken: string,
+): { words: Array<{ word: string; verdict: AlignVerdict; heard?: string }>; cursor: number; heardWords: string[] } {
+  const heard = normalizeForRecitation(spoken || "").split(/\s+/).filter(Boolean)
+  const expected = expectedWords.map((w) => normalizeForRecitation(w))
+  const n = expected.length
+  const m = heard.length
+
+  const sim = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
+  const dp = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
+  const matchScore = (i: number, j: number) => {
+    const s = sim[i][j]
+    const e = expected[i - 1]
+    const h = heard[j - 1]
+    const threshold = e.length >= 5 ? 0.72 : e.length >= 3 ? 0.75 : 1
+    const ok = e === h || s >= threshold
+    return ok ? 2 + s : -1.5 + s
+  }
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      sim[i][j] = wordSimilarity(expected[i - 1], heard[j - 1])
+      const match = matchScore(i, j)
+      dp[i][j] = Math.max(dp[i - 1][j - 1] + match, dp[i - 1][j] - 1, dp[i][j - 1] - 1)
+    }
+  }
+
+  const matchedHeard: (number | null)[] = new Array(n).fill(null)
+  const verdicts: AlignVerdict[] = new Array(n).fill("skipped")
+  let i = n
+  let j = m
+  while (i > 0 && j > 0) {
+    const match = matchScore(i, j)
+    const isDiag = dp[i][j] === dp[i - 1][j - 1] + match
+    const isUp = dp[i][j] === dp[i - 1][j] - 1
+    if (isDiag && (!isUp || match >= -1)) {
+      matchedHeard[i - 1] = j - 1
+      verdicts[i - 1] = match > 0 ? "correct" : "wrong"
+      i--; j--
+    } else if (isUp) i--
+    else j--
+  }
+
+  const words = expectedWords.map((word, idx) => ({
+    word,
+    verdict: verdicts[idx] ?? "skipped",
+    heard: matchedHeard[idx] != null ? heard[matchedHeard[idx]!] : undefined,
+  }))
+  let cursor = -1
+  for (let k = 0; k < words.length; k++) if (matchedHeard[k] != null) cursor = k
+  return { words, cursor, heardWords: heard }
+}
+
+/**
+ * Monotonic token-id alignment: map a stream of decoded CTC token ids to the
+ * expected unit sequence from `model.reference.units()`. Returns the index of the
+ * last expected WORD (0-based) that has been reached.
+ *
+ * This is POSITION TRACKING only (no correctness judgement). It tolerates
+ * missing/extra tokens and never moves backward.
+ */
+export function alignTokenCursor(
+  heardTokenIds: number[],
+  expectedUnits: number[],
+  expectedWordsPerUnit: number[],
+): { cursorWord: number; matchedUnits: number; confidence: number } {
+  if (!heardTokenIds.length || !expectedUnits.length) {
+    return { cursorWord: -1, matchedUnits: 0, confidence: 0 }
+  }
+  // Strip blanks/foreign, keep word bars as anchors.
+  const heard = heardTokenIds.filter((id) => id === 1 || (id >= 2 && id <= 36))
+  if (!heard.length) return { cursorWord: -1, matchedUnits: 0, confidence: 0 }
+
+  // Bounded DP around the expected sequence (keeps it cheap for live chunks).
+  const n = expectedUnits.length
+  const m = heard.length
+  // Use a simple monotonic pointer scan with local lookahead: good enough for CTC
+  // token streams and very cheap.
+  let ei = 0
+  let matched = 0
+  let lastMatchedExpected = -1
+  for (let hi = 0; hi < m && ei < n; hi++) {
+    const h = heard[hi]
+    // exact match at current position
+    if (expectedUnits[ei] === h) { matched++; lastMatchedExpected = ei; ei++; continue }
+    // small lookahead for insertions/deletions
+    let found = -1
+    const maxLook = Math.min(n - ei, 6)
+    for (let k = 1; k < maxLook; k++) {
+      if (expectedUnits[ei + k] === h) { found = ei + k; break }
+    }
+    if (found >= 0) {
+      // skip expected units (deletions/missed) up to found
+      matched++
+      lastMatchedExpected = found
+      ei = found + 1
+      continue
+    }
+    // else extra heard token: ignore
+  }
+
+  let cursorWord = -1
+  if (lastMatchedExpected >= 0) {
+    cursorWord = expectedWordsPerUnit[Math.min(lastMatchedExpected, expectedWordsPerUnit.length - 1)] ?? -1
+    // If we consumed a word bar, advance cursor to that word.
+    if (expectedUnits[lastMatchedExpected] === 1) {
+      cursorWord = Math.max(cursorWord, Math.min((expectedWordsPerUnit[lastMatchedExpected] ?? 0), Math.max(0, ...expectedWordsPerUnit)))
+    }
+  }
+  const confidence = m ? matched / Math.max(m, 1) : 0
+  return { cursorWord, matchedUnits: matched, confidence }
+}
+
+/** Build canonical word list from ayah uthmani texts. */
+export function canonicalWordsFromAyahs(ayat: Array<{ number: number; uthmani: string }>): Array<{ word: string; ayahNumber: number; wordIndex: number }> {
+  const out: Array<{ word: string; ayahNumber: number; wordIndex: number }> = []
+  for (const ayah of ayat) {
+    const words = ayah.uthmani.trim().split(/\s+/).filter(Boolean)
+    words.forEach((word, wordIndex) => out.push({ word, ayahNumber: ayah.number, wordIndex }))
+  }
+  return out
+}

@@ -1,107 +1,139 @@
 // Quran Lab TajweedFormer web SDK integration (browser-only).
 //
 // Uses Quran Lab's web SDK (script loader) to run Quran-specific recitation
-// recognition in the browser. The SDK returns decoded Quranic sounds/words,
-// timing and confidence while the learner recites. Correctness is decided by
-// Qareen's own comparison engine (this SDK does not judge recitation).
+// recognition in the browser. The SDK returns decoded Quranic token ids/timing,
+// whole-take CTC heads, and reference units for the ayah being recited.
+//
+// Correctness judgement is built on the documented calibrated engine
+// (src/lib/quranlab-engine.ts, per sdk.quranlab.ai/docs/engine) and never on a
+// diff of decoded text/tokens against the ayah. Decoded text is only a
+// secondary "what was heard" fallback.
 //
 // Web key is origin-locked (public by design). Configure via
 // NEXT_PUBLIC_QURANLAB_KEY. When absent or unavailable, callers fall back to
-// the existing local Whisper / Web Speech / server ASR engines.
+// local Whisper / Web Speech / server ASR engines.
 
 import { formatDecodedArabic } from "./arabic-transcript"
 
-export type QuranLabStatus = 'idle' | 'loading' | 'ready' | 'error' | 'unavailable'
+export type QuranLabStatus = "idle" | "loading" | "ready" | "error" | "unavailable"
 
-type ChunkHandler = (text: string, settledCount: number, isFinal: boolean) => void
+export type QuranLabDecodedToken = { id: number; name: string; firstMs: number; peakMs: number; lastMs: number; confidence: number }
+export type QuranLabDecodedWord = { index: number; text: string; tokens: QuranLabDecodedToken[]; [k: string]: unknown }
+export type QuranLabDecoded = { text?: string; tokens?: QuranLabDecodedToken[]; words?: QuranLabDecodedWord[]; settled?: number; isFinal?: boolean; [k: string]: unknown }
+
+export type QuranLabChunk = {
+  text: string
+  settledCount: number
+  isFinal: boolean
+  decoded: QuranLabDecoded | null
+  tokenIds: number[]
+}
+
+type ChunkHandler = (chunk: QuranLabChunk) => void
 
 type QuranLabGlobal = {
-  TajweedClient?: {
-    create(opts: { key: string }): Promise<QuranLabClient>
-  }
+  TajweedClient?: { create(opts: { key: string }): Promise<QuranLabClient> }
 }
 
 type QuranLabClient = {
   model(opts?: { version?: string }): Promise<QuranLabModel>
+  prefetch?(opts?: any): Promise<void>
   close?(): Promise<void>
 }
 
+export type QuranLabReferenceUnits = { units: number[]; words: number[]; wordCount?: number; [k: string]: unknown }
+
 type QuranLabModel = {
-  session(opts?: { sampleRate?: number; context?: string; endOnSilenceMs?: number; topK?: number; onChunk?: (chunk: any) => void; onEvent?: (ev: any) => void }): Promise<QuranLabSession>
-  listen?(opts?: any): Promise<QuranLabSession>
-  reference?: any
-  tokens?: any
+  session(opts?: { sampleRate?: number; context?: string; endOnSilenceMs?: number; topK?: number; heads?: string[]; onChunk?: (chunk: any) => void; onEvent?: (ev: any) => void }): Promise<QuranLabSession>
+  reference?: {
+    fetch?(): Promise<void>
+    units?(surah: number, ayah: number): QuranLabReferenceUnits | Promise<QuranLabReferenceUnits>
+  }
+  calibration?: unknown
+  tokens?: unknown
+  sampleClips?: unknown[]
   close?(): Promise<void>
+}
+
+export type QuranLabHead = { frames: number; classes: number; values: Float32Array | ArrayLike<number>; kind?: string; name?: string; frameMs?: number }
+
+type QuranLabHeads = {
+  get?(name: string): QuranLabHead | null
+  names?: string[]
 }
 
 type QuranLabSession = {
   chunks?: AsyncIterable<any>
-  events?: AsyncIterable<any>
   push(samples: Float32Array): void
-  finish(): Promise<any>
+  finish(): Promise<QuranLabHeads | any>
   cancel?(): Promise<void>
   reportRecited?(surah: number, from: number, to: number, report?: any): void
 }
 
-export type QuranLabTake = {
-  pushPcm(samples16k: Float32Array): void
-  finish(): Promise<string>
-  cancel(): Promise<void>
+export type QuranLabFinishResult = {
+  text: string
+  decoded: QuranLabDecoded | null
+  heads: Record<string, QuranLabHead> | null
+  raw: any
 }
 
-const LOADER_SRC = 'https://web.quranlab.ai/4/loader.js'
+export type QuranLabTake = {
+  pushPcm(samples16k: Float32Array): void
+  finish(): Promise<QuranLabFinishResult>
+  cancel(): Promise<void>
+  reportRecited(surah: number, from: number, to: number, report?: any): void
+}
 
-let status: QuranLabStatus = 'idle'
-let statusDetail = ''
-let loadPromise: Promise<void> | null = null
+const LOADER_SRC = "https://web.quranlab.ai/4/loader.js"
+
+let status: QuranLabStatus = "idle"
+let statusDetail = ""
+let loadPromise: Promise<QuranLabModel> | null = null
 let client: QuranLabClient | null = null
 let model: QuranLabModel | null = null
 const listeners = new Set<(s: QuranLabStatus, detail?: string) => void>()
+const referenceFetched = new Set<number>()
 
-function emit(s: QuranLabStatus, detail = '') {
+function emit(s: QuranLabStatus, detail = "") {
   status = s
   statusDetail = detail
   listeners.forEach((fn) => fn(s, detail))
 }
 
-export function getQuranLabStatus() {
-  return { status, detail: statusDetail }
-}
-
+export function getQuranLabStatus() { return { status, detail: statusDetail } }
 export function onQuranLabStatus(fn: (s: QuranLabStatus, detail?: string) => void) {
   listeners.add(fn)
   return () => { listeners.delete(fn) }
 }
-
 export function quranLabConfigured(): boolean {
   return !!process.env.NEXT_PUBLIC_QURANLAB_KEY
 }
 
 function getGlobal(): QuranLabGlobal | null {
-  if (typeof window === 'undefined') return null
+  if (typeof window === "undefined") return null
   const w = window as any
   return (w.QuranLab || w.quranlab || null) as QuranLabGlobal | null
 }
 
 function loadScript(): Promise<void> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('No window'))
+  if (typeof window === "undefined") return Promise.reject(new Error("No window"))
   if (getGlobal()?.TajweedClient) return Promise.resolve()
   const existing = document.querySelector(`script[data-quranlab-loader="1"]`) as HTMLScriptElement | null
   if (existing) {
     return new Promise((resolve, reject) => {
       if (getGlobal()?.TajweedClient) return resolve()
-      existing.addEventListener('load', () => resolve(), { once: true })
-      existing.addEventListener('error', () => reject(new Error('Failed to load Quran Lab SDK')), { once: true })
+      existing.addEventListener("load", () => resolve(), { once: true })
+      existing.addEventListener("error", () => reject(new Error("Failed to load Quran Lab SDK")), { once: true })
     })
   }
   return new Promise((resolve, reject) => {
-    const s = document.createElement('script')
+    const s = document.createElement("script")
     s.src = LOADER_SRC
     s.async = true
-    s.crossOrigin = 'anonymous'
-    s.dataset.quranlabLoader = '1'
+    s.crossOrigin = "anonymous"
+    s.dataset.quranlabLoader = "1"
     s.onload = () => resolve()
-    s.onerror = () => reject(new Error('Failed to load Quran Lab SDK'))
+    s.onerror = () => reject(new Error("Failed to load Quran Lab SDK"))
     document.head.appendChild(s)
   })
 }
@@ -109,49 +141,89 @@ function loadScript(): Promise<void> {
 export async function ensureQuranLab(): Promise<QuranLabModel> {
   const key = process.env.NEXT_PUBLIC_QURANLAB_KEY
   if (!key) {
-    emit('unavailable', 'No Quran Lab key configured')
-    throw new Error('Quran Lab key not configured')
+    emit("unavailable", "No Quran Lab key configured")
+    throw new Error("Quran Lab key not configured")
   }
-  if (model && status === 'ready') return model
-  if (loadPromise) {
-    await loadPromise
-    if (model) return model
-  }
+  if (model && status === "ready") return model
+  if (loadPromise) return loadPromise
   loadPromise = (async () => {
     try {
-      emit('loading', 'Loading Quran recitation engine…')
+      emit("loading", "Loading Quran recitation engine…")
       await loadScript()
       const g = getGlobal()
-      if (!g?.TajweedClient?.create) throw new Error('Quran Lab SDK unavailable on this page')
-      emit('loading', 'Preparing Quran recitation model (first use may download ~55MB)…')
+      if (!g?.TajweedClient?.create) throw new Error("Quran Lab SDK unavailable on this page")
+      emit("loading", "Preparing Quran recitation model (first use may download ~55MB)…")
       client = await g.TajweedClient.create({ key })
+      // Prefetch is optional but warms the model cache; ignore failures.
+      try { await client.prefetch?.() } catch {}
       model = await client.model()
-      emit('ready', 'Quran recitation engine ready')
+      emit("ready", "Quran recitation engine ready")
+      return model
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Quran Lab unavailable'
-      emit('error', msg)
+      const msg = e instanceof Error ? e.message : "Quran Lab unavailable"
+      emit("error", msg)
       loadPromise = null
+      model = null
       throw e
     }
   })()
-  await loadPromise
-  if (!model) throw new Error('Quran Lab model not ready')
-  return model
+  return loadPromise
 }
 
-function textFromChunk(chunk: any): { text: string; settledCount: number; isFinal: boolean } {
-  const d = chunk?.decoded || chunk
-  // decoded.text is space-separated CTC token names ("ب i س م i | …");
-  // reconstruct joined Arabic words for display and word-by-word comparison.
-  const text = formatDecodedArabic(d)
-  const settledCount = typeof d?.settled === 'number' ? d.settled : (Array.isArray(d?.tokens) ? d.tokens.length : 0)
+export function getQuranLabModel(): QuranLabModel | null { return model }
+
+export function getQuranLabCalibration(): { calibration: any; context: string } | null {
+  const m = model as any
+  const cal = m?.calibration
+  if (!cal || typeof cal !== "object") return null
+  const context = typeof cal.default_context === "string" ? cal.default_context : (Object.keys(cal.contexts || {})[0] || "")
+  if (!context) return null
+  return { calibration: cal, context }
+}
+
+export async function getQuranLabReferenceUnits(surah: number, ayah: number): Promise<QuranLabReferenceUnits | null> {
+  const m = model || await ensureQuranLab().catch(() => null)
+  if (!m?.reference?.units) return null
+  try {
+    if (!referenceFetched.has(surah)) {
+      await m.reference.fetch?.()
+      referenceFetched.add(surah)
+    }
+    const out = await m.reference.units(surah, ayah)
+    if (out && Array.isArray(out.units) && Array.isArray(out.words)) return out as QuranLabReferenceUnits
+  } catch (e) {
+    console.warn("[QuranLab] reference unavailable", e)
+  }
+  return null
+}
+
+function normalizeChunk(chunk: any): QuranLabChunk {
+  const d = (chunk?.decoded || chunk || null) as QuranLabDecoded | null
+  const tokenIds = Array.isArray(d?.tokens) ? d!.tokens!.map((t: any) => Number(t?.id)).filter((n: number) => Number.isFinite(n)) : []
+  const settledCount = typeof d?.settled === "number" ? d!.settled! : tokenIds.length
   const isFinal = !!d?.isFinal
-  return { text: text.trim(), settledCount, isFinal }
+  // Secondary display-only text (never used for judgement).
+  let text = ""
+  try { text = formatDecodedArabic(d).trim() } catch { text = String(d?.text || "").trim() }
+  return { text, settledCount, isFinal, decoded: d, tokenIds }
+}
+
+function headsToRecord(heads: any): Record<string, QuranLabHead> | null {
+  if (!heads) return null
+  const out: Record<string, QuranLabHead> = {}
+  const names: string[] = Array.isArray(heads.names) ? heads.names : ["log_probs", "inter1_log_probs", "timing_log_probs", "gem", "attr_qalqalah", "conf"]
+  for (const name of names) {
+    try {
+      const h = typeof heads.get === "function" ? heads.get(name) : heads[name]
+      if (h && h.values && typeof h.frames === "number") out[name] = h as QuranLabHead
+    } catch {}
+  }
+  return Object.keys(out).length ? out : null
 }
 
 export async function startQuranLabTake(onChunk: ChunkHandler): Promise<QuranLabTake> {
   const m = await ensureQuranLab()
-  let latestText = ''
+  let latest: QuranLabChunk = { text: "", settledCount: 0, isFinal: false, decoded: null, tokenIds: [] }
   let finished = false
   let cancelled = false
 
@@ -159,59 +231,54 @@ export async function startQuranLabTake(onChunk: ChunkHandler): Promise<QuranLab
     sampleRate: 16000,
     onChunk: (chunk: any) => {
       if (cancelled) return
-      const { text, settledCount, isFinal } = textFromChunk(chunk)
-      if (text) {
-        latestText = text
-        onChunk(text, settledCount, isFinal)
-      }
+      const normalized = normalizeChunk(chunk)
+      latest = normalized
+      onChunk(normalized)
     },
   })
 
-  // Also drain async chunks if provided (some SDK builds expose this)
-  if (session.chunks && typeof (session.chunks as any)[Symbol.asyncIterator] === 'function') {
+  // Drain async chunks if exposed by the SDK build.
+  if (session.chunks && typeof (session.chunks as any)[Symbol.asyncIterator] === "function") {
     void (async () => {
       try {
         for await (const chunk of session.chunks as AsyncIterable<any>) {
           if (cancelled) break
-          const { text, settledCount, isFinal } = textFromChunk(chunk)
-          if (text) {
-            latestText = text
-            onChunk(text, settledCount, isFinal)
-          }
+          const normalized = normalizeChunk(chunk)
+          latest = normalized
+          onChunk(normalized)
         }
-      } catch {
-        /* stream ended/cancelled */
-      }
+      } catch { /* stream ended/cancelled */ }
     })()
   }
 
   return {
     pushPcm(samples16k: Float32Array) {
       if (finished || cancelled) return
-      try {
-        // session.push expects mono float samples; copy to avoid detached buffer issues.
-        session.push(samples16k.length ? samples16k.slice() : samples16k)
-      } catch (e) {
-        console.warn('[QuranLab] push failed', e)
-      }
+      try { session.push(samples16k.length ? samples16k.slice() : samples16k) } catch (e) { console.warn("[QuranLab] push failed", e) }
     },
     async finish() {
-      if (finished) return latestText
+      if (finished) return { text: latest.text, decoded: latest.decoded, heads: null, raw: null }
       finished = true
       try {
         const out = await session.finish()
-        const finalText = typeof out?.text === 'string' ? out.text.trim() : (textFromChunk(out).text || latestText)
-        if (finalText) latestText = finalText
+        const heads = headsToRecord(out)
+        // Some builds may expose decoded on the finished heads object/result.
+        const decoded = (out?.decoded || latest.decoded || null) as QuranLabDecoded | null
+        const text = latest.text || (decoded ? formatDecodedArabic(decoded).trim() : "")
+        return { text, decoded, heads, raw: out }
       } catch (e) {
-        console.warn('[QuranLab] finish failed', e)
+        console.warn("[QuranLab] finish failed", e)
+        return { text: latest.text, decoded: latest.decoded, heads: null, raw: null }
       }
-      return latestText
     },
     async cancel() {
       if (finished || cancelled) return
       cancelled = true
       finished = true
       try { await session.cancel?.() } catch { /* ignore */ }
+    },
+    reportRecited(surah: number, from: number, to: number, report?: any) {
+      try { session.reportRecited?.(surah, from, to, report) } catch (e) { console.warn("[QuranLab] reportRecited failed", e) }
     },
   }
 }

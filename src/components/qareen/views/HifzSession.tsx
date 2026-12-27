@@ -369,7 +369,8 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
               <p className="text-sm text-muted-foreground">Recite the ayah from memory — the verse is hidden while you recite. Your words appear live in Arabic; stop to reveal the ayah and compare every word. Full tally needed ✅.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
-                label={`${passage.surahId}:${passage.fromAyah}`}
+                ayat={ayat.map((a) => ({ number: a.number, uthmani: a.uthmani }))}
+                label={`${passage.surahId}:${passage.fromAyah}${passage.toAyah !== passage.fromAyah ? `-${passage.toAyah}` : ''}`}
                 surahId={passage.surahId}
                 ayahNumber={passage.fromAyah}
                 required
@@ -442,7 +443,8 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
               <p className="text-sm text-muted-foreground">Recite once more from memory. Your words appear live in Arabic; stop to reveal the ayah. Green = correct, red = misread, amber = skipped. Get a full tally ✅.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
-                label={`${passage.surahId}:${passage.fromAyah}`}
+                ayat={ayat.map((a) => ({ number: a.number, uthmani: a.uthmani }))}
+                label={`${passage.surahId}:${passage.fromAyah}${passage.toAyah !== passage.fromAyah ? `-${passage.toAyah}` : ''}`}
                 surahId={passage.surahId}
                 ayahNumber={passage.fromAyah}
                 required

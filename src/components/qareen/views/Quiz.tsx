@@ -450,6 +450,7 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
             <>
               <ReciteCheck
                 words={Array.isArray(p.words) ? (p.words as string[]) : (typeof p.text === 'string' ? p.text.split(/\s+/).filter(Boolean) : [])}
+                ayat={typeof p.text === 'string' && q.ayahNumber ? [{ number: q.ayahNumber, uthmani: p.text }] : undefined}
                 label={`${q.surahId}:${q.ayahNumber}`}
                 surahId={q.surahId}
                 ayahNumber={q.ayahNumber}
