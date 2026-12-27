@@ -15,9 +15,9 @@ import { Slider } from '@/components/ui/slider'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { ayahWords } from '@/lib/arabic'
 import type { ReciteScore } from '@/lib/recite-check'
 import { ReciteCheck } from '../ReciteCheck'
+import { FillMissingWords, type FillResult } from '../FillMissingWords'
 
 type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; confidence: number; timesReviewed: number; dueDate: string }
 type ReviewData = {
@@ -29,7 +29,7 @@ type ReviewData = {
 }
 type SurahData = { surah: { id: number; nameEnglish: string; nameArabic: string; ayahCount: number }; ayat: { number: number; uthmani: string; translation: string | null; transliteration: string | null }[] }
 
-const STEPS = ['Listen', 'Read', 'Repeat', 'Recite & record', 'Recall check', 'Record & verify', 'Rate', 'Scheduled']
+const STEPS = ['Listen', 'Read', 'Repeat', 'Fill missing words', 'Recite & verify', 'Rate', 'Scheduled']
 
 export default function HifzSession({ focusPassage, freePractice }: { focusPassage?: string; freePractice?: boolean }) {
   const { user } = useSession()
@@ -54,19 +54,16 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   const [step, setStep] = useState(0)
   const [surah, setSurah] = useState<SurahData | null>(null)
   const [repeats, setRepeats] = useState(3)
-  const [recallAnswer, setRecallAnswer] = useState<string[]>([])
-  const [checked, setChecked] = useState<null | boolean>(null)
   const [confidence, setConfidence] = useState(3)
   const [schedule, setSchedule] = useState<{ nextReviewIn: string; status: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
   const [focusReady, setFocusReady] = useState(false)
   const [completed, setCompleted] = useState(false)
-  const [reciteResult, setReciteResult] = useState<ReciteScore | null>(null)
+  const [blankResult, setBlankResult] = useState<FillResult | null>(null)
   const [verifyResult, setVerifyResult] = useState<ReciteScore | null>(null)
-  const [reciteOverride, setReciteOverride] = useState(false)
   const [verifyOverride, setVerifyOverride] = useState(false)
-  const [step5Checking, setStep5Checking] = useState(false)
+  const [reciteChecking, setStep5Checking] = useState(false)
 
   // Restore active focus lock (this session only)
   useEffect(() => {
@@ -108,23 +105,6 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
 
   const currentAyah = ayat[0] ?? null
   const fullText = ayat.map((a) => a.uthmani).join(' ')
-
-  // recall exercise: missing word from the passage (verified text, checked locally)
-  const recallWord = useMemo(() => {
-    if (!fullText) return null
-    const words = fullText.split(/\s+/).filter(Boolean)
-    if (words.length < 4) return null
-    const i = 1 + Math.floor(Math.random() * (words.length - 1))
-    return { idx: i, answer: words[i], shown: words.map((w, j) => (j === i ? '……' : w)) }
-  }, [fullText])
-
-  const recallChoices = useMemo(() => {
-    if (!recallWord || !ayat.length) return []
-    const pool = new Set<string>()
-    for (const a of ayat) for (const w of ayahWords(a.uthmani)) if (w !== recallWord.answer) pool.add(w)
-    const distractors = [...pool].filter((w) => w.length > 1).sort(() => Math.random() - 0.5).slice(0, 3)
-    return [recallWord.answer, ...distractors].sort(() => Math.random() - 0.5)
-  }, [recallWord, ayat])
 
   function playPassage(times = 1) {
     if (!surah || !passage) return
@@ -169,9 +149,9 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     if (!passage) return
     setBusy(true)
     try {
-      const recite = verifyResult ?? reciteResult
-      // A recitation that was not "tally" brings the ayah back for another round.
-      const finalGrade = recite && !recite.passed ? 'AGAIN' : g
+      const recite = verifyResult
+      // An incomplete recitation or blank-fill check brings the ayah back for another round.
+      const finalGrade = (recite && !recite.passed) || (blankResult && !blankResult.passed) ? 'AGAIN' : g
       const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string }>('/hifz/review', {
         passageId: passage.id,
         grade: finalGrade,
@@ -192,7 +172,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       setLastGrade(finalGrade)
       if (focusMode) markFocusCompleted(passage.id)
       toast.success(res.encouragement)
-      setStep(7)
+      setStep(6)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed')
     } finally {
@@ -293,7 +273,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     )
   }
 
-  const stepPct = ((step + 1) / 8) * 100
+  const stepPct = ((step + 1) / STEPS.length) * 100
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto pb-36">
@@ -317,7 +297,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
         </div>
       )}
       <Progress value={stepPct} className="mb-5 h-1.5" />
-      <div className="text-xs text-muted-foreground mb-4">Step {step + 1} of 8 · {STEPS[step]} — Surah {passage.surahId}:{passage.fromAyah}</div>
+      <div className="text-xs text-muted-foreground mb-4">Step {step + 1} of {STEPS.length} · {STEPS[step]} — Surah {passage.surahId}:{passage.fromAyah}</div>
 
       <Card className="rounded-2xl min-h-[280px]">
         <CardContent className="p-5 space-y-5">
@@ -363,84 +343,32 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             </>
           )}
 
-          {/* Step 4 — Recite from memory, see live transcript, then reveal & compare */}
+          {/* Step 4 — Fill the missing words by choosing from four options */}
           {step === 3 && (
             <>
-              <p className="text-sm text-muted-foreground">Recite the ayah from memory — the verse is hidden while you recite. Your words appear live in Arabic; stop to reveal the ayah and compare every word. Full tally needed ✅.</p>
-              <ReciteCheck
+              <FillMissingWords
                 words={fullText.split(/\s+/).filter(Boolean)}
-                ayat={ayat.map((a) => ({ number: a.number, uthmani: a.uthmani }))}
-                label={`${passage.surahId}:${passage.fromAyah}${passage.toAyah !== passage.fromAyah ? `-${passage.toAyah}` : ''}`}
-                surahId={passage.surahId}
-                ayahNumber={passage.fromAyah}
-                required
-                onResult={setReciteResult}
+                onResult={setBlankResult}
                 onPlayReference={() => playPassage(1)}
               />
-              {reciteResult?.passed || reciteOverride ? (
-                <Button className="w-full" onClick={() => setStep(4)}>Continue to recall check →</Button>
-              ) : (
-                <div className="space-y-1.5">
-                  <Button className="w-full" variant="outline" disabled onClick={() => {}}>
-                    {reciteResult ? 'Get a full tally to continue' : 'Verify your recitation to continue'}
-                  </Button>
-                  {reciteResult && !reciteResult.passed && (
-                    <button
-                      type="button"
-                      className="w-full text-center text-[11px] text-muted-foreground underline"
-                      onClick={() => { setReciteOverride(true); toast('Marked as not tally — this ayah will return for another round.') }}
-                    >
-                      Continue anyway (mark as not tally)
-                    </button>
-                  )}
-                </div>
-              )}
+              <Button
+                className="w-full"
+                variant={blankResult ? 'default' : 'outline'}
+                disabled={!blankResult}
+                onClick={() => {
+                  if (blankResult && !blankResult.passed) toast('Some blanks were missed — this ayah will return for another round.')
+                  setStep(4)
+                }}
+              >
+                {blankResult ? 'Continue to recitation check →' : 'Fill every blank to continue'}
+              </Button>
             </>
           )}
 
-          {/* Step 5 — Recall exercise */}
+          {/* Step 5 — Single Quran Lab recitation check from memory */}
           {step === 4 && (
             <>
-              {recallWord ? (
-                <>
-                  <p className="text-sm text-muted-foreground">Complete the missing word from the passage. (You can continue either way.)</p>
-                  <div className="text-right"><Arabic text={recallWord.shown.join(' ')} size={28} /></div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {recallChoices.map((w, i) => {
-                      const picked = recallAnswer.includes(w)
-                      const isCorrect = w === recallWord.answer
-                      return (
-                        <button
-                          key={i}
-                          onClick={() => { setRecallAnswer([w]); setChecked(w === recallWord.answer) }}
-                          className={cn(
-                            'rounded-xl border py-3 text-right px-3 transition-colors',
-                            checked !== null && isCorrect ? 'border-primary bg-accent' : picked && checked === false ? 'border-destructive/50 bg-destructive/5' : 'hover:bg-muted/50',
-                          )}
-                        >
-                          <span dir="rtl" className="quran-text font-scheherazade text-xl">{w}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {checked !== null && (
-                    <p className={cn('text-xs', checked ? 'text-primary' : 'text-destructive')}>
-                      {checked ? 'Correct — well recalled.' : `Not quite — the verified word is highlighted. You can try again or continue.`}
-                    </p>
-                  )}
-                  {checked === null && <p className="text-xs text-muted-foreground">Pick an answer, or skip ahead if you prefer.</p>}
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">This passage is short — continue to the verification step.</p>
-              )}
-              <Button className="w-full" variant={checked === null ? 'outline' : 'default'} onClick={() => setStep(5)}>{checked === null ? 'Continue without answering' : 'Continue'}</Button>
-            </>
-          )}
-
-          {/* Step 6 — Final recitation from memory, then reveal & compare */}
-          {step === 5 && (
-            <>
-              <p className="text-sm text-muted-foreground">Recite once more from memory. Your words appear live in Arabic; stop to reveal the ayah. Green = correct, red = misread, amber = skipped. Get a full tally ✅.</p>
+              <p className="text-sm text-muted-foreground">Recite the ayah from memory with Quran Lab following your place on the real ayah words. Stop to reveal the full comparison: green = correct, red = flagged, amber = not reached. Full tally needed ✅.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
                 ayat={ayat.map((a) => ({ number: a.number, uthmani: a.uthmani }))}
@@ -452,7 +380,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 onPlayReference={() => playPassage(1)}
                 onActiveChange={setStep5Checking}
               />
-              {!step5Checking && (
+              {!reciteChecking && (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">The verified text, word by word:</p>
                   {ayat.map((a) => (
@@ -463,7 +391,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 </div>
               )}
               {verifyResult?.passed || verifyOverride ? (
-                <Button className="w-full" onClick={() => setStep(6)}>Continue to rating →</Button>
+                <Button className="w-full" onClick={() => setStep(5)}>Continue to rating →</Button>
               ) : (
                 <div className="space-y-1.5">
                   <Button className="w-full" variant="outline" disabled onClick={() => {}}>
@@ -483,8 +411,8 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             </>
           )}
 
-          {/* Step 7 — Rate */}
-          {step === 6 && (
+          {/* Step 6 — Rate */}
+          {step === 5 && (
             <>
               <Label>How confident do you feel about this ayah? · {confidence}/5</Label>
               <Slider value={[confidence]} min={1} max={5} onValueChange={(v) => setConfidence(v[0])} />
@@ -498,17 +426,22 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             </>
           )}
 
-          {/* Step 8 — Scheduled */}
-          {step === 7 && schedule && (
+          {/* Step 7 — Scheduled */}
+          {step === 6 && schedule && (
             <>
               <div className="text-center py-4">
                 <div className="text-3xl mb-2">🌿</div>
                 <div className="font-medium">Next review in {schedule.nextReviewIn}</div>
                 <div className="flex justify-center gap-2 flex-wrap mt-2">
                   <Badge variant="outline" className="border-primary text-primary">Now {schedule.status}</Badge>
-                  {reciteResult && (
-                    <Badge variant="outline" className={cn(reciteResult.passed ? 'border-primary text-primary' : 'border-destructive text-destructive')}>
-                      {reciteResult.passed ? '✅ Recitation tally' : `⚠️ ${reciteResult.mistakes} word${reciteResult.mistakes === 1 ? '' : 's'} flagged`}
+                  {blankResult && (
+                    <Badge variant="outline" className={cn(blankResult.passed ? 'border-primary text-primary' : 'border-destructive text-destructive')}>
+                      {blankResult.passed ? '✅ All blanks correct' : `⚠️ ${blankResult.total - blankResult.correct} blank${blankResult.total - blankResult.correct === 1 ? '' : 's'} missed`}
+                    </Badge>
+                  )}
+                  {verifyResult && (
+                    <Badge variant="outline" className={cn(verifyResult.passed ? 'border-primary text-primary' : 'border-destructive text-destructive')}>
+                      {verifyResult.passed ? '✅ Recitation tally' : `⚠️ ${verifyResult.mistakes} word${verifyResult.mistakes === 1 ? '' : 's'} flagged`}
                     </Badge>
                   )}
                 </div>
@@ -523,10 +456,10 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       {/* nav */}
       <div className="flex justify-between mt-4 gap-2">
         <Button variant="ghost" disabled={step === 0} onClick={() => setStep(Math.max(0, step - 1))}>Back</Button>
-        {step < 6 && step !== 3 && step !== 4 && step !== 5 && (
+        {step < 5 && step !== 3 && step !== 4 && (
           <Button onClick={() => setStep(step + 1)}>Continue</Button>
         )}
-        {step < 7 && <Button variant="ghost" className="text-muted-foreground" onClick={finish}>Skip ayah</Button>}
+        {step < 6 && <Button variant="ghost" className="text-muted-foreground" onClick={finish}>Skip ayah</Button>}
       </div>
     </div>
   )

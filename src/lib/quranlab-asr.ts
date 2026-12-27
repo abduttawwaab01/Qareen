@@ -221,7 +221,19 @@ function headsToRecord(heads: any): Record<string, QuranLabHead> | null {
   return Object.keys(out).length ? out : null
 }
 
-export async function startQuranLabTake(onChunk: ChunkHandler): Promise<QuranLabTake> {
+export const QURANLAB_FEEDBACK_HEADS = [
+  "log_probs",
+  "inter1_log_probs",
+  "timing_log_probs",
+  "gem",
+  "attr_qalqalah",
+  "conf",
+]
+
+export async function startQuranLabTake(
+  onChunk: ChunkHandler,
+  opts?: { heads?: string[]; context?: string },
+): Promise<QuranLabTake> {
   const m = await ensureQuranLab()
   let latest: QuranLabChunk = { text: "", settledCount: 0, isFinal: false, decoded: null, tokenIds: [] }
   let finished = false
@@ -229,6 +241,8 @@ export async function startQuranLabTake(onChunk: ChunkHandler): Promise<QuranLab
 
   const session = await m.session({
     sampleRate: 16000,
+    heads: opts?.heads ?? QURANLAB_FEEDBACK_HEADS,
+    ...(opts?.context ? { context: opts.context } : {}),
     onChunk: (chunk: any) => {
       if (cancelled) return
       const normalized = normalizeChunk(chunk)
