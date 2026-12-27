@@ -31,7 +31,7 @@ import { alignWordSequence, alignTokenCursor, canonicalWordsFromAyahs } from '@/
 import { analyzeTake, type CtcHead } from '@/lib/quranlab-engine'
 import { apiGet } from './api'
 import { ensureLocalAsr, transcribeLocal, transcribePCM, getLocalAsrStatus, onLocalAsrStatus, type LocalAsrStatus } from '@/lib/local-asr'
-import { ensureQuranLab, startQuranLabTake, quranLabConfigured, getQuranLabStatus, onQuranLabStatus, getQuranLabReferenceUnits, getQuranLabCalibration, QURANLAB_FEEDBACK_HEADS, type QuranLabStatus, type QuranLabTake, type QuranLabReferenceUnits } from '@/lib/quranlab-asr'
+import { ensureQuranLab, startQuranLabTake, quranLabConfigured, getQuranLabStatus, onQuranLabStatus, getQuranLabReferenceUnits, getQuranLabCalibration, type QuranLabStatus, type QuranLabTake, type QuranLabReferenceUnits } from '@/lib/quranlab-asr'
 
 type Phase = 'idle' | 'recording-verify' | 'scoring' | 'done'
 type CombinedReference = { units: number[]; wordsPerUnit: number[]; wordCount: number }
@@ -43,7 +43,8 @@ function combineReferences(refs: QuranLabReferenceUnits[]): CombinedReference {
   let wordOffset = 0
   refs.forEach((r) => {
     r.units.forEach((u, i) => { units.push(u); wordsPerUnit.push((r.words[i] ?? 0) + wordOffset) })
-    wordOffset += typeof r.wordCount === 'number' ? r.wordCount : (Math.max(-1, ...r.words) + 1)
+    const count = r.words.length ? Math.max(-1, ...r.words) + 1 : (r.wordCount ?? 0)
+    wordOffset += count
   })
   return { units, wordsPerUnit, wordCount: wordOffset }
 }
@@ -400,8 +401,8 @@ export function ReciteCheck({
           }
         } catch {}
       }
-      // Capture the calibration's context and name it in session options so the
-      // take's thresholds and the later analysis use the same context.
+      // Capture the calibration's context for the final analysis (the default
+      // session context matches the calibration's default_context).
       const context = getQuranLabCalibration()?.context || ''
       quranLabContextRef.current = context
       const take = await startQuranLabTake((chunk) => {
@@ -418,7 +419,7 @@ export function ReciteCheck({
         }
         const confs = (chunk.decoded?.tokens || []).map((t: any) => Number(t?.confidence)).filter((n: number) => Number.isFinite(n) && n > 0)
         if (confs.length) setSignalConfidence(confs.reduce((a, b) => a + b, 0) / confs.length)
-      }, { heads: QURANLAB_FEEDBACK_HEADS, context: context || undefined })
+      })
       if (!quranLabWantedRef.current) { await take.cancel(); return }
       quranLabTakeRef.current = take
       const rate = pcmRateRef.current || 16000
@@ -426,6 +427,19 @@ export function ReciteCheck({
       setStatusNote('')
     } catch (e) {
       console.warn('[ReciteCheck] Quran Lab engine unavailable', e)
+      if (quranLabWantedRef.current) {
+        // Keep live follow-along and final checking working via the local fallback.
+        startLocalMidChecks()
+        if (supported && !speechRef.current) {
+          const session = startSpeechSession((t) => {
+            const a = alignWordSequence(canonicalRef.current, t)
+            if (a.cursor >= 0) advanceCursor(a.cursor)
+          })
+          speechRef.current = session
+          try { await session.start() } catch {}
+        }
+        setStatusNote('Quran Lab checker unavailable — using local fallback.')
+      }
     }
   }
 
