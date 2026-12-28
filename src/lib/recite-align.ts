@@ -79,52 +79,64 @@ export function alignTokenCursor(
   heardTokenIds: number[],
   expectedUnits: number[],
   expectedWordsPerUnit: number[],
-): { cursorWord: number; matchedUnits: number; confidence: number } {
+): { cursorWord: number; matchedUnits: number; confidence: number; coverage: number } {
   if (!heardTokenIds.length || !expectedUnits.length) {
-    return { cursorWord: -1, matchedUnits: 0, confidence: 0 }
+    return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0 }
   }
   // Strip blanks/foreign, keep word bars as anchors.
   const heard = heardTokenIds.filter((id) => id === 1 || (id >= 2 && id <= 36))
-  if (!heard.length) return { cursorWord: -1, matchedUnits: 0, confidence: 0 }
+  if (!heard.length) return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0 }
 
-  // Bounded DP around the expected sequence (keeps it cheap for live chunks).
   const n = expectedUnits.length
   const m = heard.length
-  // Use a simple monotonic pointer scan with local lookahead: good enough for CTC
-  // token streams and very cheap.
+  // Monotonic pointer scan with local lookahead. Tolerates CTC insertions/
+  // deletions and occasional missing word bars, but does NOT jump to random
+  // matches (lookahead is small). This is POSITION TRACKING only.
   let ei = 0
   let matched = 0
   let lastMatchedExpected = -1
   for (let hi = 0; hi < m && ei < n; hi++) {
     const h = heard[hi]
-    // exact match at current position
     if (expectedUnits[ei] === h) { matched++; lastMatchedExpected = ei; ei++; continue }
-    // small lookahead for insertions/deletions
     let found = -1
-    const maxLook = Math.min(n - ei, 6)
+    const maxLook = Math.min(n - ei, 8)
     for (let k = 1; k < maxLook; k++) {
       if (expectedUnits[ei + k] === h) { found = ei + k; break }
     }
     if (found >= 0) {
-      // skip expected units (deletions/missed) up to found
       matched++
       lastMatchedExpected = found
       ei = found + 1
       continue
     }
-    // else extra heard token: ignore
+    // extra heard token: ignore
   }
 
   let cursorWord = -1
   if (lastMatchedExpected >= 0) {
     cursorWord = expectedWordsPerUnit[Math.min(lastMatchedExpected, expectedWordsPerUnit.length - 1)] ?? -1
-    // If we consumed a word bar, advance cursor to that word.
     if (expectedUnits[lastMatchedExpected] === 1) {
       cursorWord = Math.max(cursorWord, Math.min((expectedWordsPerUnit[lastMatchedExpected] ?? 0), Math.max(0, ...expectedWordsPerUnit)))
     }
+    // If we matched into the final expected word's region, snap to the final
+    // word so a trailing consonant/vowel at the end is not left amber.
+    const lastWord = Math.max(0, ...expectedWordsPerUnit)
+    const lastWordStart = expectedWordsPerUnit.findIndex((w) => w === lastWord)
+    if (lastWordStart >= 0 && lastMatchedExpected >= lastWordStart) {
+      // only snap when we've matched most of the final word's units
+      const finalWordUnits = expectedUnits
+        .map((u, idx) => ({ u, idx }))
+        .filter((x) => expectedWordsPerUnit[x.idx] === lastWord && x.u !== 1)
+      const finalMatched = finalWordUnits.filter((x) => x.idx <= lastMatchedExpected).length
+      if (finalWordUnits.length === 0 || finalMatched >= Math.max(1, Math.ceil(finalWordUnits.length * 0.5))) {
+        cursorWord = lastWord
+      }
+    }
   }
+  const nonBarExpected = expectedUnits.filter((u) => u !== 1).length
   const confidence = m ? matched / Math.max(m, 1) : 0
-  return { cursorWord, matchedUnits: matched, confidence }
+  const coverage = nonBarExpected ? matched / nonBarExpected : 0
+  return { cursorWord, matchedUnits: matched, confidence, coverage }
 }
 
 /** Build canonical word list from ayah uthmani texts. */

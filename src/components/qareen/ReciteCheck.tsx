@@ -585,9 +585,12 @@ export function ReciteCheck({
     const ru = refUnitsRef.current || refUnits
     // Position tracking only (never a correctness judgement): where the
     // recitation reached in the canonical ayah.
+    let tokenCoverage = 0
+    let tokenPos: { cursorWord: number; matchedUnits: number; confidence: number; coverage: number } | null = null
     if (useQuranLab && hasQuranLabTokens && ru?.units?.length) {
-      const finalPos = alignTokenCursor(quranLabTokensRef.current, ru.units, ru.wordsPerUnit)
-      if (finalPos.cursorWord >= 0) advanceCursor(finalPos.cursorWord)
+      tokenPos = alignTokenCursor(quranLabTokensRef.current, ru.units, ru.wordsPerUnit)
+      tokenCoverage = tokenPos.coverage
+      if (tokenPos.cursorWord >= 0) advanceCursor(tokenPos.cursorWord)
     } else if (!useQuranLab) {
       const a = alignWordSequence(canonicalRef.current, chosen)
       if (a.cursor >= 0) advanceCursor(a.cursor)
@@ -600,9 +603,30 @@ export function ReciteCheck({
     // reached. Decoded text/token diffs never decide a mistake or a pass.
     let scored: ReciteScore | null = null
     let engineNote = ''
+    const PASS_MARK = 0.8
     if (useQuranLab) {
       const context = quranLabContextRef.current || cal?.context || ''
-      if (hasQuranLabHeads && cal && ru?.units?.length) {
+      // If the recited tokens do not match this ayah's reference path at all,
+      // treat the take as the wrong ayah/reading rather than showing the
+      // canonical ayah as "correct".
+      const wrongAyah = hasQuranLabTokens && ru?.units?.length
+        ? (tokenPos ? tokenPos.coverage < 0.18 || tokenPos.cursorWord < 0 : false)
+        : false
+      if (wrongAyah) {
+        const wordsResult = canonicalRef.current.map((word) => ({ word, verdict: 'wrong' as const }))
+        scored = {
+          words: wordsResult,
+          score: 0,
+          mistakes: wordsResult.length,
+          wrongCount: wordsResult.length,
+          skippedCount: 0,
+          extraHeardCount: 0,
+          passed: false,
+          transcript: '[Quran Lab calibrated check]',
+          mode: 'speech',
+        }
+        engineNote = 'This does not match the selected ayah. Recite the ayah shown above.'
+      } else if (hasQuranLabHeads && cal && ru?.units?.length) {
         if (ru.wordCount !== canonicalRef.current.length) {
           // Word segmentation differs from the displayed Tanzil words; mapping
           // engine flags to the wrong words would give misleading feedback.
@@ -632,14 +656,15 @@ export function ReciteCheck({
             const correct = wordsResult.filter((w) => w.verdict === 'correct').length
             const wrongCount = wordsResult.filter((w) => w.verdict === 'wrong').length
             const skippedCount = wordsResult.filter((w) => w.verdict === 'skipped').length
+            const score = wordsResult.length ? correct / wordsResult.length : 0
             scored = {
               words: wordsResult,
-              score: wordsResult.length ? correct / wordsResult.length : 0,
+              score,
               mistakes: wrongCount + skippedCount,
               wrongCount,
               skippedCount,
               extraHeardCount: 0,
-              passed: hasQuranLabTokens && flaggedWords.size === 0 && skippedCount === 0 && wordsResult.length > 0,
+              passed: hasQuranLabTokens && score >= PASS_MARK && wrongCount === 0,
               transcript: '[Quran Lab calibrated check]',
               mode: 'speech',
             }
@@ -674,7 +699,8 @@ export function ReciteCheck({
       }
     } else {
       // Fallback scoring: Qareen word alignment over the best available transcript.
-      scored = scoreRecitation(canonicalRef.current, chosen, 'speech')
+      const fallback = scoreRecitation(canonicalRef.current, chosen, 'speech')
+      scored = { ...fallback, passed: fallback.score >= PASS_MARK && fallback.wrongCount === 0 }
     }
 
     // Keep cursor at end when fully passed (nice visual).
@@ -712,8 +738,8 @@ export function ReciteCheck({
           : { dot: 'bg-amber-500', title: 'Local checker' }
   const resultTitle = result
     ? result.passed
-      ? 'Full tally — no flags'
-      : `Not tally · ${result.wrongCount} flagged, ${result.skippedCount} not reached`
+      ? `Passed · ${Math.round(result.score * 100)}%`
+      : `Not passed · ${result.wrongCount} flagged, ${result.skippedCount} not reached`
     : ''
 
   return (
@@ -724,11 +750,9 @@ export function ReciteCheck({
           <div className="flex items-center gap-2">
             <span className={cn('h-2 w-2 rounded-full', checkerState.dot)} title={checkerState.title} aria-label={checkerState.title} />
             {result && (
-              <span
-                className={cn('h-2 w-2 rounded-full', result.passed ? 'bg-emerald-500' : 'bg-destructive')}
-                title={resultTitle}
-                aria-label={resultTitle}
-              />
+              <span className={cn('text-[10px] font-medium', result.passed ? 'text-emerald-600' : 'text-destructive')} aria-label={resultTitle} title={resultTitle}>
+                {Math.round(result.score * 100)}%
+              </span>
             )}
             {active && <span className="text-[10px] tabular-nums text-muted-foreground">{timer}</span>}
           </div>
@@ -853,7 +877,7 @@ export function ReciteCheck({
               ))}
             </div>
           )}
-          {required && !result?.passed && <p>A complete tally is needed to continue — retry as many times as you like.</p>}
+          {required && !result?.passed && <p>Reach 80% (with no flagged words) to continue — retry as many times as you like.</p>}
           <p>Quran text: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim). Automatic checking assists memorisation; some checks are not validated yet. A qualified teacher confirms tajweed.</p>
         </div>
       </details>

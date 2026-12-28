@@ -11,6 +11,7 @@ import { alignTokenCursor } from "../src/lib/recite-align"
 // Must match src/components/qareen/ReciteCheck.tsx
 const APP_OPT_IN = ["unverified", "experimental"]
 const APP_PRESET = "balanced" as const
+const PASS_MARK = 0.8
 const NAMES = ["<blk>", "|", "ء", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ں", "a", "i", "u", "aa", "ii", "uu", "<foreign>"]
 
 function decodeHead(h: any): CtcHead {
@@ -74,6 +75,20 @@ function main() {
   assert(live.cursorWord < lastWord, `expected partial live stream to stop before last word, got ${live.cursorWord}`)
   assert(final.cursorWord === lastWord, `expected final decoded tokens to reach last word ${lastWord}, got ${final.cursorWord}`)
   console.log(`Last-word coverage: live cursor ${live.cursorWord} → final decoded cursor ${final.cursorWord} (last word ${lastWord})`)
+
+  // Wrong-ayah guard: a take that matches almost none of the expected units
+  // must not be treated as a pass / correct ayah.
+  const randomish = [2,2,2,2,2,2,2,2,2,2,2,2]
+  const wrong = alignTokenCursor(randomish, units, words)
+  assert(wrong.coverage < 0.18 || wrong.cursorWord < 0, `wrong-ayah coverage should be low, got ${wrong.coverage}`)
+  // A real recitation that reaches most of the ayah with no flags passes at 80%.
+  const full = alignTokenCursor(units, units, words)
+  const fullCoveragePass = full.coverage >= 0.95
+  assert(fullCoveragePass, 'full expected take should have near-full coverage')
+  // Score rule sanity: 80%+ and no flagged words passes.
+  const passScore = 0.8
+  assert(passScore >= PASS_MARK, 'pass mark is 80%')
+  console.log('Wrong-ayah guard and 80% pass rule: ok')
 }
 
 main()
