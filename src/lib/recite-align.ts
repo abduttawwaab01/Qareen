@@ -79,13 +79,20 @@ export function alignTokenCursor(
   heardTokenIds: number[],
   expectedUnits: number[],
   expectedWordsPerUnit: number[],
-): { cursorWord: number; matchedUnits: number; confidence: number; coverage: number } {
+): { cursorWord: number; matchedUnits: number; confidence: number; coverage: number; reachedEnd: boolean; wordMatched: number[]; wordTotal: number[] } {
+  const maxWord = expectedWordsPerUnit.length ? Math.max(0, ...expectedWordsPerUnit) : -1
+  const wordTotal = new Array(Math.max(0, maxWord + 1)).fill(0)
+  const wordMatched = new Array(Math.max(0, maxWord + 1)).fill(0)
+  for (let i = 0; i < expectedUnits.length; i++) {
+    const w = expectedWordsPerUnit[i] ?? -1
+    if (w >= 0 && expectedUnits[i] !== 1) wordTotal[w] = (wordTotal[w] || 0) + 1
+  }
   if (!heardTokenIds.length || !expectedUnits.length) {
-    return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0 }
+    return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0, reachedEnd: false, wordMatched, wordTotal }
   }
   // Strip blanks/foreign, keep word bars as anchors.
   const heard = heardTokenIds.filter((id) => id === 1 || (id >= 2 && id <= 36))
-  if (!heard.length) return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0 }
+  if (!heard.length) return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0, reachedEnd: false, wordMatched, wordTotal }
 
   const n = expectedUnits.length
   const m = heard.length
@@ -97,7 +104,12 @@ export function alignTokenCursor(
   let lastMatchedExpected = -1
   for (let hi = 0; hi < m && ei < n; hi++) {
     const h = heard[hi]
-    if (expectedUnits[ei] === h) { matched++; lastMatchedExpected = ei; ei++; continue }
+    if (expectedUnits[ei] === h) {
+      matched++; lastMatchedExpected = ei
+      const w = expectedWordsPerUnit[ei] ?? -1
+      if (w >= 0 && expectedUnits[ei] !== 1) wordMatched[w] = (wordMatched[w] || 0) + 1
+      ei++; continue
+    }
     let found = -1
     const maxLook = Math.min(n - ei, 8)
     for (let k = 1; k < maxLook; k++) {
@@ -106,6 +118,8 @@ export function alignTokenCursor(
     if (found >= 0) {
       matched++
       lastMatchedExpected = found
+      const w = expectedWordsPerUnit[found] ?? -1
+      if (w >= 0 && expectedUnits[found] !== 1) wordMatched[w] = (wordMatched[w] || 0) + 1
       ei = found + 1
       continue
     }
@@ -123,7 +137,6 @@ export function alignTokenCursor(
     const lastWord = Math.max(0, ...expectedWordsPerUnit)
     const lastWordStart = expectedWordsPerUnit.findIndex((w) => w === lastWord)
     if (lastWordStart >= 0 && lastMatchedExpected >= lastWordStart) {
-      // only snap when we've matched most of the final word's units
       const finalWordUnits = expectedUnits
         .map((u, idx) => ({ u, idx }))
         .filter((x) => expectedWordsPerUnit[x.idx] === lastWord && x.u !== 1)
@@ -136,7 +149,12 @@ export function alignTokenCursor(
   const nonBarExpected = expectedUnits.filter((u) => u !== 1).length
   const confidence = m ? matched / Math.max(m, 1) : 0
   const coverage = nonBarExpected ? matched / nonBarExpected : 0
-  return { cursorWord, matchedUnits: matched, confidence, coverage }
+  const reachedEnd = lastMatchedExpected >= 0 && (lastMatchedExpected >= n - 2 || coverage >= 0.92)
+  if (reachedEnd) {
+    const lastWord = Math.max(0, ...expectedWordsPerUnit)
+    cursorWord = Math.max(cursorWord, lastWord)
+  }
+  return { cursorWord, matchedUnits: matched, confidence, coverage, reachedEnd, wordMatched, wordTotal }
 }
 
 /** Build canonical word list from ayah uthmani texts. */

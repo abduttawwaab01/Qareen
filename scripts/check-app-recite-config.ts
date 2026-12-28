@@ -85,6 +85,9 @@ function main() {
   const full = alignTokenCursor(units, units, words)
   const fullCoveragePass = full.coverage >= 0.95
   assert(fullCoveragePass, 'full expected take should have near-full coverage')
+  // End-of-ayah snap: reaching the last region counts as reaching the last word.
+  const nearEnd = alignTokenCursor(units.slice(0, units.length - 1), units, words)
+  assert(nearEnd.cursorWord === lastWord, `near-end take should reach last word, got ${nearEnd.cursorWord}`)
   // Score rule sanity: 80%+ and no flagged words passes.
   const passScore = 0.8
   assert(passScore >= PASS_MARK, 'pass mark is 80%')

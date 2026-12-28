@@ -322,8 +322,8 @@ export function ReciteCheck({
     setAttempts((a) => a + 1)
     onResult?.(score)
     if (note) { setStatusNote(note); toast.error(note); return }
-    if (score.passed) toast.success('Tally ✓ — no flags from the automatic check. A qualified teacher confirms tajweed.')
-    else toast.error(`Not quite tally — ${score.mistakes} word${score.mistakes === 1 ? '' : 's'} flagged or not reached. Compare below and recite again.`)
+    if (score.passed) toast.success(`Passed (${Math.round(score.score * 100)}%). A qualified teacher confirms tajweed.`)
+    else toast.error(`Not passed — ${Math.round(score.score * 100)}%. ${score.wrongCount} flagged, ${score.skippedCount} not reached.`)
   }
 
   async function tryServerAsr(blob: Blob | null): Promise<boolean> {
@@ -453,7 +453,7 @@ export function ReciteCheck({
       if (!pcm || pcm.length < 16000 * 2) return
       localCheckingRef.current = true
       try {
-        setStatusNote('Checking your recitation…')
+        setStatusNote('')
         const transcript = (await transcribePCM(pcm, 'ar')).trim()
         if (transcript) {
           lastLocalTextRef.current = transcript
@@ -586,7 +586,7 @@ export function ReciteCheck({
     // Position tracking only (never a correctness judgement): where the
     // recitation reached in the canonical ayah.
     let tokenCoverage = 0
-    let tokenPos: { cursorWord: number; matchedUnits: number; confidence: number; coverage: number } | null = null
+    let tokenPos: { cursorWord: number; matchedUnits: number; confidence: number; coverage: number; reachedEnd?: boolean; wordMatched?: number[]; wordTotal?: number[] } | null = null
     if (useQuranLab && hasQuranLabTokens && ru?.units?.length) {
       tokenPos = alignTokenCursor(quranLabTokensRef.current, ru.units, ru.wordsPerUnit)
       tokenCoverage = tokenPos.coverage
@@ -657,10 +657,19 @@ export function ReciteCheck({
             const flaggedWords = new Set<number>()
             for (const f of analysis.flags) flaggedWords.add(f.word)
             for (const w of analysis.words) if (w.flagged) flaggedWords.add(w.word)
-            const wordsResult = canonicalRef.current.map((word, idx) => ({
-              word,
-              verdict: (flaggedWords.has(idx) ? 'wrong' : idx <= reached ? 'correct' : 'skipped') as 'wrong' | 'correct' | 'skipped',
-            }))
+            // If the final token stream reached the end of the ayah, don't
+            // leave the last word amber because of a missing trailing word bar.
+            const reachedEnd = !!tokenPos?.reachedEnd || (reached >= canonicalRef.current.length - 2 && (tokenPos?.coverage ?? 0) >= 0.92)
+            const effectiveReached = reachedEnd ? canonicalRef.current.length - 1 : reached
+            const wordsResult = canonicalRef.current.map((word, idx) => {
+              const total = tokenPos?.wordTotal?.[idx] ?? 0
+              const matched = tokenPos?.wordMatched?.[idx] ?? 0
+              const wordCovered = total > 0 ? matched / total >= 0.45 : idx <= effectiveReached
+              const verdict = (flaggedWords.has(idx)
+                ? 'wrong'
+                : (wordCovered || idx <= effectiveReached) ? 'correct' : 'skipped') as 'wrong' | 'correct' | 'skipped'
+              return { word, verdict }
+            })
             const correct = wordsResult.filter((w) => w.verdict === 'correct').length
             const wrongCount = wordsResult.filter((w) => w.verdict === 'wrong').length
             const skippedCount = wordsResult.filter((w) => w.verdict === 'skipped').length
@@ -676,6 +685,7 @@ export function ReciteCheck({
               transcript: '[Quran Lab calibrated check]',
               mode: 'speech',
             }
+            if (reachedEnd) advanceCursor(canonicalRef.current.length - 1)
           } catch (e) {
             console.warn('[ReciteCheck] calibrated engine scoring failed', e)
             engineNote = 'Calibrated Quran Lab check unavailable — showing what was heard; no automatic judgement.'
