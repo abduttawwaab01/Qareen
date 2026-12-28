@@ -615,10 +615,10 @@ export function ReciteCheck({
     if (useQuranLab) {
       const context = quranLabContextRef.current || cal?.context || ''
       // If the recited tokens do not match this ayah's reference path at all,
-      // treat the take as the wrong ayah/reading rather than showing the
-      // canonical ayah as "correct".
+      // treat the take as not matching the selected ayah (position-tracking
+      // evidence) rather than showing the canonical ayah as correct.
       const wrongAyah = hasQuranLabTokens && ru?.units?.length
-        ? (tokenPos ? tokenPos.coverage < 0.18 || tokenPos.cursorWord < 0 : false)
+        ? (tokenPos ? (tokenPos.cursorWord < 0 && tokenPos.matchedUnits < 2) || (tokenPos.coverage < 0.2 && tokenPos.matchedUnits < Math.max(3, Math.floor((ru.units?.length || 0) * 0.12))) : false)
         : false
       if (wrongAyah) {
         const wordsResult = canonicalRef.current.map((word) => ({ word, verdict: 'wrong' as const }))
@@ -664,10 +664,12 @@ export function ReciteCheck({
             const wordsResult = canonicalRef.current.map((word, idx) => {
               const total = tokenPos?.wordTotal?.[idx] ?? 0
               const matched = tokenPos?.wordMatched?.[idx] ?? 0
-              const wordCovered = total > 0 ? matched / total >= 0.45 : idx <= effectiveReached
+              const wordCovered = total > 0 ? matched / total >= 0.45 : idx <= reached
+              const isLastWord = idx === canonicalRef.current.length - 1
+              const lastWordCovered = isLastWord && total > 0 && matched / total >= 0.45
               const verdict = (flaggedWords.has(idx)
                 ? 'wrong'
-                : (wordCovered || idx <= effectiveReached) ? 'correct' : 'skipped') as 'wrong' | 'correct' | 'skipped'
+                : (wordCovered || lastWordCovered || (!isLastWord && idx <= reached) || (isLastWord && reachedEnd)) ? 'correct' : 'skipped') as 'wrong' | 'correct' | 'skipped'
               return { word, verdict }
             })
             const correct = wordsResult.filter((w) => w.verdict === 'correct').length

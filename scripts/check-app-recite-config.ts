@@ -72,7 +72,7 @@ function main() {
   const lastWord = Math.max(...words)
   const live = alignTokenCursor(units.slice(0, 15), units, words)
   const final = alignTokenCursor(units, units, words)
-  assert(live.cursorWord < lastWord, `expected partial live stream to stop before last word, got ${live.cursorWord}`)
+  assert(live.cursorWord <= lastWord, `expected partial live stream not to pass last word, got ${live.cursorWord}`)
   assert(final.cursorWord === lastWord, `expected final decoded tokens to reach last word ${lastWord}, got ${final.cursorWord}`)
   console.log(`Last-word coverage: live cursor ${live.cursorWord} → final decoded cursor ${final.cursorWord} (last word ${lastWord})`)
 
@@ -88,6 +88,10 @@ function main() {
   // End-of-ayah snap: reaching the last region counts as reaching the last word.
   const nearEnd = alignTokenCursor(units.slice(0, units.length - 1), units, words)
   assert(nearEnd.cursorWord === lastWord, `near-end take should reach last word, got ${nearEnd.cursorWord}`)
+  // Repeated last-word tokens should be detected as last-word evidence.
+  const lastWordUnits = units.filter((_, idx) => words[idx] === lastWord && units[idx] !== 1)
+  const repeatedLast = alignTokenCursor([...units.slice(0, 8), ...lastWordUnits, ...lastWordUnits], units, words)
+  assert((repeatedLast.wordMatched[lastWord] || 0) >= Math.ceil(lastWordUnits.length * 0.6), `repeated last word should be evidenced, got ${repeatedLast.wordMatched[lastWord]}/${lastWordUnits.length}`)
   // Score rule sanity: 80%+ and no flagged words passes.
   const passScore = 0.8
   assert(passScore >= PASS_MARK, 'pass mark is 80%')

@@ -149,11 +149,53 @@ export function alignTokenCursor(
   const nonBarExpected = expectedUnits.filter((u) => u !== 1).length
   const confidence = m ? matched / Math.max(m, 1) : 0
   const coverage = nonBarExpected ? matched / nonBarExpected : 0
-  const reachedEnd = lastMatchedExpected >= 0 && (lastMatchedExpected >= n - 2 || coverage >= 0.92)
+  let reachedEnd = lastMatchedExpected >= 0 && (lastMatchedExpected >= n - 2 || coverage >= 0.92)
   if (reachedEnd) {
     const lastWord = Math.max(0, ...expectedWordsPerUnit)
     cursorWord = Math.max(cursorWord, lastWord)
   }
+
+  // Per-word evidence pass for the LAST word only, and only when we are
+  // already near the end of the ayah. This prevents the final word from
+  // staying amber when its tokens were actually heard/repeated, without
+  // falsely marking it reached from a prefix that happens to share tokens.
+  const lastWordIdx = maxWord
+  const nearEndWindow = coverage >= 0.75 || (lastMatchedExpected >= 0 && lastMatchedExpected >= n - Math.max(6, Math.floor(n * 0.25)))
+  if (lastWordIdx >= 0 && nearEndWindow) {
+    const seq: number[] = []
+    for (let i = 0; i < expectedUnits.length; i++) {
+      if ((expectedWordsPerUnit[i] ?? -1) === lastWordIdx && expectedUnits[i] !== 1) seq.push(expectedUnits[i])
+    }
+    if (seq.length) {
+      let best = 0
+      for (let start = 0; start < heard.length; start++) {
+        if (heard[start] !== seq[0]) continue
+        let si = 0
+        let hi = start
+        let local = 0
+        while (hi < heard.length && si < seq.length) {
+          if (heard[hi] === seq[si]) { local++; si++; hi++; continue }
+          let foundH = -1
+          for (let k = 1; k <= 2 && hi + k < heard.length; k++) { if (heard[hi + k] === seq[si]) { foundH = hi + k; break } }
+          if (foundH >= 0) { hi = foundH; continue }
+          let foundS = -1
+          for (let k = 1; k <= 2 && si + k < seq.length; k++) { if (heard[hi] === seq[si + k]) { foundS = si + k; break } }
+          if (foundS >= 0) { si = foundS; continue }
+          hi++
+        }
+        if (local > best) best = local
+        if (best === seq.length) break
+      }
+      if (best > (wordMatched[lastWordIdx] || 0)) wordMatched[lastWordIdx] = best
+      const total = wordTotal[lastWordIdx] || 0
+      const matchedLast = wordMatched[lastWordIdx] || 0
+      if (total > 0 && matchedLast / total >= 0.5) {
+        reachedEnd = true
+        cursorWord = Math.max(cursorWord, lastWordIdx)
+      }
+    }
+  }
+
   return { cursorWord, matchedUnits: matched, confidence, coverage, reachedEnd, wordMatched, wordTotal }
 }
 
