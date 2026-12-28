@@ -88,9 +88,6 @@ export function FillMissingWords({
 
   return (
     <div className="space-y-3" data-testid="fill-missing-words">
-      <p className="text-sm text-muted-foreground">
-        Some words are missing from the ayah. Tap a blank, then choose the correct word from the options. Fill every blank to see your result.
-      </p>
       {total === 0 ? (
         <p className="text-sm text-muted-foreground">This passage is too short for the blank-filling exercise.</p>
       ) : (
@@ -128,7 +125,6 @@ export function FillMissingWords({
 
           {active !== null && (
             <div className="space-y-2">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Choose the word for blank {puzzle.blanks.indexOf(active) + 1} of {total}</div>
               <div className="grid grid-cols-2 gap-2">
                 {(puzzle.choices[active] || []).map((choice, j) => (
                   <button
@@ -152,17 +148,23 @@ export function FillMissingWords({
                 </Badge>
                 {!result.passed && <Button size="sm" variant="outline" onClick={retry}>Try again</Button>}
               </div>
-              {!result.passed && (
-                <p className="text-xs text-muted-foreground">Tap any red blank to pick another word, or try again from the start.</p>
-              )}
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {onPlayReference && <Button size="sm" variant="outline" onClick={onPlayReference}>▶ Play the reciter</Button>}
-            {complete && <span className="text-xs text-muted-foreground ml-auto">{result?.passed ? 'Well done' : 'Review the blanks above before continuing'}</span>}
+            {onPlayReference && <Button size="sm" variant="outline" onClick={onPlayReference} aria-label="Play reciter" title="Play reciter">▶</Button>}
           </div>
-          <p className="text-[10px] text-muted-foreground">Quran text reference: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim).</p>
+          <details className="rounded-lg border bg-background/40 px-3 py-1.5 text-[11px] text-muted-foreground" dir="ltr">
+            <summary className="cursor-pointer select-none list-none flex items-center gap-1.5 py-0.5">
+              <span aria-hidden="true">ⓘ</span>
+              <span className="sr-only">Details</span>
+            </summary>
+            <div className="mt-2 space-y-1 pb-1">
+              <p>Tap a blank, then choose the missing word from the options. Fill every blank to see your result.</p>
+              {result && !result.passed && <p>Tap any red blank to pick another word, or try again from the start.</p>}
+              <p>Quran text: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim).</p>
+            </div>
+          </details>
         </>
       )}
     </div>

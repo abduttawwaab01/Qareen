@@ -63,7 +63,6 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   const [blankResult, setBlankResult] = useState<FillResult | null>(null)
   const [verifyResult, setVerifyResult] = useState<ReciteScore | null>(null)
   const [verifyOverride, setVerifyOverride] = useState(false)
-  const [reciteChecking, setStep5Checking] = useState(false)
 
   // Restore active focus lock (this session only)
   useEffect(() => {
@@ -280,31 +279,30 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       <div className="flex items-center justify-between mb-2 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold">Memorization session</h1>
-          <p className="text-xs text-muted-foreground">One ayah per session — calm, steady repetition.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline">1 ayah / session · {remainingDue.length + 1} due today</Badge>
+          <Badge variant="outline">1 / session · {remainingDue.length + 1} due</Badge>
           {focusMode ? (
-            <Badge className="bg-gold/15 text-gold border border-gold/30">Focus mode on</Badge>
+            <span className="text-gold text-lg" title="Focus mode on" aria-label="Focus mode on">🔒</span>
           ) : (
-            <Button size="sm" variant="outline" onClick={enableFocusMode}>Enable focus mode</Button>
+            <Button size="sm" variant="outline" onClick={enableFocusMode} title="Enable focus mode" aria-label="Enable focus mode">🔒</Button>
           )}
         </div>
       </div>
       {focusMode && (
-        <div className="mb-4 rounded-xl border border-gold/30 bg-gold/[0.06] px-3 py-2 text-xs text-muted-foreground">
-          Focus mode is active for this session. Navigation is locked until you finish this ayah session. Need help? An admin/support can reset this active session.
+        <div className="mb-3 flex items-center gap-2 rounded-xl border border-gold/30 bg-gold/[0.06] px-3 py-1.5 text-xs text-muted-foreground" title="Navigation is locked until you finish this ayah. An admin can reset it if needed.">
+          <span aria-hidden="true">🔒</span>
+          <span className="sr-only">Navigation is locked until you finish this ayah. An admin can reset it if needed.</span>
         </div>
       )}
-      <Progress value={stepPct} className="mb-5 h-1.5" />
-      <div className="text-xs text-muted-foreground mb-4">Step {step + 1} of {STEPS.length} · {STEPS[step]} — Surah {passage.surahId}:{passage.fromAyah}</div>
+      <Progress value={stepPct} className="mb-4 h-1.5" />
+      <div className="text-[11px] text-muted-foreground mb-3">{step + 1}/{STEPS.length} · {STEPS[step]} · {passage.surahId}:{passage.fromAyah}</div>
 
       <Card className="rounded-2xl min-h-[280px]">
         <CardContent className="p-5 space-y-5">
           {/* Step 1 — Listen */}
           {step === 0 && (
             <>
-              <p className="text-sm text-muted-foreground">Follow the Arabic text while you listen to the recitation — calmly, once or twice.</p>
               {currentAyah && (
                 <div className="rounded-2xl border bg-primary/[0.03] p-4">
                   <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic">{currentAyah.uthmani} <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
@@ -318,7 +316,6 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           {/* Step 2 — Read */}
           {step === 1 && (
             <>
-              <p className="text-sm text-muted-foreground">Read the Arabic slowly, tracing each word.</p>
               {ayat.map((a) => (
                 <div key={a.number} className="text-right">
                   <Arabic text={a.uthmani} size={30} />
@@ -331,7 +328,6 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           {/* Step 3 — Listen & repeat */}
           {step === 2 && (
             <>
-              <p className="text-sm text-muted-foreground">Read along with the Arabic text as you repeat the recitation.</p>
               {currentAyah && (
                 <div className="rounded-2xl border bg-primary/[0.03] p-4">
                   <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic">{currentAyah.uthmani} <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
@@ -368,7 +364,6 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
           {/* Step 5 — Single Quran Lab recitation check from memory */}
           {step === 4 && (
             <>
-              <p className="text-sm text-muted-foreground">Recite the ayah from memory with Quran Lab following your place on the real ayah words. Stop to reveal the full comparison: green = correct, red = flagged, amber = not reached. Full tally needed ✅.</p>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
                 ayat={ayat.map((a) => ({ number: a.number, uthmani: a.uthmani }))}
@@ -378,18 +373,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 required
                 onResult={setVerifyResult}
                 onPlayReference={() => playPassage(1)}
-                onActiveChange={setStep5Checking}
               />
-              {!reciteChecking && (
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">The verified text, word by word:</p>
-                  {ayat.map((a) => (
-                    <div key={a.number} className="text-right rounded-xl bg-accent/40 p-3">
-                      <Arabic text={a.uthmani} size={30} />
-                    </div>
-                  ))}
-                </div>
-              )}
               {verifyResult?.passed || verifyOverride ? (
                 <Button className="w-full" onClick={() => setStep(5)}>Continue to rating →</Button>
               ) : (
@@ -403,7 +387,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                       className="w-full text-center text-[11px] text-muted-foreground underline"
                       onClick={() => { setVerifyOverride(true); toast('Marked as not tally — this ayah will return for another round.') }}
                     >
-                      Continue anyway (mark as not tally)
+                      Continue anyway (marked for review)
                     </button>
                   )}
                 </div>
@@ -422,7 +406,6 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 <Button disabled={busy} onClick={() => grade('GOOD')}>Recalled well</Button>
                 <Button variant="outline" className="border-gold" disabled={busy} onClick={() => grade('EASY')}>Effortless</Button>
               </div>
-              <p className="text-[10px] text-muted-foreground">Your rating sets the next review interval — transparent, adjustable, and always kind.</p>
             </>
           )}
 
@@ -445,7 +428,6 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground mt-3">Small, steady reviews build lifelong retention.</p>
               </div>
               <Button className="w-full" onClick={finish}>Finish this ayah</Button>
             </>

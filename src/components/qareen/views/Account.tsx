@@ -119,8 +119,6 @@ export function Recite() {
         </Card>
       )}
 
-      <p className="text-xs text-muted-foreground">Any take below can be replayed, then kept privately or shared with the community.</p>
-
       <div className="flex gap-2">
         <Button variant="outline" className="flex-1" onClick={() => current && player.playTracks([{ surahId: Number(surahId), ayahNumber: Number(ayah), label: `Reference ${surahId}:${ayah}` }], 0)}>▶ Reference</Button>
         {recording ? (
@@ -129,12 +127,16 @@ export function Recite() {
           <Button className="flex-1" onClick={startRecording}>● Longer free take</Button>
         )}
       </div>
-      {recording && <p className="text-xs text-center text-destructive">Recording… recite now, then stop.</p>}
-
       {recordings.length > 0 && (
         <Card className="rounded-2xl">
           <CardContent className="p-4 space-y-3">
-            <div className="text-sm font-medium">Your takes ({recordings.length}) — private until you share one</div>
+            <div className="flex items-center gap-2 text-sm font-medium">
+              Your takes ({recordings.length})
+              <details className="text-[11px] font-normal text-muted-foreground" dir="ltr">
+                <summary className="cursor-pointer select-none list-none" aria-label="Details" title="Details">ⓘ</summary>
+                <p className="mt-1">Any take can be replayed, kept privately, or shared with the community.</p>
+              </details>
+            </div>
             {recordings.map((r, i) => (
               <div key={i} className="space-y-1.5">
                 <div className="flex items-center gap-3">

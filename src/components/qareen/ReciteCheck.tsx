@@ -23,7 +23,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { normalizeForRecitation, scoreRecitation, speechRecognitionAvailable, startSpeechSession, type ReciteScore, type ReciteSession } from '@/lib/recite-check'
@@ -87,6 +86,7 @@ export function ReciteCheck({
   const [cursor, setCursor] = useState(-1)
   const [showFullAyah, setShowFullAyah] = useState(false)
   const [signalConfidence, setSignalConfidence] = useState<number | null>(null)
+  const [preset, setPreset] = useState<'strict' | 'balanced' | 'sensitive'>('balanced')
 
   const mrRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
@@ -507,6 +507,7 @@ export function ReciteCheck({
     const blob = await stopRecorder()
 
     // 1) Quran Lab (Quran-specific) — full take + calibrated engine.
+    let hasQuranLabTokens = quranLabTokensRef.current.length > 0
     let qlFinish: { text: string; heads: Record<string, CtcHead> | null } | null = null
     const qlTake = quranLabTakeRef.current
     quranLabTakeRef.current = null
@@ -515,6 +516,19 @@ export function ReciteCheck({
       try {
         const fin = await qlTake.finish()
         qlFinish = { text: fin.text, heads: fin.heads as Record<string, CtcHead> | null }
+        // Final settled tokens often include the last word's trailing sounds,
+        // which arrive only when the take finishes (not in live chunks).
+        const finalTokens = (fin.decoded?.tokens || [])
+          .map((t: any) => Number(t?.id))
+          .filter((n: number) => Number.isFinite(n))
+        if (finalTokens.length) {
+          quranLabTokensRef.current = finalTokens
+          hasQuranLabTokens = true
+        }
+        const finalConfs = (fin.decoded?.tokens || [])
+          .map((t: any) => Number(t?.confidence))
+          .filter((n: number) => Number.isFinite(n) && n > 0)
+        if (finalConfs.length) setSignalConfidence(finalConfs.reduce((a, b) => a + b, 0) / finalConfs.length)
         // Report recited range (analytics / SDK accounting) regardless of outcome.
         if (surahId && ayat?.length) {
           const from = Math.min(...ayat.map((a) => a.number))
@@ -525,7 +539,6 @@ export function ReciteCheck({
     }
 
     const hasQuranLabHeads = !!(qlFinish?.heads && qlFinish.heads['log_probs'] && qlFinish.heads['inter1_log_probs'])
-    const hasQuranLabTokens = quranLabTokensRef.current.length > 0
     // Only real Quran Lab audio evidence activates the Quran Lab path; decoded
     // text alone is never used to judge a recitation.
     const useQuranLab = hasQuranLabHeads || hasQuranLabTokens
@@ -602,9 +615,12 @@ export function ReciteCheck({
               context,
               units: ru.units,
               wordCount: ru.wordCount,
-              preset: 'strict',
-              // Unvalidated checks are shown with an explicit "not validated" label.
-              optIn: ['unvalidated', 'experimental'],
+              preset,
+              // The loaded calibration marks its site classes "unverified".
+              // Opt in by status (as the docs' vectors opt in by class) so the
+              // engine's flags actually gate the check; the screen labels them
+              // as not validated yet.
+              optIn: ['unverified', 'experimental'],
             })
             const flaggedWords = new Set<number>()
             for (const f of analysis.flags) flaggedWords.add(f.word)
@@ -683,38 +699,58 @@ export function ReciteCheck({
 
   const timer = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
   const active = phase === 'recording-verify'
-  const progressCount = Math.max(0, cursor + 1)
-  const total = canonicalWords.length
+  const quranLabOn = quranLabConfigured()
+  const fallbackActive = !quranLabOn || quranLabStatus === 'error' || quranLabStatus === 'unavailable'
+  const checkerState = active
+    ? { dot: 'bg-destructive animate-pulse', title: 'Listening' }
+    : quranLabOn && quranLabStatus === 'ready'
+      ? { dot: 'bg-emerald-500', title: 'Quran checker ready' }
+      : quranLabOn && (quranLabStatus === 'loading' || quranLabStatus === 'idle')
+        ? { dot: 'bg-amber-500 animate-pulse', title: 'Loading Quran checker' }
+        : quranLabOn
+          ? { dot: 'bg-destructive', title: 'Quran checker unavailable — using local fallback' }
+          : { dot: 'bg-amber-500', title: 'Local checker' }
+  const resultTitle = result
+    ? result.passed
+      ? 'Full tally — no flags'
+      : `Not tally · ${result.wrongCount} flagged, ${result.skippedCount} not reached`
+    : ''
 
   return (
-    <div className="rounded-xl border bg-muted/30 p-3 space-y-3" data-testid="recite-check">
-      {/* LIVE FOLLOW-ALONG (canonical Quran words only) */}
+    <div className="rounded-xl border bg-muted/30 p-3 space-y-2.5" data-testid="recite-check">
+      {/* Canonical word follow-along — visual status only, no distracting text */}
       <div className="rounded-xl border bg-background/60 p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {revealed ? 'What was checked' : 'Following the ayah · recite from memory'}
-          </span>
-          <div className="flex items-center gap-1.5">
-            {active && <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">● Listening live</Badge>}
-            {active && quranLabConfigured() && (quranLabStatus === 'loading' || quranLabStatus === 'idle') && <Badge variant="outline" className="text-[10px]">Loading Quran checker…</Badge>}
-            {quranLabConfigured() && quranLabStatus === 'ready' && <Badge variant="outline" className="text-[10px] text-primary border-primary/30">Quran checker ready</Badge>}
-            {active && (!quranLabConfigured() || quranLabStatus === 'error' || quranLabStatus === 'unavailable') && localAsrStatus === 'loading' && <Badge variant="outline" className="text-[10px]">Loading local checker…</Badge>}
-            {active && (!quranLabConfigured() || quranLabStatus === 'error' || quranLabStatus === 'unavailable') && localAsrStatus === 'ready' && <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">Local checker ready</Badge>}
+        <div className="flex items-center justify-between gap-2" dir="ltr">
+          <div className="flex items-center gap-2">
+            <span className={cn('h-2 w-2 rounded-full', checkerState.dot)} title={checkerState.title} aria-label={checkerState.title} />
             {result && (
-              <Badge variant="outline" className={cn('text-[11px]', result.passed ? 'border-primary/60 text-primary bg-primary/10' : 'border-destructive/60 text-destructive bg-destructive/10')}>
-                {result.passed ? '✅ Tally — no flags' : `⚠️ Not tally · ${result.mistakes} flagged`}
-              </Badge>
+              <span
+                className={cn('h-2 w-2 rounded-full', result.passed ? 'bg-emerald-500' : 'bg-destructive')}
+                title={resultTitle}
+                aria-label={resultTitle}
+              />
             )}
+            {active && <span className="text-[10px] tabular-nums text-muted-foreground">{timer}</span>}
           </div>
+          <button
+            type="button"
+            onClick={() => setShowFullAyah((v) => !v)}
+            aria-pressed={showFullAyah}
+            aria-label="Show full ayah to follow along"
+            title="Show full ayah to follow along"
+            className={cn('rounded-md px-1.5 py-0.5 text-sm leading-none', showFullAyah ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:bg-muted')}
+          >
+            {showFullAyah ? '◉' : '◎'}
+          </button>
         </div>
 
-        {/* Canonical word follow-along (no ASR-generated Quran text). */}
         <div dir="rtl" lang="ar" className="min-h-[3.25rem] rounded-md bg-muted/20 p-3">
           <div className="flex flex-wrap gap-x-2 gap-y-2 leading-loose justify-start" aria-label="Ayah words">
             {canonicalWords.map((w, i) => {
               const isCurrent = i === cursor
               const isPast = i <= cursor
               const visible = showFullAyah || isPast || revealed
+              const verdict = revealed ? result?.words[i]?.verdict : undefined
               return (
                 <span
                   key={`${i}-${w}`}
@@ -724,9 +760,9 @@ export function ReciteCheck({
                     !revealed && isCurrent && 'bg-primary/15 text-primary ring-1 ring-primary/30',
                     !revealed && isPast && !isCurrent && 'text-foreground/90',
                     !revealed && !isPast && showFullAyah && 'text-muted-foreground/50',
-                    revealed && result?.words[i]?.verdict === 'correct' && 'bg-primary/15 text-primary',
-                    revealed && result?.words[i]?.verdict === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy',
-                    revealed && result?.words[i]?.verdict === 'skipped' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                    verdict === 'correct' && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+                    verdict === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy',
+                    verdict === 'skipped' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
                   )}
                 >
                   {visible ? w : 'ـ'}
@@ -734,78 +770,93 @@ export function ReciteCheck({
               )
             })}
           </div>
-          {!revealed && !showFullAyah && cursor < 0 && (
-            <p className="text-xs text-muted-foreground mt-2" dir="ltr">The ayah is hidden for memorisation. Your place will appear here as you recite.</p>
-          )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 flex-wrap" dir="ltr">
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
-              <input type="checkbox" checked={showFullAyah} onChange={(e) => setShowFullAyah(e.target.checked)} className="accent-primary" />
-              Show full ayah to follow along
-            </label>
-          </div>
-          <span className="text-[11px] text-muted-foreground">{Math.min(progressCount, total)}/{total} words reached</span>
+        {/* Per-word status dots (green checked, red flagged, amber not reached) */}
+        <div className="flex items-center justify-center gap-1 flex-wrap" dir="ltr" aria-label="Word status">
+          {canonicalWords.map((_, i) => {
+            const verdict = revealed ? result?.words[i]?.verdict : undefined
+            const color = verdict === 'wrong'
+              ? 'bg-destructive'
+              : verdict === 'skipped'
+                ? 'bg-amber-500'
+                : verdict === 'correct' || (!revealed && i <= cursor)
+                  ? 'bg-emerald-500'
+                  : 'bg-muted-foreground/25'
+            return <span key={i} className={cn('h-1.5 w-1.5 rounded-full', color, !revealed && i === cursor && 'ring-1 ring-primary')} />
+          })}
         </div>
 
         {active && (
-          <div className="space-y-1.5" dir="ltr">
-            <div className="flex items-center gap-2">
-              <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
-                <div className="h-full rounded-full bg-primary transition-all duration-150" style={{ width: `${Math.max(4, Math.round(micLevel * 100))}%` }} />
-              </div>
-              <span className="text-[10px] text-muted-foreground w-14 shrink-0">{micLevel > 0.02 ? 'Mic heard' : 'Mic…'}</span>
-            </div>
-            {statusNote && <p className="text-[11px] text-muted-foreground">{statusNote}</p>}
-            {!quranLabConfigured() && (
-              <p className="text-[11px] text-amber-700/90">Quran Lab key is not active on this deployment, so browser/local fallback is being used. Add NEXT_PUBLIC_QURANLAB_KEY in Vercel and redeploy for Quran-specific checking.</p>
-            )}
-            {active && signalConfidence != null && (
-              <p className="text-[10px] text-muted-foreground">Quran Lab signal: {Math.round(signalConfidence * 100)}%</p>
-            )}
+          <div className="h-1.5 rounded-full bg-muted overflow-hidden" dir="ltr" aria-label="Microphone level">
+            <div className="h-full rounded-full bg-primary transition-all duration-150" style={{ width: `${Math.max(4, Math.round(micLevel * 100))}%` }} />
           </div>
         )}
       </div>
 
-      {/* REVEALED COMPARISON */}
-      {revealed && result && (
-        <div className="rounded-xl border bg-background/60 p-3 space-y-2" dir="ltr">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Result · actual ayah comparison</div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-            <span><span className="text-primary">● checked · no flag</span> · <span className="text-destructive">〰 flagged (not validated yet)</span> · <span className="text-amber-600">● not reached</span></span>
-            {result.wrongCount > 0 && <span className="text-destructive">{result.wrongCount} flagged</span>}
-            {result.skippedCount > 0 && <span className="text-amber-600">{result.skippedCount} not reached</span>}
-            <span className="ml-auto">{Math.round(result.score * 100)}% words correct</span>
-          </div>
-          {statusNote && <p className="text-[11px] text-destructive">{statusNote}</p>}
-        </div>
-      )}
-
+      {/* Main controls — icons + essential actions only */}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={onPlayReference}>▶ Play the reciter</Button>
+        <Button size="sm" variant="outline" onClick={onPlayReference} aria-label="Play reciter" title="Play reciter">▶</Button>
         {(phase === 'idle' || phase === 'done') && (
-          <Button size="sm" onClick={verify}>{attempts > 0 ? '🎙 Recite again from memory' : '🎙 Recite from memory & check'}</Button>
+          <Button size="sm" onClick={verify}>{attempts > 0 ? '🎙 Recite again' : '🎙 Recite & check'}</Button>
         )}
         {phase === 'recording-verify' && (
-          <Button size="sm" variant="destructive" onClick={stopAndScore}>■ Stop ({timer}) &amp; reveal ayah</Button>
+          <Button size="sm" variant="destructive" onClick={stopAndScore}>■ Stop</Button>
         )}
-        {phase === 'scoring' && <span className="text-xs text-muted-foreground">Checking your recitation…</span>}
-        {phase === 'done' && <Button size="sm" variant="ghost" onClick={reset}>Reset</Button>}
-        <span className="text-[11px] text-muted-foreground ml-auto">{label}</span>
+        {phase === 'scoring' && <span className="text-sm text-muted-foreground" aria-label="Checking">⏳</span>}
+        {phase === 'done' && <Button size="sm" variant="ghost" onClick={reset} aria-label="Reset" title="Reset">↺</Button>}
+        <span className="text-[10px] text-muted-foreground ml-auto">{label}</span>
       </div>
 
-      {takeUrl && (
-        <div className="flex items-center gap-2.5">
-          <audio controls src={takeUrl} className="h-9 flex-1 min-w-0" />
-          <span className="text-[10px] text-muted-foreground shrink-0">your take · stays on this device</span>
-        </div>
-      )}
+      {takeUrl && <audio controls src={takeUrl} className="h-9 w-full" />}
 
-      {required && !result?.passed && (
-        <p className="text-[11px] text-muted-foreground">A complete tally is needed to continue — retry as many times as you like.</p>
-      )}
-      <p className="text-[10px] text-muted-foreground">Quran text reference: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim). Automatic checking uses Quran Lab signals when available and assists memorisation; some automatic checks are not validated yet. A qualified teacher confirms tajweed.</p>
+      {/* Compact footer — status notes, settings, legend, notes and credit */}
+      <details className="rounded-lg border bg-background/40 px-3 py-1.5 text-[11px] text-muted-foreground" dir="ltr">
+        <summary className="cursor-pointer select-none list-none flex items-center gap-1.5 py-0.5">
+          <span aria-hidden="true">ⓘ</span>
+          <span className="sr-only">Details</span>
+          {result && (
+            <span className="flex items-center gap-1">
+              {result.wrongCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-destructive" title={`${result.wrongCount} flagged`} />}
+              {result.skippedCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title={`${result.skippedCount} not reached`} />}
+            </span>
+          )}
+        </summary>
+        <div className="mt-2 space-y-1.5 pb-1">
+          <p>Recite from memory; the ayah appears as you go. Stop to check.</p>
+          {statusNote && <p className="text-destructive">{statusNote}</p>}
+          {active && quranLabOn && (quranLabStatus === 'loading' || quranLabStatus === 'idle') && <p>Loading Quran checker…</p>}
+          {quranLabOn && quranLabStatus === 'ready' && <p>Quran checker ready.</p>}
+          {active && fallbackActive && localAsrStatus === 'loading' && <p>Loading local checker…</p>}
+          {active && fallbackActive && localAsrStatus === 'ready' && <p>Local checker ready.</p>}
+          {!quranLabOn && <p className="text-amber-700/90">Quran Lab key is not active here; using local fallback. Set NEXT_PUBLIC_QURANLAB_KEY in Vercel for Quran-specific checking.</p>}
+          {active && fallbackActive && quranLabOn && <p className="text-amber-700/90">Quran Lab is unavailable right now; using local fallback.</p>}
+          {active && signalConfidence != null && <p>Quran Lab signal: {Math.round(signalConfidence * 100)}%</p>}
+          {active && <p>Mic: {micLevel > 0.02 ? 'heard' : 'listening'}</p>}
+          {result && (
+            <p>
+              <span className="text-emerald-600">● checked · no flag</span> · <span className="text-destructive">● flagged (not validated yet)</span> · <span className="text-amber-600">● not reached</span> · {Math.round(result.score * 100)}% checked
+            </p>
+          )}
+          {quranLabOn && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+              <span>Sensitivity:</span>
+              {(['strict', 'balanced', 'sensitive'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPreset(p)}
+                  className={cn('rounded border px-1.5 py-0.5 text-[10px] capitalize', preset === p ? 'border-primary text-primary bg-primary/10' : 'border-muted')}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
+          {required && !result?.passed && <p>A complete tally is needed to continue — retry as many times as you like.</p>}
+          <p>Quran text: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim). Automatic checking assists memorisation; some checks are not validated yet. A qualified teacher confirms tajweed.</p>
+        </div>
+      </details>
     </div>
   )
 }
