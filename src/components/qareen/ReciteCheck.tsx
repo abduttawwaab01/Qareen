@@ -590,7 +590,15 @@ export function ReciteCheck({
     if (useQuranLab && hasQuranLabTokens && ru?.units?.length) {
       tokenPos = alignTokenCursor(quranLabTokensRef.current, ru.units, ru.wordsPerUnit)
       tokenCoverage = tokenPos.coverage
-      if (tokenPos.cursorWord >= 0) advanceCursor(tokenPos.cursorWord)
+      // Use the final-take alignment as the source of truth. Live chunks can
+      // advance optimistically; the final decoded token stream decides reach.
+      if (tokenPos.cursorWord >= 0) {
+        cursorRef.current = Math.min(tokenPos.cursorWord, canonicalRef.current.length - 1)
+        setCursor(cursorRef.current)
+      } else {
+        cursorRef.current = -1
+        setCursor(-1)
+      }
     } else if (!useQuranLab) {
       const a = alignWordSequence(canonicalRef.current, chosen)
       if (a.cursor >= 0) advanceCursor(a.cursor)
