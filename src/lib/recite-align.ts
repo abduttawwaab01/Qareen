@@ -70,8 +70,9 @@ export function alignWordSequence(
 
 /**
  * Monotonic token-id alignment: map a stream of decoded CTC token ids to the
- * expected unit sequence from `model.reference.units()`. Returns the index of
- * the last expected WORD (0-based) reached, plus a per-word reached mask.
+ * expected unit sequence from `model.reference.units()`. Returns the
+ * follow-along cursor — the furthest word reached IN ORDER (every word before
+ * it reached too) — plus a per-word reached mask.
  *
  * This is POSITION TRACKING only (no correctness judgement). It aligns the
  * decoded token stream to the expected units with a longest-common-subsequence
@@ -80,6 +81,12 @@ export function alignWordSequence(
  * coverage/end snaps or match ratios: a word counts as reached only from the
  * tokens actually aligned to it, and the engine's flags remain the only basis
  * for right/wrong.
+ *
+ * The cursor walks the reached words from the START and stops at the first
+ * word nothing aligned to, so a stray token matching a later word (a
+ * lengthened vowel, a repeated sound, ambient noise decoding a vowel) never
+ * makes the live reveal jump ahead: words appear one by one as the learner
+ * reads them. Scoring reads the reached mask, never the cursor.
  */
 export function alignTokenCursor(
   heardTokenIds: number[],
@@ -157,11 +164,16 @@ export function alignTokenCursor(
     }
   }
 
-  // Follow-along cursor: the largest word index with a matched unit.
+  // Follow-along cursor: the furthest word reached IN ORDER — every word
+  // before it reached too. A stray token matching a later word (lengthened
+  // vowels, repeats, noise) still marks that word in the mask above, but it
+  // cannot move the cursor past the first unreached word, so the reveal stays
+  // progressive: words appear one by one as the learner reads them. Scoring
+  // reads the mask, never this cursor.
   let cursorWord = -1
-  for (let k = 0; k < expectedWordsPerUnit.length; k++) {
-    const w = expectedWordsPerUnit[k] ?? -1
-    if (w >= 0 && expectedUnits[k] !== 1 && wordReached[w]) cursorWord = Math.max(cursorWord, w)
+  for (let w = 0; w <= maxWord; w++) {
+    if (wordReached[w]) cursorWord = w
+    else break
   }
   const lastWord = maxWord
   const reachedEnd = lastWord >= 0 && wordReached[lastWord] === true

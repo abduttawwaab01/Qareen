@@ -121,7 +121,24 @@ function main() {
   const skipped = alignTokenCursor(heardWithoutMiddle, units, words)
   assert(skipped.wordReached[middleWord] === false, `skipped word ${middleWord} must stay unreached`)
   assert(skipped.wordReached[lastWord] === true, "words after a skipped middle word should still be reached")
-  assert(skipped.cursorWord === lastWord, `cursor should advance past skipped word, got ${skipped.cursorWord}`)
+  assert(skipped.cursorWord === middleWord - 1, `follow-along cursor stops at the skipped word, got ${skipped.cursorWord}`)
+
+  // Regression (live follow-along reveal): a stray token matching a LATER
+  // word's unit — a lengthened vowel repeated, ambient noise decoding a
+  // vowel — must not make the reveal jump to the end. The cursor only
+  // advances over words reached in order, so words keep appearing one by one
+  // while the learner recites; the reached mask stays honest about the match.
+  const middleTokens = new Set<number>()
+  for (let idx = 0; idx < units.length; idx++) {
+    if (words[idx] > firstWord && words[idx] < lastWord && units[idx] !== 1) middleTokens.add(units[idx])
+  }
+  const strayIdx = units.findIndex((_, idx) => words[idx] === lastWord && units[idx] !== 1 && !middleTokens.has(units[idx]))
+  assert(strayIdx >= 0, "expected a last-word unit not used by the middle words")
+  const firstWordTokens = units.filter((_, idx) => words[idx] === firstWord && units[idx] !== 1)
+  const strayHeard = alignTokenCursor([...firstWordTokens, units[strayIdx]], units, words)
+  assert(strayHeard.wordReached[firstWord] === true, "first word must be reached")
+  assert(strayHeard.wordReached[lastWord] === true, "the stray token still marks the last word reached in the mask")
+  assert(strayHeard.cursorWord === firstWord, `stray late token must not jump the follow-along cursor (got ${strayHeard.cursorWord})`)
 
   // A wrong-ayah stream must not snap to the last word.
   const randomish = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
