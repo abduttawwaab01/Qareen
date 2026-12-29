@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import type { ReciteScore } from '@/lib/recite-check'
+import { quranDisplayAyahText } from '@/lib/arabic'
 import { ReciteCheck } from '../ReciteCheck'
 import { FillMissingWords, type FillResult } from '../FillMissingWords'
 
@@ -103,7 +104,10 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   }, [surah, passage])
 
   const currentAyah = ayat[0] ?? null
-  const fullText = ayat.map((a) => a.uthmani).join(' ')
+  // Mushaf-true display: the embedded Bismillah presentation prefix of ayah 1
+  // is not part of the ayah's own text, and Quranic annotation signs attach to
+  // the word they govern — exactly as the reader shows them.
+  const fullText = ayat.map((a) => quranDisplayAyahText(a.uthmani, passage?.surahId, a.number)).join(' ')
 
   function playPassage(times = 1) {
     if (!surah || !passage) return
@@ -149,6 +153,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     setBusy(true)
     try {
       const recite = verifyResult
+      const reciteUnjudged = !!recite && (recite.unjudged === true || recite.words.some((w) => w.verdict === 'unjudged'))
       // An incomplete recitation or blank-fill check brings the ayah back for another round.
       const finalGrade = (recite && !recite.passed) || (blankResult && !blankResult.passed) ? 'AGAIN' : g
       const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string }>('/hifz/review', {
@@ -156,15 +161,22 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
         grade: finalGrade,
         confidence,
         recite: recite
-          ? {
-              score: recite.score,
-              passed: recite.passed,
-              mistakes: recite.mistakes,
-              wrongCount: recite.wrongCount,
-              skippedCount: recite.skippedCount,
-              mode: recite.mode,
-              transcript: recite.transcript.slice(0, 1000),
-            }
+          ? reciteUnjudged
+            ? {
+                passed: false,
+                unjudged: true,
+                mode: recite.mode,
+                transcript: recite.transcript.slice(0, 1000),
+              }
+            : {
+                score: recite.score,
+                passed: recite.passed,
+                mistakes: recite.mistakes,
+                wrongCount: recite.wrongCount,
+                skippedCount: recite.skippedCount,
+                mode: recite.mode,
+                transcript: recite.transcript.slice(0, 1000),
+              }
           : null,
       })
       setSchedule(res.schedule)
@@ -305,7 +317,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             <>
               {currentAyah && (
                 <div className="rounded-2xl border bg-primary/[0.03] p-4">
-                  <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic">{currentAyah.uthmani} <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
+                  <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic"><span className="quran-text">{quranDisplayAyahText(currentAyah.uthmani, passage?.surahId, currentAyah.number)}</span> <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
                   {currentAyah.translation && <p className="text-xs text-muted-foreground mt-2 text-left" dir="ltr">{currentAyah.translation}</p>}
                 </div>
               )}
@@ -318,7 +330,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             <>
               {ayat.map((a) => (
                 <div key={a.number} className="text-right">
-                  <Arabic text={a.uthmani} size={30} />
+                  <Arabic text={quranDisplayAyahText(a.uthmani, passage?.surahId, a.number)} size={30} />
                   {a.translation && <p className="text-xs text-muted-foreground mt-1 text-left">{a.number}. {a.translation}</p>}
                 </div>
               ))}
@@ -330,7 +342,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             <>
               {currentAyah && (
                 <div className="rounded-2xl border bg-primary/[0.03] p-4">
-                  <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic">{currentAyah.uthmani} <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
+                  <p dir="rtl" className="text-2xl sm:text-3xl leading-[2.1] text-right font-arabic"><span className="quran-text">{quranDisplayAyahText(currentAyah.uthmani, passage?.surahId, currentAyah.number)}</span> <span className="text-gold text-xl">﴿{currentAyah.number}﴾</span></p>
                 </div>
               )}
               <Label>Repetitions · {repeats}×</Label>
@@ -379,13 +391,13 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
               ) : (
                 <div className="space-y-1.5">
                   <Button className="w-full" variant="outline" disabled onClick={() => {}}>
-                    {verifyResult ? 'Get a full tally to rate this ayah' : 'Verify your recitation to continue'}
+                    {verifyResult ? 'Pass the recitation check to rate this ayah' : 'Verify your recitation to continue'}
                   </Button>
                   {verifyResult && !verifyResult.passed && (
                     <button
                       type="button"
                       className="w-full text-center text-[11px] text-muted-foreground underline"
-                      onClick={() => { setVerifyOverride(true); toast('Marked as not tally — this ayah will return for another round.') }}
+                      onClick={() => { setVerifyOverride(true); toast('Marked for review — this ayah will return for another round.') }}
                     >
                       Continue anyway (marked for review)
                     </button>
@@ -424,7 +436,11 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                   )}
                   {verifyResult && (
                     <Badge variant="outline" className={cn(verifyResult.passed ? 'border-primary text-primary' : 'border-destructive text-destructive')}>
-                      {verifyResult.passed ? '✅ Recitation tally' : `⚠️ ${verifyResult.mistakes} word${verifyResult.mistakes === 1 ? '' : 's'} flagged`}
+                      {verifyResult.passed
+                        ? '✅ Recitation passed'
+                        : verifyResult.unjudged === true || verifyResult.words.some((w) => w.verdict === 'unjudged')
+                          ? '⊙ Recitation not checked'
+                          : `⚠️ ${verifyResult.wrongCount} flagged, ${verifyResult.skippedCount} not reached`}
                     </Badge>
                   )}
                 </div>

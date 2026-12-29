@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
         mistakes?: number
         wrongCount?: number
         skippedCount?: number
+        unjudged?: boolean
         mode?: string
         transcript?: string
       } | null
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
 
     const recite = body.recite
     const recitePassed = typeof recite?.passed === "boolean" ? recite.passed : null
+    const reciteUnjudged = recite?.unjudged === true
     const finalGrade = recitePassed === false ? "AGAIN" : body.grade
     const { scheduleReview } = await import("@/lib/srs")
     const result = scheduleReview(
@@ -125,8 +127,10 @@ export async function POST(req: NextRequest) {
       },
       recitePassed,
       encouragement:
-        recitePassed === false
-          ? "A few words were flagged — this ayah is scheduled again shortly so you can recite it cleanly. You'll get it, in sha Allah."
+        reciteUnjudged
+          ? "The recitation was heard but could not be checked automatically — this ayah is scheduled again shortly, in sha Allah."
+          : recitePassed === false
+            ? "A few words were flagged — this ayah is scheduled again shortly so you can recite it cleanly. You'll get it, in sha Allah."
           : finalGrade === "AGAIN"
             ? "That is completely normal — this passage is scheduled again shortly, and it will stick with gentle repetition."
             : finalGrade === "HARD"

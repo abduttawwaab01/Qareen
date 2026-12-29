@@ -43,8 +43,10 @@ async function main() {
   await db.ayah.deleteMany()
   await db.surah.deleteMany()
 
-  const pageCount = new Map<number, number>()
-  for (const a of corpus.ayahs) pageCount.set(a.s, Math.max(pageCount.get(a.s) ?? 0, a.p))
+  // pageStart is the FIRST Mushaf page of the surah (its ayah 1 page),
+  // not the last page it spans.
+  const firstPage = new Map<number, number>()
+  for (const a of corpus.ayahs) firstPage.set(a.s, Math.min(firstPage.get(a.s) ?? 999, a.p))
 
   await db.surah.createMany({
     data: corpus.surahs.map((s) => ({
@@ -54,7 +56,7 @@ async function main() {
       nameTranslation: s.nameTranslation,
       revelationType: s.revelationType,
       ayahCount: s.ayahCount,
-      pageStart: pageCount.get(s.id) ?? 1,
+      pageStart: firstPage.get(s.id) ?? 1,
     })),
   })
   await db.ayah.createMany({

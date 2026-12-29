@@ -20,7 +20,7 @@
 
 import { normalizeArabic } from "./arabic"
 
-export type WordVerdict = "correct" | "wrong" | "skipped"
+export type WordVerdict = "correct" | "wrong" | "skipped" | "unjudged"
 export type ReciteMode = "speech" | "guided" | "server"
 
 export interface WordResult {
@@ -36,9 +36,13 @@ export interface ReciteScore {
   wrongCount: number
   skippedCount: number
   extraHeardCount: number
-  passed: boolean // "tally" — every word recited correctly
+  passed: boolean // passed the recitation check (see ReciteCheck pass rule)
   transcript: string
   mode: ReciteMode
+  /** Engine flagged words whose calibration check is not validated yet. */
+  unvalidated?: boolean
+  /** Heard, but not judged (no calibrated engine run) — no score/mistakes. */
+  unjudged?: boolean
 }
 
 /** Recitation-specific folding on top of the search normaliser. */

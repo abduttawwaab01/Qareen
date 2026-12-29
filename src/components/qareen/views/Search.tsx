@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { quranDisplayAyahText } from '@/lib/arabic'
 
 type Result = { surahId: number; ayahNumber: number; juz: number; page: number; uthmani: string; translation: string; transliteration: string }
 type SearchResp = {
@@ -115,9 +116,9 @@ function AyahRow({ r, onOpen, translationFirst }: { r: Result; onOpen: () => voi
           <Badge variant="outline" className="text-[10px]">{r.surahId}:{r.ayahNumber} · Juz {r.juz}</Badge>
           <span className="text-xs text-primary">Open →</span>
         </div>
-        {!translationFirst && <div className="text-right mb-2"><Arabic text={r.uthmani} size={24} /></div>}
+        {!translationFirst && <div className="text-right mb-2"><Arabic text={quranDisplayAyahText(r.uthmani, r.surahId, r.ayahNumber)} size={24} /></div>}
         <p className="text-xs text-muted-foreground leading-relaxed">{r.translation}</p>
-        {translationFirst && <div className="text-right mt-2"><Arabic text={r.uthmani} size={22} /></div>}
+        {translationFirst && <div className="text-right mt-2"><Arabic text={quranDisplayAyahText(r.uthmani, r.surahId, r.ayahNumber)} size={22} /></div>}
       </CardContent>
     </Card>
   )

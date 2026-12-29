@@ -23,6 +23,7 @@ import { setPendingRecitation } from '../pendingShare'
 import { ReciteCheck } from '../ReciteCheck'
 import { DonationCard } from '../DonationNudge'
 import { getStoredTheme, setThemeChoice } from '@/lib/theme'
+import { quranDisplayAyahText } from '@/lib/arabic'
 
 // ─────────── Recitation studio (local recording, honest about limits) ───────────
 
@@ -104,14 +105,17 @@ export function Recite() {
               <Badge variant="outline">{data?.surah.nameEnglish} {surahId}:{ayah}</Badge>
               {!checkActive && (
                 <>
-                  <div><Arabic text={current.uthmani} size={32} /></div>
+                  <div><Arabic text={quranDisplayAyahText(current.uthmani, Number(surahId), Number(ayah))} size={32} /></div>
                   {current.translation && <p className="text-xs text-muted-foreground">{current.translation}</p>}
                 </>
               )}
             </div>
             <ReciteCheck
-              words={current.uthmani.split(/\s+/).filter(Boolean)}
+              words={quranDisplayAyahText(current.uthmani, Number(surahId), Number(ayah)).split(/\s+/).filter(Boolean)}
+              ayat={[{ number: Number(ayah), uthmani: current.uthmani }]}
               label={`${surahId}:${ayah}`}
+              surahId={Number(surahId)}
+              ayahNumber={Number(ayah)}
               onPlayReference={() => current && player.playTracks([{ surahId: Number(surahId), ayahNumber: Number(ayah), label: `Reference ${surahId}:${ayah}` }], 0)}
               onActiveChange={setCheckActive}
             />

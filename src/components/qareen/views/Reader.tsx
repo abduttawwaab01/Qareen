@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { quranAyahText, quranDisplayAyahText, quranDisplayText, quranDisplayWords } from '@/lib/arabic'
 
 type Ayah = {
   number: number; globalNumber: number; juz: number; page: number; hizbQuarter: number; manzil: number
@@ -235,7 +236,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
 
   function shareExternal(a: Ayah) {
     const url = `${window.location.origin}/#/quran/${surahId}?ayah=${a.number}`
-    const text = `${a.uthmani}\n\n— ${data?.surah.nameEnglish} ${surahId}:${a.number} · Saheeh Int'l: ${a.translation ?? ''}\n${url}`
+    const text = `${quranDisplayAyahText(a.uthmani, surahId, a.number)}\n\n— ${data?.surah.nameEnglish} ${surahId}:${a.number} · Saheeh Int'l: ${a.translation ?? ''}\n${url}`
     if (navigator.share) {
       navigator.share({ title: `Qur'an ${surahId}:${a.number}`, text }).catch(() => {})
     } else {
@@ -245,7 +246,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
   }
 
   function shareToCommunity(a: Ayah) {
-    const display = a.bismillahSplit ? a.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : a.uthmani
+    const display = quranAyahText(a.uthmani, surahId, a.number)
     setPendingVerse({
       surahId,
       surahName: data?.surah.nameEnglish ?? `Surah ${surahId}`,
@@ -461,7 +462,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
         <div className="space-y-3 mt-2">
           {data.ayat.map((a) => {
             const isPlaying = currentTrack && currentTrack.surahId === surahId && currentTrack.ayahNumber === a.number
-            const displayText = a.bismillahSplit ? a.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : a.uthmani
+            const displayText = quranAyahText(a.uthmani, surahId, a.number)
             const tajOn = prefs.tajweed || verseTaj.has(a.number)
             const tajSegs = tajOn ? ayahSegments(taj.markup, surahId, a.number, a.bismillahSplit) : null
             return (
@@ -606,7 +607,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
           <div className="px-4 pb-10 space-y-4">
             {tafsirFor && (
               <div className="rounded-xl bg-accent/40 p-4 text-right">
-                <Arabic text={tafsirFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '')} size={Math.min(28, prefs.arabicFontSize)} />
+                <Arabic text={quranDisplayAyahText(tafsirFor.uthmani, surahId, tafsirFor.number)} size={Math.min(28, prefs.arabicFontSize)} />
               </div>
             )}
             {tafsirLoading ? (
@@ -650,22 +651,23 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
             <DialogTitle className="text-base">Meaning & tajweed rules · {s.id}:{meaningFor?.number}</DialogTitle>
           </DialogHeader>
           {meaningFor && (() => {
-            const displayText = meaningFor.bismillahSplit ? meaningFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : meaningFor.uthmani
+            const displayText = quranAyahText(meaningFor.uthmani, surahId, meaningFor.number)
             const segs = ayahSegments(taj.markup, surahId, meaningFor.number, meaningFor.bismillahSplit) ?? []
             const rules = rulesInSegments(segs)
-            const words = alignedTokens(displayText)
+            const words = quranDisplayWords(displayText)
             const tajWords = segmentsToWords(segs)
             const tajWordIndices = mapWordsToWbwIndices(tajWords, displayText)
             const selectedTajWord = meaningWordIndex === null ? null : tajWords[tajWordIndices.indexOf(meaningWordIndex)] ?? null
             const selectedRules = selectedTajWord?.rules ?? []
             const selectedIndex = meaningWordIndex ?? 0
             const selected = meaningWordIndex === null ? null : wordDetail(wbw, surahId, meaningFor.number, selectedIndex)
-            const selectedWordText = meaningWordIndex === null ? null : words[selectedIndex]
+            const selectedWord = meaningWordIndex === null ? null : words.find((w) => w.tokenIndex === meaningWordIndex) ?? null
+            const selectedWordText = selectedWord?.text ?? null
             const selectedAudioUrl = selected?.audioUrl
             return (
               <div className="space-y-4">
                 <div dir="rtl" className="rounded-xl bg-accent/30 p-3 text-right">
-                  <Arabic text={displayText} size={Math.min(30, prefs.arabicFontSize)} />
+                  <Arabic text={quranDisplayText(displayText)} size={Math.min(30, prefs.arabicFontSize)} />
                 </div>
                 {selectedWordText && (
                   <div className="rounded-xl border bg-muted/30 p-3 space-y-2.5">
@@ -715,20 +717,21 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
                 <div>
                   <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Tap any word — tajweed, meaning, real voice &amp; pronunciation</p>
                   <div dir="rtl" className="flex flex-wrap gap-1.5">
-                    {words.map((w, i) => {
-                      const detail = wordDetail(wbw, surahId, meaningFor.number, i)
-                      const isPauseMark = detail.meaning === null && detail.transliteration === null && detail.audioUrl === null
+                    {words.map((w) => {
+                      const wordIndex = w.tokenIndex
+                      const detail = wordDetail(wbw, surahId, meaningFor.number, wordIndex)
+                      const isPauseMark = !w.arabic || (detail.meaning === null && detail.transliteration === null && detail.audioUrl === null)
                       return (
                         <button
-                          key={`${w}-${i}`}
+                          key={`${wordIndex}-${w.text}`}
                           disabled={isPauseMark}
-                          onClick={() => openWordBreakdown(meaningFor, i)}
+                          onClick={() => openWordBreakdown(meaningFor, wordIndex)}
                           className={cn(
                             'rounded-lg border px-2 py-1 text-center disabled:opacity-50',
-                            meaningWordIndex === i ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent',
+                            meaningWordIndex === wordIndex ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent',
                           )}
                         >
-                          <span dir="rtl" className="quran-text font-scheherazade block text-lg leading-tight">{w}</span>
+                          <span dir="rtl" className="quran-text font-scheherazade block text-lg leading-tight">{w.text}</span>
                           {detail.meaning && (
                             <span className="block text-[9px] font-sans leading-tight opacity-80 max-w-28">{detail.meaning}</span>
                           )}
@@ -785,7 +788,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
           </DialogHeader>
           {shareFor && (
             <div dir="rtl" className="rounded-xl bg-accent/40 p-3 text-right">
-              <Arabic text={shareFor.bismillahSplit ? shareFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : shareFor.uthmani} size={Math.min(26, prefs.arabicFontSize)} />
+              <Arabic text={quranDisplayAyahText(shareFor.uthmani, surahId, shareFor.number)} size={Math.min(26, prefs.arabicFontSize)} />
             </div>
           )}
           <div className="space-y-2">
@@ -801,7 +804,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
               onClick={async () => {
                 if (!shareFor) return
                 try {
-                  const display = shareFor.bismillahSplit ? shareFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : shareFor.uthmani
+                  const display = quranAyahText(shareFor.uthmani, surahId, shareFor.number)
                   const result = await shareAyahAsImage({
                     surahId,
                     ayahNumber: shareFor.number,
@@ -823,7 +826,7 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
               onClick={async () => {
                 if (!shareFor) return
                 try {
-                  const display = shareFor.bismillahSplit ? shareFor.uthmani.replace(/^\S+\s+\S+\s+\S+\s+\S+\s+/, '') : shareFor.uthmani
+                  const display = quranAyahText(shareFor.uthmani, surahId, shareFor.number)
                   const blob = await renderAyahShareCard({
                     surahId,
                     ayahNumber: shareFor.number,

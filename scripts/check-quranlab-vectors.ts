@@ -1,6 +1,10 @@
 // Validate the documented engine in src/lib/quranlab-engine.ts against
 // Quran Lab's published engine vectors (https://sdk.quranlab.ai/docs/engine).
 // Run: npx tsx scripts/check-quranlab-vectors.ts [path-to-vector-json]
+//
+// Every published number and flag is checked: per-site class evidence,
+// flagged classes and site class for EVERY site set, the per-word readout
+// (value, label, class and flag) for EVERY word set, and every must_flag.
 
 import { readFileSync } from "node:fs"
 import { analyzeTake, siteEvidences, type Calibration, type CtcHead } from "../src/lib/quranlab-engine"
@@ -35,6 +39,10 @@ function applyChanges(cal: any, changes: Record<string, any>) {
   }
 }
 
+function sameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i])
+}
+
 async function main() {
   const data = await load()
   const tol = data.tolerance || { llr: 0.001 }
@@ -44,8 +52,9 @@ async function main() {
   for (const c of cases) if (c.heads) byId.set(c.id, c)
 
   let checkedSites = 0
-  let checkedFlags = 0
+  let checkedSiteSets = 0
   let checkedWords = 0
+  let checkedWordSets = 0
   const failures: string[] = []
 
   for (const c of cases) {
@@ -61,7 +70,6 @@ async function main() {
     const cal = JSON.parse(JSON.stringify(typeof data.calibration === "string" ? JSON.parse(data.calibration) : data.calibration))
     applyChanges(cal, c.calibration_changes)
 
-    const path = (c.input.units as number[]).filter((u) => u !== 1)
     const wordCount = c.input.words && Array.isArray(c.input.words)
       ? Math.max(...c.input.words) + 1
       : 1
@@ -72,27 +80,30 @@ async function main() {
       context: c.context,
       units: c.input.units,
       wordCount,
+      preset: "strict",
+      wordPreset: "strict",
       optIn: c.opt_in || [],
       names,
+      allPresets: true,
     })
 
-    // Compare every site's LLRs, labels and strict flags with the vectors.
+    // Every site's LLRs, labels and word index.
     const evidences = siteEvidences({ heads, calibration: cal as Calibration, context: c.context, units: c.input.units, names })
+    const evidenceByI = new Map(evidences.map((e) => [e.i, e]))
     for (const ref of c.sites || []) {
-      const ours = evidences[ref.i]
+      const ours = evidenceByI.get(ref.i)
       if (!ours) { failures.push(`${c.id}: missing site ${ref.i}`); continue }
+      if (typeof ref.word === "number" && ours.word !== ref.word) {
+        failures.push(`${c.id}: site ${ref.i} word ${ours.word} vs ${ref.word}`)
+      }
       for (const [cls, v] of Object.entries<any>(ref.classes || {})) {
         checkedSites++
         const mine = ours.classes[cls]
         if (!mine) { failures.push(`${c.id}: missing class ${cls} at ${ref.i}`); continue }
-        if (Math.abs(mine.llr_log_probs - v.llr_log_probs) > tol.llr) {
-          failures.push(`${c.id}: llr_log_probs at ${ref.i}/${cls}: ${mine.llr_log_probs.toFixed(5)} vs ${v.llr_log_probs.toFixed(5)}`)
-        }
-        if (Math.abs(mine.llr_inter1 - v.llr_inter1) > tol.llr) {
-          failures.push(`${c.id}: llr_inter1 at ${ref.i}/${cls}: ${mine.llr_inter1.toFixed(5)} vs ${v.llr_inter1.toFixed(5)}`)
-        }
-        if (Math.abs(mine.fused - v.fused) > tol.llr) {
-          failures.push(`${c.id}: fused at ${ref.i}/${cls}: ${mine.fused.toFixed(5)} vs ${v.fused.toFixed(5)}`)
+        for (const key of ["llr_log_probs", "llr_inter1", "fused"] as const) {
+          if (Math.abs(mine[key] - v[key]) > tol.llr) {
+            failures.push(`${c.id}: ${key} at ${ref.i}/${cls}: ${mine[key].toFixed(5)} vs ${v[key].toFixed(5)}`)
+          }
         }
         if (mine.label !== v.label) {
           failures.push(`${c.id}: label at ${ref.i}/${cls}: ${mine.label} vs ${v.label}`)
@@ -100,59 +111,82 @@ async function main() {
       }
     }
 
-    // Compare strict flags with the vectors.
-    const siteByPos = new Map<number, any>()
-    for (const s of c.sites || []) siteByPos.set(s.i, s)
-    for (const flag of got.flags) {
-      checkedFlags++
-      const ref = siteByPos.get(flag.i)
-      const expected = ref?.flagged?.strict?.site_class
-      if (expected !== flag.siteClass) {
-        failures.push(`${c.id}: strict flag mismatch at ${flag.i}: got ${flag.siteClass}, expected ${expected}`)
+    // Every site set: flagged class list (calibration order) and site class.
+    const siteSets = new Set<string>()
+    for (const s of c.sites || []) for (const p of Object.keys(s.flagged || {})) siteSets.add(p)
+    for (const p of siteSets) {
+      const oursByI = new Map((got.siteFlaggedClassesByPreset?.[p] || []).map((e) => [e.i, e]))
+      if (!got.siteFlaggedClassesByPreset?.[p]) failures.push(`${c.id}: missing site set ${p}`)
+      for (const s of c.sites || []) {
+        const expected = s.flagged?.[p]
+        if (!expected) continue
+        checkedSiteSets++
+        const ours = oursByI.get(s.i)
+        if (!ours) { failures.push(`${c.id}: site ${s.i} not evaluated for ${p}`); continue }
+        if (!sameList(ours.classes, expected.classes || [])) {
+          failures.push(`${c.id}: site ${s.i} ${p} classes [${ours.classes}] vs [${expected.classes || []}]`)
+        }
+        if (ours.siteClass !== (expected.site_class ?? null)) {
+          failures.push(`${c.id}: site ${s.i} ${p} site_class ${ours.siteClass} vs ${expected.site_class ?? null}`)
+        }
       }
-    }
-    for (const s of c.sites || []) {
-      const expected = s.flagged?.strict?.site_class ?? null
-      const ours = got.flags.find((f) => f.i === s.i)?.siteClass ?? null
-      if (expected !== ours) {
-        failures.push(`${c.id}: strict flag mismatch at ${s.i}: got ${ours}, expected ${expected}`)
-      }
-      for (const [cls, v] of Object.entries<any>(s.classes || {})) {
-        checkedSites++
-        // Verify fused from LLRs within the published tolerance.
-        const a = (cal.contexts[c.context]?.fusion?.a?.[cls] ?? cal.contexts[c.context]?.fusion?.a?.default ?? 0.5)
-        const fused = a * v.llr_log_probs + (1 - a) * v.llr_inter1
-        if (Math.abs(fused - v.fused) > tol.llr) {
-          failures.push(`${c.id}: vector self-check failed at ${s.i}/${cls}`)
+      for (const ours of got.siteFlaggedClassesByPreset?.[p] || []) {
+        const ref = (c.sites || []).find((s: any) => s.i === ours.i)
+        if (!ref && (ours.classes.length || ours.siteClass)) {
+          failures.push(`${c.id}: unexpected flag at site ${ours.i} for ${p}`)
         }
       }
     }
-    if (c.must_flag?.strict?.length) {
-      for (const [i, cls] of c.must_flag.strict) {
-        if (!got.flags.some((f) => f.i === i && f.siteClass === cls)) {
-          failures.push(`${c.id}: must_flag missing [${i}, ${cls}]`)
+    if ((c.sites || []).length) {
+      const strictFlags = got.siteFlagsByPreset?.strict || []
+      const refStrict = (c.sites || []).filter((s: any) => s.flagged?.strict?.site_class)
+      if (strictFlags.length !== refStrict.length) {
+        failures.push(`${c.id}: strict flag count ${strictFlags.length} vs ${refStrict.length}`)
+      }
+    }
+
+    // must_flag for every published set.
+    for (const [p, list] of Object.entries<any>(c.must_flag || {})) {
+      for (const [i, cls] of list as Array<[number, string]>) {
+        const ours = got.siteFlaggedClassesByPreset?.[p]?.find((e) => e.i === i)
+        if (!ours || !ours.classes.includes(cls)) {
+          failures.push(`${c.id}: must_flag ${p} missing [${i}, ${cls}]`)
         }
       }
     }
+
+    // Per-word readout: value, label, class and flag at every word set.
     if (c.words) {
-      checkedWords += c.words.length
+      const wordSets = new Set<string>()
+      for (const w of c.words) for (const p of Object.keys(w.flagged || {})) wordSets.add(p)
       for (const w of c.words) {
-        const ours = got.words[w.word]
-        if (!ours) { failures.push(`${c.id}: missing word readout ${w.word}`); continue }
-        for (const [preset, expected] of Object.entries<any>(w.flagged || {})) {
-          const expectedFlag = Array.isArray(expected) ? expected.length > 0 : !!expected
-          if (preset === "strict" && expectedFlag !== ours.flagged) {
-            failures.push(`${c.id}: word ${w.word} strict flag mismatch: got ${ours.flagged}, expected ${expectedFlag}`)
-          }
+        checkedWords++
+        const base = got.wordsByPreset?.["strict"]?.[w.word]
+        if (!base) { failures.push(`${c.id}: missing word readout ${w.word}`); continue }
+        if (typeof w.fused === "number" && Math.abs(w.fused - base.fused) > Math.max(tol.llr * 20, 0.002)) {
+          failures.push(`${c.id}: word ${w.word} fused ${base.fused.toFixed(4)} vs ${w.fused.toFixed(4)}`)
         }
-        if (typeof w.fused === "number" && Math.abs(w.fused - ours.fused) > tol.llr * 20) {
-          failures.push(`${c.id}: word ${w.word} fused ${ours.fused.toFixed(4)} vs ${w.fused.toFixed(4)}`)
+        if (w.label !== undefined && base.label !== w.label) {
+          failures.push(`${c.id}: word ${w.word} label ${base.label} vs ${w.label}`)
+        }
+        if (w.class !== undefined && base.siteClass !== w.class) {
+          failures.push(`${c.id}: word ${w.word} class ${base.siteClass} vs ${w.class}`)
+        }
+        for (const p of wordSets) {
+          const ours = got.wordsByPreset?.[p]?.[w.word]
+          if (!ours) { failures.push(`${c.id}: missing word ${w.word} for set ${p}`); continue }
+          checkedWordSets++
+          const expected = w.flagged[p]
+          const expectedFlag = Array.isArray(expected) ? expected.length > 0 : !!expected
+          if (ours.flagged !== expectedFlag) {
+            failures.push(`${c.id}: word ${w.word} ${p} flag ${ours.flagged} vs ${expectedFlag}`)
+          }
         }
       }
     }
   }
 
-  console.log(`Checked ${cases.length} cases, ${checkedSites} site classes, ${checkedFlags} flags, ${checkedWords} word readouts`)
+  console.log(`Checked ${cases.length} cases, ${checkedSites} site classes, ${checkedSiteSets} site-set flags, ${checkedWords} word readouts, ${checkedWordSets} word-set flags`)
   if (failures.length) {
     console.error(`${failures.length} mismatches (first 30):`)
     for (const f of failures.slice(0, 30)) console.error(" -", f)

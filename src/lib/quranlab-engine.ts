@@ -19,6 +19,8 @@ export interface CtcHead {
 export interface Calibration {
   classes: string[]
   default_context?: string
+  /** Site preset metadata (names are also read from thresholds). */
+  presets?: Record<string, unknown>
   fusion?: { a?: Record<string, number>; clip?: [number, number] }
   contexts: Record<string, {
     fusion: { heads?: string[]; a?: Record<string, number>; inter1_prep?: string; clip?: [number, number] }
@@ -55,6 +57,12 @@ export interface TakeAnalysis {
   words: WordReadout[]
   /** True when the loaded calibration marks flagged checks as unvalidated. */
   unvalidated: boolean
+  /** All site sets, for vector checks (`allPresets: true`). */
+  siteFlagsByPreset?: Record<string, SiteFlag[]>
+  /** Per-site flagged class lists in calibration order, per set (`allPresets`). */
+  siteFlaggedClassesByPreset?: Record<string, Array<{ i: number; word: number; classes: string[]; siteClass: string | null }>>
+  /** Per-word readouts for every word set (`allPresets`). */
+  wordsByPreset?: Record<string, WordReadout[]>
 }
 
 const BLANK = 0
@@ -121,7 +129,7 @@ export function prepInter1(head: CtcHead): CtcHead {
   return { frames: head.frames, classes: head.classes, values: out }
 }
 
-type Alternative = { seq: number[]; cls: string }
+type Alternative = { seq: number[]; cls: string; kind?: "sub" | "del" | "ins"; pos?: number; token?: number }
 
 function isConsonant(id: number): boolean { return id >= CONSONANT_MIN && id <= IKHFA_NASAL }
 function isVowel(id: number): boolean { return id >= VOWEL_MIN && id <= VOWEL_MAX }
@@ -146,19 +154,20 @@ function windowAlternatives(units: number[], pos: number, isWord = false): Alter
     if (id === old) continue
     const seq = units.slice()
     seq[pos] = id
-    out.push({ seq, cls: classify(old, id, "sub") })
+    out.push({ seq, cls: classify(old, id, "sub"), kind: "sub", pos, token: id })
   }
-  if (isWord || units.length > 1) {
+  // Step 14 leaves out a deletion that would empty the word; step 5 allows it.
+  if (!isWord || units.length > 1) {
     const del = units.slice()
     del.splice(pos, 1)
-    out.push({ seq: del, cls: classify(old, -1, "del") })
+    out.push({ seq: del, cls: classify(old, -1, "del"), kind: "del", pos })
   }
-  const nextIsVowel = !isWord && isVowel(units[pos + 1] ?? -1)
-  if (isWord || (!nextIsVowel && !isVowel(old))) {
+  const nextIsVowel = pos + 1 < units.length && isVowel(units[pos + 1])
+  if (!isVowel(old) && !nextIsVowel) {
     for (let id = VOWEL_MIN; id <= VOWEL_MAX; id++) {
       const ins = units.slice()
       ins.splice(pos + 1, 0, id)
-      out.push({ seq: ins, cls: "vowel_ins" })
+      out.push({ seq: ins, cls: "vowel_ins", kind: "ins", pos, token: id })
     }
   }
   return out
@@ -216,11 +225,11 @@ export function siteEvidences(opts: {
 
   const path: number[] = []
   const pathWord: number[] = []
-  let word = -1
+  let word = 0
   for (const id of opts.units) {
     if (id === WORD_BAR) { word++; continue }
     path.push(id)
-    pathWord.push(Math.max(0, word))
+    pathWord.push(word)
   }
   const llA0 = ctcForwardLL(aHead, path)
   const llB0 = ctcForwardLL(bHead, path)
@@ -230,10 +239,14 @@ export function siteEvidences(opts: {
     if (!isConsonant(path[i])) return { i, word: pathWord[i], classes }
     const window = path.slice(i, (isVowel(path[i + 1] ?? -1) ? i + 1 : i) + 1)
     for (const alt of siteAlternatives(path, i)) {
-      const llr_log_probs = ctcForwardLL(aHead, alt.seq) - llA0
-      const llr_inter1 = ctcForwardLL(bHead, alt.seq) - llB0
+      const rawA = ctcForwardLL(aHead, alt.seq) - llA0
+      const rawB = ctcForwardLL(bHead, alt.seq) - llB0
+      // The published per-head LLRs are clipped to [-30, 30] for comparison
+      // only (docs/engine); fusion uses the raw values, then clips fused.
+      const llr_log_probs = Math.min(30, Math.max(-30, rawA))
+      const llr_inter1 = Math.min(30, Math.max(-30, rawB))
       const a = weight(alt.cls)
-      let fused = a * llr_log_probs + (1 - a) * llr_inter1
+      let fused = a * rawA + (1 - a) * rawB
       if (!Number.isFinite(fused)) fused = -30
       fused = Math.min(clip[1], Math.max(clip[0], fused))
       const prev = classes[alt.cls]
@@ -259,9 +272,25 @@ export function siteEvidences(opts: {
   })
 }
 
+/** Label for a word readout edit: position in the changed window, token by name. */
+function wordEditLabel(alt: Alternative, names: string[]): string {
+  const tokenName = alt.token !== undefined ? (names[alt.token] ?? String(alt.token)) : ""
+  if (alt.kind === "del") return `del${alt.pos ?? 0}`
+  if (alt.kind === "ins") return `ins${alt.pos ?? 0}:${tokenName}`
+  return `sub${alt.pos ?? 0}:${tokenName}`
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return Array.from(new Set(values))
+}
+
 /**
  * Steps 1–9 and 14 of the documented engine, for one whole take.
  * `units` is `model.reference.units(surah, ayah).units` (word bars included).
+ *
+ * `preset` selects the site set and `wordPreset` the per-word readout set
+ * (their names differ: sites strict/balanced/sensitive/very_sensitive, words
+ * strict/general/beginner). `allPresets` exposes every set for vector checks.
  */
 export function analyzeTake(opts: {
   heads: Record<string, CtcHead>
@@ -270,14 +299,25 @@ export function analyzeTake(opts: {
   units: number[]
   wordCount: number
   preset?: string
+  wordPreset?: string
   optIn?: string[]
   names?: string[]
+  allPresets?: boolean
 }): TakeAnalysis {
-  const { heads, calibration, context, preset = "strict", optIn = ["experimental", "unverified"], names = [] } = opts
+  const {
+    heads, calibration, context,
+    preset = "strict", wordPreset = "strict",
+    optIn = ["experimental", "unverified"], names = [], allPresets = false,
+  } = opts
   const ctx = calibration.contexts[context]
   const aHead = heads["log_probs"]
   const bOrig = heads["inter1_log_probs"]
-  if (!ctx || !aHead || !bOrig) return { flags: [], words: [], unvalidated: false }
+  if (!ctx || !aHead || !bOrig) {
+    return {
+      flags: [], words: [], unvalidated: false,
+      ...(allPresets ? { siteFlagsByPreset: {}, siteFlaggedClassesByPreset: {}, wordsByPreset: {} } : {}),
+    }
+  }
 
   const bHead = prepInter1(bOrig)
   const clip = ctx.fusion?.clip ?? calibration.fusion?.clip ?? CLIP_DEFAULT
@@ -287,26 +327,34 @@ export function analyzeTake(opts: {
   // Step 1: path without word bars, with the word of each unit.
   const path: number[] = []
   const pathWord: number[] = []
-  let word = -1
+  let word = 0
   for (const id of opts.units) {
     if (id === WORD_BAR) { word++; continue }
     path.push(id)
-    pathWord.push(Math.max(0, word))
+    pathWord.push(word)
   }
   const llA0 = ctcForwardLL(aHead, path)
   const llB0 = ctcForwardLL(bHead, path)
   const evidence = (seq: number[], cls: string) => {
-    const llrA = ctcForwardLL(aHead, seq) - llA0
-    const llrB = ctcForwardLL(bHead, seq) - llB0
+    const rawA = ctcForwardLL(aHead, seq) - llA0
+    const rawB = ctcForwardLL(bHead, seq) - llB0
     const a = weight(cls)
-    let fused = a * llrA + (1 - a) * llrB
+    let fused = a * rawA + (1 - a) * rawB
     if (!Number.isFinite(fused)) fused = -30
     return Math.min(clip[1], Math.max(clip[0], fused))
   }
 
-  // Steps 4–9: site flags.
-  const flags: SiteFlag[] = []
-  let unvalidated = false
+  const sitePresetNames = allPresets
+    ? uniqueStrings([
+        preset,
+        ...Object.values(ctx.sites).flatMap((info) => Object.keys(info.thresholds ?? {})),
+      ])
+    : [preset]
+  const flagsByPreset: Record<string, SiteFlag[]> = {}
+  const siteClassesByPreset: Record<string, Array<{ i: number; word: number; classes: string[]; siteClass: string | null }>> = {}
+  for (const p of sitePresetNames) { flagsByPreset[p] = []; siteClassesByPreset[p] = [] }
+
+  // Steps 4–9: site flags, evidence computed once and gated per set.
   for (let i = 0; i < path.length; i++) {
     if (!isConsonant(path[i])) continue
     const alts = siteAlternatives(path, i)
@@ -315,62 +363,109 @@ export function analyzeTake(opts: {
       const fused = evidence(alt.seq, alt.cls)
       const prev = bestByClass.get(alt.cls)
       if (!prev || fused > prev.fused) {
-        let label = ""
-        if (alt.seq.length === path.length) {
-          const pos = alt.seq.findIndex((x, k) => x !== path[k])
-          if (pos >= 0) label = siteLabel(alt.seq, pos, path[pos], alt.seq[pos], names, "sub")
-        } else if (alt.seq.length === path.length - 1) {
-          let pos = 0
-          while (pos < alt.seq.length && alt.seq[pos] === path[pos]) pos++
-          label = siteLabel(path, pos, path[pos], -1, names, "del")
-        }
+        const label = wordEditLabel(alt, names)
         bestByClass.set(alt.cls, { fused, label })
       }
     }
     const classOrder = calibration.classes
-    let winner: { cls: string; fused: number; label: string; status: string } | null = null
-    for (const cls of classOrder) {
+    const classes = classOrder.flatMap((cls) => {
       const best = bestByClass.get(cls)
       const info = ctx.sites[cls]
-      if (!best || !info) continue
-      const status = info.status || "off"
-      const threshold = info.thresholds?.[preset]
-      if (threshold === undefined || !statusShown(status, optIn, cls)) continue
-      if (best.fused > threshold) {
-        if (status !== "validated") unvalidated = true
-        if (!winner || best.fused > winner.fused) winner = { cls, fused: best.fused, label: best.label, status }
-      }
-    }
-    if (winner) {
-      flags.push({ i, word: pathWord[i], siteClass: winner.cls, label: winner.label, fused: winner.fused, status: winner.status })
-    }
-  }
-
-  // Step 14: per-word readout (only when this build carries a `word` block).
-  const words: WordReadout[] = []
-  const wordBlock = ctx.sites.word
-  if (wordBlock?.presets) {
-    const tau = Math.max(wordBlock.presets[preset]?.tau ?? Infinity, wordBlock.floor ?? 0)
-    let offset = 0
-    for (let wi = 0; wi < opts.wordCount; wi++) {
-      const start = offset
-      while (offset < path.length && pathWord[offset] === wi) offset++
-      const unitWindow = path.slice(start, offset)
-      if (!unitWindow.length) continue
-      let best: { fused: number; label: string; cls: string } | null = null
-      for (const alt of wordAlternatives(unitWindow)) {
-        const fused = evidence(alt.seq, alt.cls)
-        if (!best || fused > best.fused) {
-          const pos = alt.seq.findIndex((x, k) => x !== unitWindow[k])
-          const kind = alt.seq.length === unitWindow.length ? "sub" : alt.seq.length < unitWindow.length ? "del" : "ins"
-          best = { fused, cls: alt.cls, label: siteLabel(unitWindow, Math.max(0, pos), unitWindow[Math.max(0, pos)], alt.seq[Math.max(0, pos)] ?? -1, names, kind) }
+      if (!best || !info) return []
+      return [{ cls, fused: best.fused, label: best.label, status: info.status || "off" }]
+    })
+    for (const p of sitePresetNames) {
+      const flaggedClasses: string[] = []
+      let winner: { cls: string; fused: number; label: string; status: string } | null = null
+      for (const entry of classes) {
+        if (!statusShown(entry.status, optIn, entry.cls)) continue
+        const threshold = ctx.sites[entry.cls]?.thresholds?.[p]
+        if (threshold === undefined) continue
+        if (entry.fused > threshold) {
+          flaggedClasses.push(entry.cls)
+          if (!winner || entry.fused > winner.fused) winner = entry
         }
       }
-      const flagged = !!best && statusShown(wordBlock.status, optIn) && best.fused >= tau
-      if (flagged && wordBlock.status !== "validated") unvalidated = true
-      words.push({ word: wi, fused: best?.fused ?? 0, label: best?.label ?? "", siteClass: best?.cls ?? "", flagged })
+      if (allPresets) {
+        siteClassesByPreset[p].push({
+          i, word: pathWord[i], classes: flaggedClasses, siteClass: winner?.cls ?? null,
+        })
+      }
+      if (winner) {
+        flagsByPreset[p].push({
+          i, word: pathWord[i], siteClass: winner.cls, label: winner.label, fused: winner.fused, status: winner.status,
+        })
+      }
     }
   }
 
-  return { flags, words, unvalidated }
+  const flags = flagsByPreset[preset] ?? []
+  let unvalidated = flags.some((f) => f.status !== "validated")
+
+  // Step 14: per-word readout, when the context has a `word` block.
+  const wordBlock = ctx.word
+  const wordBest: Array<{ word: number; fused: number; label: string; siteClass: string }> = []
+  if (wordBlock?.presets) {
+    const ranges: Array<{ start: number; end: number }> = Array.from(
+      { length: Math.max(0, opts.wordCount) },
+      () => ({ start: -1, end: -1 }),
+    )
+    for (let k = 0; k < path.length; k++) {
+      const w = pathWord[k]
+      if (w < 0 || w >= ranges.length) continue
+      if (ranges[w].start < 0) ranges[w].start = k
+      ranges[w].end = k + 1
+    }
+    for (let wi = 0; wi < opts.wordCount; wi++) {
+      const { start, end } = ranges[wi]
+      if (start < 0) {
+        wordBest.push({ word: wi, fused: Number.NEGATIVE_INFINITY, label: "", siteClass: "" })
+        continue
+      }
+      const unitWindow = path.slice(start, end)
+      let best: { fused: number; label: string; cls: string } | null = null
+      for (const alt of wordAlternatives(unitWindow)) {
+        // Step 14: the alternative is the whole ayah path with this word's
+        // window replaced by the changed word window.
+        const seq = [...path.slice(0, start), ...alt.seq, ...path.slice(end)]
+        const fused = evidence(seq, alt.cls)
+        if (!best || fused > best.fused) {
+          best = { fused, label: wordEditLabel(alt, names), cls: alt.cls }
+        }
+      }
+      wordBest.push({
+        word: wi,
+        fused: best?.fused ?? Number.NEGATIVE_INFINITY,
+        label: best?.label ?? "",
+        siteClass: best?.cls ?? "",
+      })
+    }
+  }
+  const wordPresetNames = allPresets && wordBlock?.presets
+    ? uniqueStrings([wordPreset, ...Object.keys(wordBlock.presets)])
+    : [wordPreset]
+  const wordsByPreset: Record<string, WordReadout[]> = {}
+  const wordShown = !!wordBlock && statusShown(wordBlock.status, optIn)
+  for (const p of wordPresetNames) {
+    if (!wordBlock?.presets) { wordsByPreset[p] = []; continue }
+    const tau = Math.max(wordBlock.presets[p]?.tau ?? Number.POSITIVE_INFINITY, wordBlock.floor ?? 0)
+    wordsByPreset[p] = wordBest.map((b) => ({
+      word: b.word,
+      fused: b.fused,
+      label: b.label,
+      siteClass: b.siteClass,
+      flagged: wordShown && Number.isFinite(b.fused) && b.fused >= tau,
+    }))
+  }
+  const words = wordsByPreset[wordPreset] ?? []
+  if (wordBlock && wordBlock.status !== "validated" && words.some((w) => w.flagged)) unvalidated = true
+
+  return {
+    flags,
+    words,
+    unvalidated,
+    ...(allPresets
+      ? { siteFlagsByPreset: flagsByPreset, siteFlaggedClassesByPreset: siteClassesByPreset, wordsByPreset }
+      : {}),
+  }
 }

@@ -1,16 +1,23 @@
 // Regression checks for the app's ReciteCheck configuration:
-//  1. Balanced calibrated engine with the app's optIn flags planted mistakes
-//     (and stays quiet on clean takes).
-//  2. Final decoded tokens from session.finish() reach the last word of the ayah.
+//  1. Strict calibrated engine with the app's opt-in flags matches every vector
+//     case's site flags and per-word readout (clean takes unflagged, planted /
+//     mutated mistakes flagged), using the same site preset / word preset /
+//     opt-in settings as ReciteCheck.
+//  2. Position tracking (LCS token alignment) marks the right per-word reached
+//     mask, with no end/coverage snaps: partial takes do not reach the last
+//     word, and a skipped middle word stays unreached.
+//  3. scoreEngineTake verdict/pass rule: 80% correct AND last word correct;
+//     skipped is positional, wrong is engine-flag only.
 // Run: npx tsx scripts/check-app-recite-config.ts [path-to-vector-json]
 
 import { readFileSync } from "node:fs"
 import { analyzeTake, type Calibration, type CtcHead } from "../src/lib/quranlab-engine"
-import { alignTokenCursor } from "../src/lib/recite-align"
+import { alignTokenCursor, scoreEngineTake } from "../src/lib/recite-align"
 
 // Must match src/components/qareen/ReciteCheck.tsx
 const APP_OPT_IN = ["unverified", "experimental"]
-const APP_PRESET = "balanced" as const
+const APP_PRESET = "strict" as const
+const APP_WORD_PRESET = "strict" as const
 const PASS_MARK = 0.8
 const NAMES = ["<blk>", "|", "ء", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ں", "a", "i", "u", "aa", "ii", "uu", "<foreign>"]
 
@@ -25,77 +32,145 @@ function assert(cond: unknown, msg: string) {
 }
 
 function main() {
-  const data = JSON.parse(readFileSync(process.argv[2] || "/tmp/opencode/ql-vectors.json", "utf8"))
+  const data = JSON.parse(readFileSync(process.argv[2] || "/tmp/opencode/ql-vectors-live.json", "utf8"))
   const cal = typeof data.calibration === "string" ? JSON.parse(data.calibration) : data.calibration
   const byId = new Map<string, any>()
   for (const c of data.cases) if (c.heads) byId.set(c.id, c)
 
   let clean = 0
-  let planted = 0
-  let plantedFlagged = 0
+  let flaggedCases = 0
+  let wordFlaggedCases = 0
   for (const c of data.cases) {
-    const src = c.heads_from ? byId.get(`${c.context}/${c.heads_from}`) : c
+    // Calibration-change probes test modified calibrations / opt-in lists and
+    // are covered by check-quranlab-vectors.ts; the app runs the loaded
+    // calibration with its own strict preset and opt-in list.
+    if (Object.keys(c.calibration_changes || {}).length) continue
+    const src = c.heads_from ? byId.get(c.heads_from) ?? byId.get(`${c.context}/${c.heads_from}`) : c
     if (!src?.heads) continue
     const heads: Record<string, CtcHead> = {}
     for (const [k, v] of Object.entries(src.heads)) heads[k] = decodeHead(v)
+    const wordCount = c.input.words && Array.isArray(c.input.words)
+      ? Math.max(...c.input.words) + 1
+      : 1
     const got = analyzeTake({
       heads,
       calibration: cal as Calibration,
       context: c.context,
       units: c.input.units,
-      wordCount: Math.max(...c.input.words) + 1,
+      wordCount,
       preset: APP_PRESET,
+      wordPreset: APP_WORD_PRESET,
       optIn: APP_OPT_IN,
       names: NAMES,
     })
-    const isPlanted = Array.isArray(c.opt_in) && c.opt_in.length > 0
-    if (isPlanted) {
-      planted++
-      const expected = c.must_flag?.[APP_PRESET] || []
-      for (const [pos, cls] of expected) {
-        assert(got.flags.some((f) => f.i === pos && f.siteClass === cls), `${c.id}: missing ${cls} at ${pos}`)
-      }
-      if (got.flags.length) plantedFlagged++
-    } else {
+    const expected = ((c.must_flag && c.must_flag[APP_PRESET]) || []) as Array<[number, string]>
+    const siteFlags = got.flags.map((f) => `${f.i}:${f.siteClass}`).sort()
+    const expectedFlags = expected.map(([i, cls]) => `${i}:${cls}`).sort()
+    assert(
+      JSON.stringify(siteFlags) === JSON.stringify(expectedFlags),
+      `${c.id}: site flags [${siteFlags}] != expected [${expectedFlags}]`,
+    )
+    if (expected.length) flaggedCases++
+    else {
       clean++
-      assert(got.flags.length === 0, `${c.id}: clean take was flagged (${got.flags.map((f) => `${f.i}:${f.siteClass}`).join(",")})`)
+      assert(got.flags.length === 0, `${c.id}: clean take was flagged`)
+      assert(got.words.every((w) => !w.flagged), `${c.id}: clean take word was flagged`)
+    }
+
+    if (Array.isArray(c.words) && c.words.length) {
+      for (const ref of c.words) {
+        const mine = got.words[ref.word]
+        assert(!!mine, `${c.id}: missing word readout ${ref.word}`)
+        const refFlag = ref.flagged?.[APP_WORD_PRESET]
+        const expectedFlag = Array.isArray(refFlag) ? refFlag.length > 0 : !!refFlag
+        assert(mine.flagged === expectedFlag, `${c.id}: word ${ref.word} flag ${mine.flagged} != ${expectedFlag}`)
+        if (expectedFlag) wordFlaggedCases++
+      }
     }
   }
-  assert(planted >= 1 && plantedFlagged === planted, "planted mistakes must all be flagged")
-  console.log(`Engine with app optIn (${APP_OPT_IN.join(",")}) + ${APP_PRESET}: ${clean} clean takes unflagged, ${plantedFlagged}/${planted} planted mistakes flagged`)
+  const hasWordBlock = Object.values(cal.contexts).some((ctx: any) => !!ctx?.word)
+  assert(flaggedCases > 0, "vector file must contain flagged cases")
+  assert(!hasWordBlock || wordFlaggedCases > 0, "vector file with a word block must contain flagged word readouts")
+  console.log(
+    `Engine with app optIn (${APP_OPT_IN.join(",")}) + site ${APP_PRESET} / word ${APP_WORD_PRESET}: ` +
+    `${clean} clean cases unflagged, ${flaggedCases} flagged cases match, ${wordFlaggedCases} flagged word readouts match`,
+  )
 
-  // Last-word coverage: live chunks may stop before the final word's tokens
-  // settle; session.finish() decoded.tokens supplies the trailing tokens.
-  const cleanCase = byId.get("c16_l128/Husary_001001")
+  // Position tracking: final decoded tokens reach every word / the last word.
+  const cleanCase = [...byId.values()].find((c) => c.input?.units?.length && c.input?.words?.length && c.must_flag?.[APP_PRESET]?.length === 0 && !c.heads_from)
+  assert(!!cleanCase, "expected a clean vector case")
   const units: number[] = cleanCase.input.units
   const words: number[] = cleanCase.input.words
   const lastWord = Math.max(...words)
-  const live = alignTokenCursor(units.slice(0, 15), units, words)
-  const final = alignTokenCursor(units, units, words)
-  assert(live.cursorWord <= lastWord, `expected partial live stream not to pass last word, got ${live.cursorWord}`)
-  assert(final.cursorWord === lastWord, `expected final decoded tokens to reach last word ${lastWord}, got ${final.cursorWord}`)
-  console.log(`Last-word coverage: live cursor ${live.cursorWord} → final decoded cursor ${final.cursorWord} (last word ${lastWord})`)
-
-  // Wrong-ayah guard: a take that matches almost none of the expected units
-  // must not be treated as a pass / correct ayah.
-  const randomish = [2,2,2,2,2,2,2,2,2,2,2,2]
-  const wrong = alignTokenCursor(randomish, units, words)
-  assert(wrong.coverage < 0.18 || wrong.cursorWord < 0, `wrong-ayah coverage should be low, got ${wrong.coverage}`)
-  // A real recitation that reaches most of the ayah with no flags passes at 80%.
   const full = alignTokenCursor(units, units, words)
-  const fullCoveragePass = full.coverage >= 0.95
-  assert(fullCoveragePass, 'full expected take should have near-full coverage')
-  // End-of-ayah snap: reaching the last region counts as reaching the last word.
-  const nearEnd = alignTokenCursor(units.slice(0, units.length - 1), units, words)
-  assert(nearEnd.cursorWord === lastWord, `near-end take should reach last word, got ${nearEnd.cursorWord}`)
-  // Repeated last-word tokens should be detected as last-word evidence.
-  const lastWordUnits = units.filter((_, idx) => words[idx] === lastWord && units[idx] !== 1)
-  const repeatedLast = alignTokenCursor([...units.slice(0, 8), ...lastWordUnits, ...lastWordUnits], units, words)
-  assert((repeatedLast.wordMatched[lastWord] || 0) >= Math.ceil(lastWordUnits.length * 0.6), `repeated last word should be evidenced, got ${repeatedLast.wordMatched[lastWord]}/${lastWordUnits.length}`)
-  // Score rule sanity: 80%+ and no flagged words passes.
-  const passScore = 0.8
-  assert(passScore >= PASS_MARK, 'pass mark is 80%')
-  console.log('Wrong-ayah guard and 80% pass rule: ok')
+  assert(full.cursorWord === lastWord, `full take cursor ${full.cursorWord} != last ${lastWord}`)
+  assert(full.reachedEnd, "full take must reach the end")
+  assert(full.wordReached.every(Boolean), "full take must reach every word")
+
+  const lastWordStart = words.findIndex((w) => w === lastWord)
+  const partial = alignTokenCursor(units.slice(0, lastWordStart), units, words)
+  assert(partial.cursorWord < lastWord, `partial take must not reach last word (got ${partial.cursorWord})`)
+  assert(partial.wordReached[lastWord] === false, "partial take must leave last word unreached")
+  assert(!partial.reachedEnd, "partial take must not reach the end")
+
+  // A skipped middle word stays unreached even though later words are reached.
+  const firstWord = Math.min(...words)
+  const middleWord = Math.min(lastWord, firstWord + 1)
+  assert(middleWord > firstWord && middleWord < lastWord, "clean case needs a middle word")
+  const heardWithoutMiddle = units.filter((_, idx) => !(words[idx] === middleWord && units[idx] !== 1))
+  const skipped = alignTokenCursor(heardWithoutMiddle, units, words)
+  assert(skipped.wordReached[middleWord] === false, `skipped word ${middleWord} must stay unreached`)
+  assert(skipped.wordReached[lastWord] === true, "words after a skipped middle word should still be reached")
+  assert(skipped.cursorWord === lastWord, `cursor should advance past skipped word, got ${skipped.cursorWord}`)
+
+  // A wrong-ayah stream must not snap to the last word.
+  const randomish = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+  const wrong = alignTokenCursor(randomish, units, words)
+  assert(!wrong.reachedEnd && !wrong.wordReached[lastWord], "wrong-ayah token stream must not reach the last word")
+
+  // Score rule: wrong only from engine flags; skipped only from position;
+  // ≥80% correct AND last word correct to pass.
+  const all = (n: number) => Array.from({ length: n }, () => true)
+  const withSkipped = (n: number, idx: number) => all(n).map((_, i) => i !== idx)
+  const flagged = (...idx: number[]) => new Set(idx)
+
+  const fullScore = scoreEngineTake({ wordCount: 4, flaggedWords: new Set(), reached: all(4), passMark: PASS_MARK })
+  assert(fullScore.passed && fullScore.score === 1 && fullScore.correct === 4, "all words reached/unflagged must pass")
+
+  // 6/7 = 86% with the last word omitted must NOT pass.
+  const omittedLast = scoreEngineTake({ wordCount: 7, flaggedWords: new Set(), reached: withSkipped(7, 6), passMark: PASS_MARK })
+  assert(Math.abs(omittedLast.score - 6 / 7) < 1e-9, "expected 6/7 score")
+  assert(!omittedLast.passed, "6/7 without the last word must not pass")
+  assert(omittedLast.verdicts[6] === "skipped", "omitted last word must be skipped")
+  assert(omittedLast.verdicts.slice(0, 6).every((v) => v === "correct"), "reached unflagged words are correct")
+
+  // Last word flagged → wrong, no pass.
+  const lastFlagged = scoreEngineTake({ wordCount: 7, flaggedWords: flagged(6), reached: all(7), passMark: PASS_MARK })
+  assert(!lastFlagged.passed && lastFlagged.verdicts[6] === "wrong", "flagged last word must fail")
+
+  // Skipped middle word is skipped (positional), not green, even if engine also flagged it.
+  const middleSkipped = scoreEngineTake({ wordCount: 7, flaggedWords: flagged(2), reached: withSkipped(7, 2), passMark: PASS_MARK })
+  assert(middleSkipped.verdicts[2] === "skipped" && middleSkipped.skipped === 1, "unreached middle word must be skipped")
+  assert(Math.abs(middleSkipped.score - 6 / 7) < 1e-9 && middleSkipped.passed, "6/7 with last word correct passes at the 80% rule")
+
+  // Reached flagged word is wrong (engine flag only). 3/4 = 75% fails.
+  const reachedFlagged = scoreEngineTake({ wordCount: 4, flaggedWords: flagged(1), reached: all(4), passMark: PASS_MARK })
+  assert(reachedFlagged.verdicts[1] === "wrong" && reachedFlagged.wrong === 1 && !reachedFlagged.passed, "reached flagged word must be wrong")
+  // A non-final flagged word with ≥80% and the last word correct still passes.
+  const middleFlagged = scoreEngineTake({ wordCount: 5, flaggedWords: flagged(1), reached: all(5), passMark: PASS_MARK })
+  assert(middleFlagged.verdicts[1] === "wrong" && middleFlagged.score === 0.8 && middleFlagged.passed, "4/5 with last word correct passes")
+
+  // Exactly 80% with last word correct passes; below 80% fails.
+  const at80 = scoreEngineTake({ wordCount: 5, flaggedWords: flagged(0), reached: all(5), passMark: PASS_MARK })
+  assert(at80.score === 0.8 && at80.passed, "exactly 80% with last word correct must pass")
+  const below = scoreEngineTake({ wordCount: 5, flaggedWords: flagged(0, 1), reached: all(5), passMark: PASS_MARK })
+  assert(below.score === 0.6 && !below.passed, "60% must fail")
+
+  // Empty word list never passes.
+  const empty = scoreEngineTake({ wordCount: 0, flaggedWords: new Set(), reached: [], passMark: PASS_MARK })
+  assert(!empty.passed && empty.score === 0, "empty take must not pass")
+
+  console.log("Position tracking, last-word guard and 80% pass rule: ok")
 }
 
 main()

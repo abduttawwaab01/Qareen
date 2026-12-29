@@ -14,6 +14,7 @@
 // local Whisper / Web Speech / server ASR engines.
 
 import { formatDecodedArabic } from "./arabic-transcript"
+import { parseQuranLabCalibration } from "./quranlab-calibration"
 
 export type QuranLabStatus = "idle" | "loading" | "ready" | "error" | "unavailable"
 
@@ -172,13 +173,9 @@ export async function ensureQuranLab(): Promise<QuranLabModel> {
 
 export function getQuranLabModel(): QuranLabModel | null { return model }
 
-export function getQuranLabCalibration(): { calibration: any; context: string } | null {
+export function getQuranLabCalibration(preferredContext?: string): { calibration: any; context: string } | null {
   const m = model as any
-  const cal = m?.calibration
-  if (!cal || typeof cal !== "object") return null
-  const context = typeof cal.default_context === "string" ? cal.default_context : (Object.keys(cal.contexts || {})[0] || "")
-  if (!context) return null
-  return { calibration: cal, context }
+  return parseQuranLabCalibration(m?.calibration, preferredContext)
 }
 
 export async function getQuranLabReferenceUnits(surah: number, ayah: number): Promise<QuranLabReferenceUnits | null> {
@@ -208,10 +205,25 @@ function normalizeChunk(chunk: any): QuranLabChunk {
   return { text, settledCount, isFinal, decoded: d, tokenIds }
 }
 
+// The whole-take heads the documented engine may read (docs/engine): the two
+// CTC heads it fuses plus the timing/gemination/qalqalah heads we request for
+// this build. `log_probs` and `inter1_log_probs` are mandatory.
+export const QURANLAB_REQUESTED_HEADS = [
+  "log_probs",
+  "inter1_log_probs",
+  "timing_log_probs",
+  "gem",
+  "attr_qalqalah",
+] as const
+
 function headsToRecord(heads: any): Record<string, QuranLabHead> | null {
   if (!heads) return null
   const out: Record<string, QuranLabHead> = {}
-  const names: string[] = Array.isArray(heads.names) ? heads.names : ["log_probs", "inter1_log_probs", "timing_log_probs", "gem", "attr_qalqalah", "conf"]
+  const names: string[] = Array.isArray(heads.names)
+    ? heads.names
+    : typeof heads.get === "function"
+      ? [...QURANLAB_REQUESTED_HEADS]
+      : Array.from(new Set([...QURANLAB_REQUESTED_HEADS, ...Object.keys(heads)]))
   for (const name of names) {
     try {
       const h = typeof heads.get === "function" ? heads.get(name) : heads[name]
@@ -229,8 +241,15 @@ export async function startQuranLabTake(onChunk: ChunkHandler): Promise<QuranLab
 
   // The hosted web session computes the six feedback heads by default
   // (log_probs, inter1_log_probs, timing_log_probs, gem, attr_qalqalah, conf).
+  // Pin the session to the loaded calibration's context so the engine reads
+  // the thresholds fitted for the context the take actually ran in.
+  const cal = parseQuranLabCalibration((m as any)?.calibration)
   const session = await m.session({
     sampleRate: 16000,
+    ...(cal?.context ? { context: cal.context } : {}),
+    // Ask for the whole-take heads explicitly (docs/engine); finish() returns
+    // them once the take has ended, never judged from live chunks.
+    heads: [...QURANLAB_REQUESTED_HEADS],
     onChunk: (chunk: any) => {
       if (cancelled) return
       const normalized = normalizeChunk(chunk)

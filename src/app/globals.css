@@ -210,7 +210,9 @@
 
 .quran-text {
   direction: rtl;
-  unicode-bidi: plaintext;
+  /* isolate (not plaintext): word buttons are bidi-isolated, so plaintext
+     derives an LTR base direction and visually reverses the ayah's words. */
+  unicode-bidi: isolate;
   font-feature-settings: normal;
   word-spacing: 0.06em;
 }

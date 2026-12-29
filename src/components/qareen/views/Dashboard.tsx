@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { audioUrlFor, usePlayer } from '../store'
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip } from 'recharts'
 import { SponsoredCard } from '../SponsoredCard'
+import { quranDisplayAyahText } from '@/lib/arabic'
 
 type Summary = {
   today: { ayahRead: number; minutesRead: number; ayahMemorized: number; revisionsDone: number; quizzesTaken: number; tajweedLessons: number } | null
@@ -160,7 +161,7 @@ export default function Dashboard() {
               <Badge variant="outline" className="border-gold/50 text-gold">{da.surahId}:{da.ayahNumber}</Badge>
             </div>
             <div className="text-center py-2">
-              <Arabic text={da.uthmani} size={Math.min(34, prefs.arabicFontSize)} className="leading-loose" />
+              <Arabic text={quranDisplayAyahText(da.uthmani, da.surahId, da.ayahNumber)} size={Math.min(34, prefs.arabicFontSize)} className="leading-loose" />
             </div>
             <p className="text-sm text-muted-foreground text-center mt-3 leading-relaxed">{da.translation}</p>
             <div className="flex justify-center gap-2 mt-4">

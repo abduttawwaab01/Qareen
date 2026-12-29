@@ -46,6 +46,66 @@ export function ayahWords(text: string): string[] {
   return text.split(/\s+/).filter((w) => w.length > 0)
 }
 
+// ── Mushaf-true display words ──────────────────────────────────────────────
+// The Tanzil Uthmani edition delivers Quranic annotation signs (pause marks
+// ۛ ۚ ۖ, rub signs ۞, ayah-end ornaments) as separate space-delimited tokens.
+// In the printed Mushaf they sit attached to the END of the word they govern,
+// never as floating glyphs between words. These helpers group them back onto
+// the previous word for DISPLAY ONLY — the canonical stored text is never
+// modified.
+
+/** A token is a recitable word when it contains at least one Arabic letter. */
+const QURAN_LETTER = /[\u0621-\u064A\u066E-\u0673\u06D2\u06D3]/
+export function isQuranicWordToken(token: string): boolean {
+  return QURAN_LETTER.test(token)
+}
+
+export type QuranDisplayWord = {
+  /** Display text: the word with its Quranic annotation signs attached. */
+  text: string
+  /** True when this entry is a recitable word (has Arabic letters). */
+  arabic: boolean
+  /** Index of the word's base token in the raw space-split tokenization. */
+  tokenIndex: number
+}
+
+/** Group raw tokens into Mushaf-style display words (marks attach to the previous word). */
+export function quranDisplayWords(text: string): QuranDisplayWord[] {
+  const tokens = text.trim().split(/\s+/).filter(Boolean)
+  const out: QuranDisplayWord[] = []
+  tokens.forEach((tok, tokenIndex) => {
+    const arabic = isQuranicWordToken(tok)
+    if (!arabic && out.length) {
+      out[out.length - 1].text += tok
+      return
+    }
+    out.push({ text: tok, arabic, tokenIndex })
+  })
+  return out
+}
+
+/** Ayah text with Quranic annotation signs attached to their word (display form). */
+export function quranDisplayText(text: string): string {
+  return quranDisplayWords(text).map((w) => w.text).join(" ")
+}
+
+/**
+ * The ayah's own text as displayed: this edition embeds the Bismillah at the
+ * start of ayah 1 of every surah except Al-Fatiha (where 1:1 IS the Bismillah)
+ * and At-Tawbah (none), so only that presentation prefix is removed before
+ * annotation marks are attached to their words. 1:1 is never emptied.
+ */
+export function quranAyahText(uthmani: string, surahId?: number, ayahNumber = 1): string {
+  if (ayahNumber === 1 && surahId !== 1 && surahId !== 9 && uthmani.startsWith(BISMILLAH_UTHMANI + " ")) {
+    return uthmani.slice(BISMILLAH_UTHMANI.length + 1)
+  }
+  return uthmani
+}
+
+export function quranDisplayAyahText(uthmani: string, surahId?: number, ayahNumber = 1): string {
+  return quranDisplayText(quranAyahText(uthmani, surahId, ayahNumber))
+}
+
 /**
  * Break an ayah into two fragments at a word boundary, used by
  * "complete the ayah" exercises. Returns null for very short ayat.

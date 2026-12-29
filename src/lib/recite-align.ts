@@ -1,4 +1,5 @@
 import { normalizeForRecitation, wordSimilarity } from "./recite-check"
+import { quranDisplayWords, splitBismillah } from "./arabic"
 
 export type AlignVerdict = "correct" | "wrong" | "skipped"
 
@@ -69,134 +70,105 @@ export function alignWordSequence(
 
 /**
  * Monotonic token-id alignment: map a stream of decoded CTC token ids to the
- * expected unit sequence from `model.reference.units()`. Returns the index of the
- * last expected WORD (0-based) that has been reached.
+ * expected unit sequence from `model.reference.units()`. Returns the index of
+ * the last expected WORD (0-based) reached, plus a per-word reached mask.
  *
- * This is POSITION TRACKING only (no correctness judgement). It tolerates
- * missing/extra tokens and never moves backward.
+ * This is POSITION TRACKING only (no correctness judgement). It aligns the
+ * decoded token stream to the expected units with a longest-common-subsequence
+ * pass (order-preserving, tolerant of missing/extra tokens) and marks a word
+ * reached when at least one of its expected units was heard. There are no
+ * coverage/end snaps or match ratios: a word counts as reached only from the
+ * tokens actually aligned to it, and the engine's flags remain the only basis
+ * for right/wrong.
  */
 export function alignTokenCursor(
   heardTokenIds: number[],
   expectedUnits: number[],
   expectedWordsPerUnit: number[],
-): { cursorWord: number; matchedUnits: number; confidence: number; coverage: number; reachedEnd: boolean; wordMatched: number[]; wordTotal: number[] } {
+): {
+  cursorWord: number
+  matchedUnits: number
+  confidence: number
+  coverage: number
+  reachedEnd: boolean
+  wordMatched: number[]
+  wordTotal: number[]
+  wordReached: boolean[]
+} {
   const maxWord = expectedWordsPerUnit.length ? Math.max(0, ...expectedWordsPerUnit) : -1
   const wordTotal = new Array(Math.max(0, maxWord + 1)).fill(0)
   const wordMatched = new Array(Math.max(0, maxWord + 1)).fill(0)
+  const wordReached = new Array(Math.max(0, maxWord + 1)).fill(false)
   for (let i = 0; i < expectedUnits.length; i++) {
     const w = expectedWordsPerUnit[i] ?? -1
     if (w >= 0 && expectedUnits[i] !== 1) wordTotal[w] = (wordTotal[w] || 0) + 1
   }
-  if (!heardTokenIds.length || !expectedUnits.length) {
-    return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0, reachedEnd: false, wordMatched, wordTotal }
-  }
-  // Strip blanks/foreign, keep word bars as anchors.
+  const empty = () => ({
+    cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0, reachedEnd: false,
+    wordMatched, wordTotal, wordReached,
+  })
+  if (!heardTokenIds.length || !expectedUnits.length) return empty()
+  // Strip blanks/foreign; keep word bars as anchors (they may or may not be
+  // present in decoded tokens, and never count as a word's own units).
   const heard = heardTokenIds.filter((id) => id === 1 || (id >= 2 && id <= 36))
-  if (!heard.length) return { cursorWord: -1, matchedUnits: 0, confidence: 0, coverage: 0, reachedEnd: false, wordMatched, wordTotal }
+  if (!heard.length) return empty()
 
   const n = expectedUnits.length
   const m = heard.length
-  // Monotonic pointer scan with local lookahead. Tolerates CTC insertions/
-  // deletions and occasional missing word bars, but does NOT jump to random
-  // matches (lookahead is small). This is POSITION TRACKING only.
-  let ei = 0
-  let matched = 0
-  let lastMatchedExpected = -1
-  for (let hi = 0; hi < m && ei < n; hi++) {
-    const h = heard[hi]
-    if (expectedUnits[ei] === h) {
-      matched++; lastMatchedExpected = ei
-      const w = expectedWordsPerUnit[ei] ?? -1
-      if (w >= 0 && expectedUnits[ei] !== 1) wordMatched[w] = (wordMatched[w] || 0) + 1
-      ei++; continue
+  // Classic LCS table, flat Int32Array (n, m bounded by one take / one ayah).
+  const W = m + 1
+  const dp = new Int32Array((n + 1) * W)
+  for (let i = 1; i <= n; i++) {
+    const e = expectedUnits[i - 1]
+    const row = i * W
+    const prevRow = (i - 1) * W
+    for (let j = 1; j <= m; j++) {
+      const up = dp[prevRow + j]
+      const left = dp[row + j - 1]
+      let best = up >= left ? up : left
+      if (e === heard[j - 1]) {
+        const diag = dp[prevRow + j - 1] + 1
+        if (diag > best) best = diag
+      }
+      dp[row + j] = best
     }
-    let found = -1
-    const maxLook = Math.min(n - ei, 8)
-    for (let k = 1; k < maxLook; k++) {
-      if (expectedUnits[ei + k] === h) { found = ei + k; break }
-    }
-    if (found >= 0) {
-      matched++
-      lastMatchedExpected = found
-      const w = expectedWordsPerUnit[found] ?? -1
-      if (w >= 0 && expectedUnits[found] !== 1) wordMatched[w] = (wordMatched[w] || 0) + 1
-      ei = found + 1
-      continue
-    }
-    // extra heard token: ignore
   }
 
-  let cursorWord = -1
-  if (lastMatchedExpected >= 0) {
-    cursorWord = expectedWordsPerUnit[Math.min(lastMatchedExpected, expectedWordsPerUnit.length - 1)] ?? -1
-    if (expectedUnits[lastMatchedExpected] === 1) {
-      cursorWord = Math.max(cursorWord, Math.min((expectedWordsPerUnit[lastMatchedExpected] ?? 0), Math.max(0, ...expectedWordsPerUnit)))
-    }
-    // If we matched into the final expected word's region, snap to the final
-    // word so a trailing consonant/vowel at the end is not left amber.
-    const lastWord = Math.max(0, ...expectedWordsPerUnit)
-    const lastWordStart = expectedWordsPerUnit.findIndex((w) => w === lastWord)
-    if (lastWordStart >= 0 && lastMatchedExpected >= lastWordStart) {
-      const finalWordUnits = expectedUnits
-        .map((u, idx) => ({ u, idx }))
-        .filter((x) => expectedWordsPerUnit[x.idx] === lastWord && x.u !== 1)
-      const finalMatched = finalWordUnits.filter((x) => x.idx <= lastMatchedExpected).length
-      if (finalWordUnits.length === 0 || finalMatched >= Math.max(1, Math.ceil(finalWordUnits.length * 0.5))) {
-        cursorWord = lastWord
+  let matched = 0
+  let i = n
+  let j = m
+  while (i > 0 && j > 0) {
+    if (expectedUnits[i - 1] === heard[j - 1]) {
+      const unitIdx = i - 1
+      matched++
+      if (expectedUnits[unitIdx] !== 1) {
+        const w = expectedWordsPerUnit[unitIdx] ?? -1
+        if (w >= 0) {
+          wordMatched[w] = (wordMatched[w] || 0) + 1
+          wordReached[w] = true
+        }
       }
+      i--
+      j--
+    } else if (dp[(i - 1) * W + j] >= dp[i * W + j - 1]) {
+      i--
+    } else {
+      j--
     }
   }
+
+  // Follow-along cursor: the largest word index with a matched unit.
+  let cursorWord = -1
+  for (let k = 0; k < expectedWordsPerUnit.length; k++) {
+    const w = expectedWordsPerUnit[k] ?? -1
+    if (w >= 0 && expectedUnits[k] !== 1 && wordReached[w]) cursorWord = Math.max(cursorWord, w)
+  }
+  const lastWord = maxWord
+  const reachedEnd = lastWord >= 0 && wordReached[lastWord] === true
   const nonBarExpected = expectedUnits.filter((u) => u !== 1).length
   const confidence = m ? matched / Math.max(m, 1) : 0
   const coverage = nonBarExpected ? matched / nonBarExpected : 0
-  let reachedEnd = lastMatchedExpected >= 0 && (lastMatchedExpected >= n - 2 || coverage >= 0.92)
-  if (reachedEnd) {
-    const lastWord = Math.max(0, ...expectedWordsPerUnit)
-    cursorWord = Math.max(cursorWord, lastWord)
-  }
-
-  // Per-word evidence pass for the LAST word only, and only when we are
-  // already near the end of the ayah. This prevents the final word from
-  // staying amber when its tokens were actually heard/repeated, without
-  // falsely marking it reached from a prefix that happens to share tokens.
-  const lastWordIdx = maxWord
-  const nearEndWindow = coverage >= 0.75 || (lastMatchedExpected >= 0 && lastMatchedExpected >= n - Math.max(6, Math.floor(n * 0.25)))
-  if (lastWordIdx >= 0 && nearEndWindow) {
-    const seq: number[] = []
-    for (let i = 0; i < expectedUnits.length; i++) {
-      if ((expectedWordsPerUnit[i] ?? -1) === lastWordIdx && expectedUnits[i] !== 1) seq.push(expectedUnits[i])
-    }
-    if (seq.length) {
-      let best = 0
-      for (let start = 0; start < heard.length; start++) {
-        if (heard[start] !== seq[0]) continue
-        let si = 0
-        let hi = start
-        let local = 0
-        while (hi < heard.length && si < seq.length) {
-          if (heard[hi] === seq[si]) { local++; si++; hi++; continue }
-          let foundH = -1
-          for (let k = 1; k <= 2 && hi + k < heard.length; k++) { if (heard[hi + k] === seq[si]) { foundH = hi + k; break } }
-          if (foundH >= 0) { hi = foundH; continue }
-          let foundS = -1
-          for (let k = 1; k <= 2 && si + k < seq.length; k++) { if (heard[hi] === seq[si + k]) { foundS = si + k; break } }
-          if (foundS >= 0) { si = foundS; continue }
-          hi++
-        }
-        if (local > best) best = local
-        if (best === seq.length) break
-      }
-      if (best > (wordMatched[lastWordIdx] || 0)) wordMatched[lastWordIdx] = best
-      const total = wordTotal[lastWordIdx] || 0
-      const matchedLast = wordMatched[lastWordIdx] || 0
-      if (total > 0 && matchedLast / total >= 0.5) {
-        reachedEnd = true
-        cursorWord = Math.max(cursorWord, lastWordIdx)
-      }
-    }
-  }
-
-  return { cursorWord, matchedUnits: matched, confidence, coverage, reachedEnd, wordMatched, wordTotal }
+  return { cursorWord, matchedUnits: matched, confidence, coverage, reachedEnd, wordMatched, wordTotal, wordReached }
 }
 
 /** Build canonical word list from ayah uthmani texts. */
@@ -207,4 +179,84 @@ export function canonicalWordsFromAyahs(ayat: Array<{ number: number; uthmani: s
     words.forEach((word, wordIndex) => out.push({ word, ayahNumber: ayah.number, wordIndex }))
   }
   return out
+}
+
+/**
+ * Recitation words for one ayah as the learner actually recites it:
+ *  - the embedded Bismillah presentation prefix is dropped (this edition
+ *    prepends it to ayah 1 of every surah except Al-Fatiha and At-Tawbah; it
+ *    is not part of that ayah's text in the Mushaf or in Quran Lab's
+ *    reference units);
+ *  - Quranic annotation signs (pause marks) attach to the word they govern,
+ *    so the recitable word list matches `model.reference` word-for-word.
+ * The stored canonical text is never modified.
+ */
+export function recitationWordsFromTokens(tokens: string[], ayahNumber = 0): Array<{ word: string; ayahNumber: number; wordIndex: number }> {
+  const display = quranDisplayWords(tokens.join(" "))
+  const out: Array<{ word: string; ayahNumber: number; wordIndex: number }> = []
+  for (const w of display) {
+    if (!w.arabic) continue // annotation-only tokens are never recited as words
+    out.push({ word: w.text, ayahNumber, wordIndex: out.length })
+  }
+  return out
+}
+
+export function recitationWordsFromAyahs(ayat: Array<{ number: number; uthmani: string }>): Array<{ word: string; ayahNumber: number; wordIndex: number }> {
+  const out: Array<{ word: string; ayahNumber: number; wordIndex: number }> = []
+  for (const ayah of ayat) {
+    const rest = splitBismillah(ayah.uthmani).rest
+    for (const w of recitationWordsFromTokens([rest], ayah.number)) out.push({ ...w, wordIndex: out.length })
+  }
+  return out
+}
+
+export type EngineWordVerdict = "correct" | "wrong" | "skipped" | "unjudged"
+
+export type EngineScore = {
+  verdicts: EngineWordVerdict[]
+  correct: number
+  wrong: number
+  skipped: number
+  /** Fraction of the ayah's words correct (reached and unflagged). */
+  score: number
+  passed: boolean
+}
+
+/**
+ * Verdicts and pass rule for one whole take, built ONLY on the calibrated
+ * engine's flags and positional reach (never on decoded-text/token diffs):
+ *  - skipped — the word was not reached (positional only), whatever the flags;
+ *  - wrong   — reached and the calibrated engine flagged this word;
+ *  - correct — reached and not flagged.
+ * Pass mark: 80% of the ayah's words correct AND the last word correct
+ * (reached and unflagged), so an ayah omitted at the end can never pass on
+ * partial-credit arithmetic. There is no fixed "different passage" cut.
+ */
+export function scoreEngineTake(opts: {
+  wordCount: number
+  flaggedWords: Set<number>
+  /** Per-word positional reach (true = recitation reached this word). */
+  reached: boolean[]
+  passMark?: number
+}): EngineScore {
+  const { wordCount, flaggedWords, reached, passMark = 0.8 } = opts
+  const verdicts: EngineWordVerdict[] = []
+  let correct = 0
+  let wrong = 0
+  let skipped = 0
+  for (let i = 0; i < wordCount; i++) {
+    if (!reached[i]) {
+      verdicts.push("skipped")
+      skipped++
+    } else if (flaggedWords.has(i)) {
+      verdicts.push("wrong")
+      wrong++
+    } else {
+      verdicts.push("correct")
+      correct++
+    }
+  }
+  const score = wordCount > 0 ? correct / wordCount : 0
+  const lastCorrect = wordCount > 0 && verdicts[wordCount - 1] === "correct"
+  return { verdicts, correct, wrong, skipped, score, passed: wordCount > 0 && score >= passMark && lastCorrect }
 }

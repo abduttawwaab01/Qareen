@@ -18,6 +18,7 @@ import {
 } from '@/lib/tajweed-markup'
 import { arabicFontClass } from './ui'
 import { alignedTokens } from './wbw'
+import { canonicalTajweedWords } from '@/lib/tajweed-canonical'
 import { useSession } from './store'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -80,9 +81,9 @@ export function ayahSegments(
 
 // ─────────── word grouping ───────────
 
-export type TajweedWord = { segs: TajweedSegment[]; rules: TajweedRule[] }
+export type TajweedWord = { segs: TajweedSegment[]; rules: TajweedRule[]; canonicalText?: string }
 
-/** Group a parsed ayah into tappable words; whitespace stays between them. */
+/** Group a parsed ayah into words (metadata only — never displayed as Qur'an text). */
 export function segmentsToWords(segs: TajweedSegment[]): TajweedWord[] {
   const words: TajweedWord[] = []
   let cur: TajweedSegment[] = []
@@ -140,19 +141,12 @@ export function TajweedAyahText({
   className?: string
 }) {
   const prefs = useSession((s) => s.prefs)
-  const { words, wbwIndexFor } = useMemo(() => {
-    const raw = markup?.[String(ayahNumber)]
-    const words: TajweedWord[] = raw
-      ? segmentsToWords(bismillahSplit ? stripLeadingBismillah(parseTajweedMarkup(raw)) : parseTajweedMarkup(raw))
-      : alignedTokens(fallbackText).map((text) => ({
-          segs: [{ text, rule: null }],
-          rules: [] as TajweedRule[],
-        }))
-    // Pause marks are separate whitespace tokens in the Uthmani text but
-    // attached to words in the tajweed markup, so match by Arabic-word order.
-    const wbwIndexFor = mapWordsToWbwIndices(words, fallbackText)
-    return { words, wbwIndexFor }
-  }, [markup, ayahNumber, bismillahSplit, fallbackText])
+  // Always render the canonical Tanzil Uthmani text verbatim; markup supplies
+  // only the colour spans and rule metadata, never the displayed letters.
+  const words = useMemo(
+    () => canonicalTajweedWords(fallbackText, markup?.[String(ayahNumber)], bismillahSplit),
+    [markup, ayahNumber, bismillahSplit, fallbackText],
+  )
 
   return (
     <span
@@ -162,7 +156,7 @@ export function TajweedAyahText({
     >
       {words.map((w, i) => {
         const rulesTitle = w.rules.length ? w.rules.map((r) => TAJWEED_RULES[r].name).join(', ') : undefined
-        const wbwIndex = wbwIndexFor[i] ?? -1
+        const wbwIndex = w.wbwIndex
         const tappable = interactive && !!onWordTap && wbwIndex >= 0
         const body = w.segs.map((s, j) =>
           s.rule ? (
@@ -322,9 +316,11 @@ export function TajweedWordBody({ word, onPick }: { word: TajweedWord; onPick: (
     <div className="space-y-3 px-4 pb-8">
       <div dir="rtl" className="rounded-xl bg-accent/40 p-4 text-right">
         <span className="quran-text font-scheherazade" style={{ fontSize: 30 }}>
-          {word.segs.map((s, i) => (
-            <span key={i} style={s.rule ? { color: `var(--tj-${s.rule})` } : undefined}>{s.text}</span>
-          ))}
+          {word.canonicalText
+            ? word.segs.map((s, i) => (
+                <span key={i} style={s.rule ? { color: `var(--tj-${s.rule})` } : undefined}>{s.text}</span>
+              ))
+            : word.segs.map((s) => s.text).join('')}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">Tap a rule to learn exactly how to recite it:</p>

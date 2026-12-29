@@ -9,9 +9,11 @@
 //     recitation is recognized — never ASR-generated/joined text. Default is
 //     progressive reveal (upcoming words stay hidden) with an opt-in "Show full
 //     ayah to follow along" toggle.
-//  3. On Stop, the real ayah is revealed and every word is compared
-//     (green = correct, red = flagged/wrong, amber = not reached/skipped).
-//     Full tally is required to pass.
+//  3. On Stop, the real ayah is revealed and every word is checked
+//     (green = reached, no calibrated flag; red = flagged by the engine;
+//     amber = not reached). Passing needs ≥80% of words correct and the last
+//     word reached and unflagged; without a calibrated engine run nothing is
+//     judged (every word neutral, "heard, not checked").
 //
 // Recognition engines (best first):
 //  - Quran Lab TajweedFormer (Quran-specific, in-browser): position tracking via
@@ -26,7 +28,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { normalizeForRecitation, scoreRecitation, speechRecognitionAvailable, startSpeechSession, type ReciteScore, type ReciteSession } from '@/lib/recite-check'
-import { alignWordSequence, alignTokenCursor, canonicalWordsFromAyahs } from '@/lib/recite-align'
+import { alignWordSequence, alignTokenCursor, recitationWordsFromAyahs, recitationWordsFromTokens, scoreEngineTake } from '@/lib/recite-align'
 import { analyzeTake, type CtcHead } from '@/lib/quranlab-engine'
 import { apiGet } from './api'
 import { ensureLocalAsr, transcribeLocal, transcribePCM, getLocalAsrStatus, onLocalAsrStatus, type LocalAsrStatus } from '@/lib/local-asr'
@@ -86,7 +88,7 @@ export function ReciteCheck({
   const [cursor, setCursor] = useState(-1)
   const [showFullAyah, setShowFullAyah] = useState(false)
   const [signalConfidence, setSignalConfidence] = useState<number | null>(null)
-  const [preset, setPreset] = useState<'strict' | 'balanced' | 'sensitive'>('balanced')
+  const [preset, setPreset] = useState<'strict' | 'balanced' | 'sensitive'>('strict')
 
   const mrRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
@@ -116,9 +118,12 @@ export function ReciteCheck({
   useEffect(() => { return onLocalAsrStatus((s) => setLocalAsrStatus(s)) }, [])
   useEffect(() => { return onQuranLabStatus((s) => setQuranLabStatus(s)) }, [])
 
+  // Recitation words: canonical Tanzil text, Mushaf-true (pause marks attach to
+  // their word; the embedded Bismillah presentation prefix is not part of the
+  // ayah) — so the word list matches Quran Lab's reference word-for-word.
   const canonical = useMemo(() => {
-    if (ayat && ayat.length) return canonicalWordsFromAyahs(ayat)
-    return (words || []).map((word, i) => ({ word, ayahNumber: ayahNumber || 0, wordIndex: i }))
+    if (ayat && ayat.length) return recitationWordsFromAyahs(ayat)
+    return recitationWordsFromTokens(words || [], ayahNumber || 0)
   }, [ayat, words, ayahNumber])
   const canonicalWords = useMemo(() => canonical.map((w) => w.word), [canonical])
   const canonicalRef = useRef(canonicalWords)
@@ -321,6 +326,12 @@ export function ReciteCheck({
     setRevealed(true)
     setAttempts((a) => a + 1)
     onResult?.(score)
+    if (score.unjudged || score.words.some((w) => w.verdict === 'unjudged')) {
+      const msg = note || 'Heard — not checked. No automatic judgement was made.'
+      setStatusNote(msg)
+      toast(msg)
+      return
+    }
     if (note) { setStatusNote(note); toast.error(note); return }
     if (score.passed) toast.success(`Passed (${Math.round(score.score * 100)}%). A qualified teacher confirms tajweed.`)
     else toast.error(`Not passed — ${Math.round(score.score * 100)}%. ${score.wrongCount} flagged, ${score.skippedCount} not reached.`)
@@ -401,10 +412,6 @@ export function ReciteCheck({
           }
         } catch {}
       }
-      // Capture the calibration's context for the final analysis (the default
-      // session context matches the calibration's default_context).
-      const context = getQuranLabCalibration()?.context || ''
-      quranLabContextRef.current = context
       const take = await startQuranLabTake((chunk) => {
         if (chunk.text) quranLabTextRef.current = chunk.text
         // Position follow-along from decoded token ids (no judgement).
@@ -421,6 +428,9 @@ export function ReciteCheck({
         if (confs.length) setSignalConfidence(confs.reduce((a, b) => a + b, 0) / confs.length)
       })
       if (!quranLabWantedRef.current) { await take.cancel(); return }
+      // Pin the context the take actually runs in (set by startQuranLabTake
+      // from the loaded calibration) for the final whole-take analysis.
+      quranLabContextRef.current = getQuranLabCalibration()?.context || ''
       quranLabTakeRef.current = take
       const rate = pcmRateRef.current || 16000
       for (const chunk of pcmChunksRef.current) { try { take.pushPcm(downsampleTo16k(chunk, rate)) } catch {} }
@@ -581,17 +591,14 @@ export function ReciteCheck({
       }
     }
 
-    const cal = getQuranLabCalibration()
+    const cal = getQuranLabCalibration(quranLabContextRef.current || undefined)
     const ru = refUnitsRef.current || refUnits
     // Position tracking only (never a correctness judgement): where the
-    // recitation reached in the canonical ayah.
-    let tokenCoverage = 0
-    let tokenPos: { cursorWord: number; matchedUnits: number; confidence: number; coverage: number; reachedEnd?: boolean; wordMatched?: number[]; wordTotal?: number[] } | null = null
+    // recitation reached in the canonical ayah. The final decoded token stream
+    // is the source of truth for the per-word reached mask.
+    let tokenPos: ReturnType<typeof alignTokenCursor> | null = null
     if (useQuranLab && hasQuranLabTokens && ru?.units?.length) {
       tokenPos = alignTokenCursor(quranLabTokensRef.current, ru.units, ru.wordsPerUnit)
-      tokenCoverage = tokenPos.coverage
-      // Use the final-take alignment as the source of truth. Live chunks can
-      // advance optimistically; the final decoded token stream decides reach.
       if (tokenPos.cursorWord >= 0) {
         cursorRef.current = Math.min(tokenPos.cursorWord, canonicalRef.current.length - 1)
         setCursor(cursorRef.current)
@@ -603,118 +610,85 @@ export function ReciteCheck({
       const a = alignWordSequence(canonicalRef.current, chosen)
       if (a.cursor >= 0) advanceCursor(a.cursor)
     }
-    const reached = useQuranLab ? cursorRef.current : Math.max(cursorRef.current, alignWordSequence(canonicalRef.current, chosen).cursor)
 
-    // Preferred scoring: Quran Lab calibrated engine over the whole take's CTC
-    // heads (documented, vector-checked). A word is red only when the engine
-    // flags it; green means reached with no calibrated flag; amber means not
-    // reached. Decoded text/token diffs never decide a mistake or a pass.
+    // Preferred scoring: the Quran Lab calibrated engine over the whole take's
+    // CTC heads (documented, vector-checked). A word is red ONLY when the
+    // engine flags it; green = reached with no calibrated flag; amber = not
+    // reached. Decoded text/token alignment is POSITION TRACKING only (where
+    // the learner got to) and never decides a mistake, a colour or a pass.
     let scored: ReciteScore | null = null
     let engineNote = ''
     const PASS_MARK = 0.8
     if (useQuranLab) {
       const context = quranLabContextRef.current || cal?.context || ''
-      // If the recited tokens do not match this ayah's reference path at all,
-      // treat the take as not matching the selected ayah (position-tracking
-      // evidence) rather than showing the canonical ayah as correct.
-      const wrongAyah = hasQuranLabTokens && ru?.units?.length
-        ? (tokenPos ? (tokenPos.cursorWord < 0 && tokenPos.matchedUnits < 2) || (tokenPos.coverage < 0.2 && tokenPos.matchedUnits < Math.max(3, Math.floor((ru.units?.length || 0) * 0.12))) : false)
-        : false
-      if (wrongAyah) {
-        const wordsResult = canonicalRef.current.map((word) => ({ word, verdict: 'wrong' as const }))
+      // The engine reads ONE ayah from its start to its stop.
+      const singleAyah = (ayat?.length ?? 0) === 1
+      const wordCount = ru?.wordCount ?? 0
+      const engineRunnable = hasQuranLabHeads && !!tokenPos && !!cal && !!ru?.units?.length && singleAyah && wordCount === canonicalRef.current.length && wordCount > 0
+      if (engineRunnable) {
+        try {
+          const analysis = analyzeTake({
+            heads: qlFinish!.heads!,
+            calibration: cal!.calibration,
+            context,
+            units: ru!.units,
+            wordCount,
+            preset,
+            // Per-word readout uses its own strict set (word sets are
+            // strict | general | beginner, separate from site sets).
+            wordPreset: 'strict',
+            // The loaded calibration marks its site classes "unverified".
+            // Opt in by status (as the docs' vectors opt in by class) so the
+            // engine's flags actually gate the check; the screen labels them
+            // as not validated yet.
+            optIn: ['unverified', 'experimental'],
+          })
+          const flaggedWords = new Set<number>()
+          for (const f of analysis.flags) flaggedWords.add(f.word)
+          for (const w of analysis.words) if (w.flagged) flaggedWords.add(w.word)
+          const reachedWords = Array.from(
+            { length: canonicalRef.current.length },
+            (_, idx) => tokenPos?.wordReached[idx] === true,
+          )
+          const engine = scoreEngineTake({ wordCount: canonicalRef.current.length, flaggedWords, reached: reachedWords })
+          const wordsResult = canonicalRef.current.map((word, idx) => ({ word, verdict: engine.verdicts[idx] }))
+          scored = {
+            words: wordsResult,
+            score: engine.score,
+            mistakes: engine.wrong + engine.skipped,
+            wrongCount: engine.wrong,
+            skippedCount: engine.skipped,
+            extraHeardCount: 0,
+            passed: engine.passed,
+            transcript: '[Quran Lab calibrated check]',
+            mode: 'speech',
+            unvalidated: analysis.unvalidated,
+          }
+        } catch (e) {
+          console.warn('[ReciteCheck] calibrated engine scoring failed', e)
+          scored = null // fall through to the unjudged path below
+        }
+      }
+      if (!scored) {
+        // The engine cannot run (no calibration / heads / reference / position,
+        // a passage of several ayat, or a reference mismatch): show what was
+        // heard and JUDGE NOTHING — never fall back to a text/token diff.
+        if (!cal) engineNote = 'The calibrated Quran Lab check is unavailable here — showing what was heard; no automatic judgement.'
+        else if (!singleAyah) engineNote = 'The calibrated check reads one ayah at a time — showing what was heard; no automatic judgement for a multi-ayah passage.'
+        else if (!hasQuranLabHeads || !tokenPos || !ru?.units?.length) engineNote = 'Calibrated Quran Lab check unavailable — showing what was heard; no automatic judgement.'
+        else if (wordCount !== canonicalRef.current.length) engineNote = 'Quran Lab reference does not match this ayah’s word count — showing what was heard; no automatic judgement.'
+        const wordsResult = canonicalRef.current.map((word) => ({ word, verdict: 'unjudged' as const }))
         scored = {
           words: wordsResult,
           score: 0,
-          mistakes: wordsResult.length,
-          wrongCount: wordsResult.length,
+          mistakes: 0,
+          wrongCount: 0,
           skippedCount: 0,
           extraHeardCount: 0,
           passed: false,
-          transcript: '[Quran Lab calibrated check]',
+          transcript: '[Quran Lab — heard, not judged]',
           mode: 'speech',
-        }
-        engineNote = 'This does not match the selected ayah. Recite the ayah shown above.'
-      } else if (hasQuranLabHeads && cal && ru?.units?.length) {
-        if (ru.wordCount !== canonicalRef.current.length) {
-          // Word segmentation differs from the displayed Tanzil words; mapping
-          // engine flags to the wrong words would give misleading feedback.
-          engineNote = 'Quran Lab reference does not match this ayah’s word count — automatic check unavailable.'
-        } else {
-          try {
-            const analysis = analyzeTake({
-              heads: qlFinish!.heads!,
-              calibration: cal.calibration,
-              context,
-              units: ru.units,
-              wordCount: ru.wordCount,
-              preset,
-              // The loaded calibration marks its site classes "unverified".
-              // Opt in by status (as the docs' vectors opt in by class) so the
-              // engine's flags actually gate the check; the screen labels them
-              // as not validated yet.
-              optIn: ['unverified', 'experimental'],
-            })
-            const flaggedWords = new Set<number>()
-            for (const f of analysis.flags) flaggedWords.add(f.word)
-            for (const w of analysis.words) if (w.flagged) flaggedWords.add(w.word)
-            // If the final token stream reached the end of the ayah, don't
-            // leave the last word amber because of a missing trailing word bar.
-            const reachedEnd = !!tokenPos?.reachedEnd || (reached >= canonicalRef.current.length - 2 && (tokenPos?.coverage ?? 0) >= 0.92)
-            const effectiveReached = reachedEnd ? canonicalRef.current.length - 1 : reached
-            const wordsResult = canonicalRef.current.map((word, idx) => {
-              const total = tokenPos?.wordTotal?.[idx] ?? 0
-              const matched = tokenPos?.wordMatched?.[idx] ?? 0
-              const wordCovered = total > 0 ? matched / total >= 0.45 : idx <= reached
-              const isLastWord = idx === canonicalRef.current.length - 1
-              const lastWordCovered = isLastWord && total > 0 && matched / total >= 0.45
-              const verdict = (flaggedWords.has(idx)
-                ? 'wrong'
-                : (wordCovered || lastWordCovered || (!isLastWord && idx <= reached) || (isLastWord && reachedEnd)) ? 'correct' : 'skipped') as 'wrong' | 'correct' | 'skipped'
-              return { word, verdict }
-            })
-            const correct = wordsResult.filter((w) => w.verdict === 'correct').length
-            const wrongCount = wordsResult.filter((w) => w.verdict === 'wrong').length
-            const skippedCount = wordsResult.filter((w) => w.verdict === 'skipped').length
-            const score = wordsResult.length ? correct / wordsResult.length : 0
-            scored = {
-              words: wordsResult,
-              score,
-              mistakes: wrongCount + skippedCount,
-              wrongCount,
-              skippedCount,
-              extraHeardCount: 0,
-              passed: hasQuranLabTokens && score >= PASS_MARK && wrongCount === 0,
-              transcript: '[Quran Lab calibrated check]',
-              mode: 'speech',
-            }
-            if (reachedEnd) advanceCursor(canonicalRef.current.length - 1)
-          } catch (e) {
-            console.warn('[ReciteCheck] calibrated engine scoring failed', e)
-            engineNote = 'Calibrated Quran Lab check unavailable — showing what was heard; no automatic judgement.'
-          }
-        }
-      } else {
-        engineNote = 'Calibrated Quran Lab check unavailable — showing what was heard; no automatic judgement.'
-      }
-      // When the engine cannot run, show what was heard (reached words) and
-      // judge nothing — never fall back to a text/token diff.
-      if (!scored) {
-        const wordsResult = canonicalRef.current.map((word, idx) => ({
-          word,
-          verdict: (idx <= reached ? 'correct' : 'skipped') as 'correct' | 'skipped',
-        }))
-        const correct = wordsResult.filter((w) => w.verdict === 'correct').length
-        const skippedCount = wordsResult.filter((w) => w.verdict === 'skipped').length
-        scored = {
-          words: wordsResult,
-          score: wordsResult.length ? correct / wordsResult.length : 0,
-          mistakes: skippedCount,
-          wrongCount: 0,
-          skippedCount,
-          extraHeardCount: 0,
-          passed: false,
-          transcript: '[Quran Lab — not validated]',
-          mode: 'speech',
+          unjudged: true,
         }
       }
     } else {
@@ -756,10 +730,13 @@ export function ReciteCheck({
         : quranLabOn
           ? { dot: 'bg-destructive', title: 'Quran checker unavailable — using local fallback' }
           : { dot: 'bg-amber-500', title: 'Local checker' }
+  const unjudged = !!result && (result.unjudged === true || result.words.some((w) => w.verdict === 'unjudged'))
   const resultTitle = result
-    ? result.passed
-      ? `Passed · ${Math.round(result.score * 100)}%`
-      : `Not passed · ${result.wrongCount} flagged, ${result.skippedCount} not reached`
+    ? unjudged
+      ? 'Heard — not checked'
+      : result.passed
+        ? `Passed · ${Math.round(result.score * 100)}%`
+        : `Not passed · ${result.wrongCount} flagged, ${result.skippedCount} not reached`
     : ''
 
   return (
@@ -770,8 +747,8 @@ export function ReciteCheck({
           <div className="flex items-center gap-2">
             <span className={cn('h-2 w-2 rounded-full', checkerState.dot)} title={checkerState.title} aria-label={checkerState.title} />
             {result && (
-              <span className={cn('text-[10px] font-medium', result.passed ? 'text-emerald-600' : 'text-destructive')} aria-label={resultTitle} title={resultTitle}>
-                {Math.round(result.score * 100)}%
+              <span className={cn('text-[10px] font-medium', unjudged ? 'text-muted-foreground' : result.passed ? 'text-emerald-600' : 'text-destructive')} aria-label={resultTitle} title={resultTitle}>
+                {unjudged ? '—' : `${Math.round(result.score * 100)}%`}
               </span>
             )}
             {active && <span className="text-[10px] tabular-nums text-muted-foreground">{timer}</span>}
@@ -807,6 +784,7 @@ export function ReciteCheck({
                     verdict === 'correct' && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
                     verdict === 'wrong' && 'bg-destructive/20 text-destructive underline decoration-wavy',
                     verdict === 'skipped' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                    verdict === 'unjudged' && 'bg-muted/40',
                   )}
                 >
                   {visible ? w : 'ـ'}
@@ -824,9 +802,11 @@ export function ReciteCheck({
               ? 'bg-destructive'
               : verdict === 'skipped'
                 ? 'bg-amber-500'
-                : verdict === 'correct' || (!revealed && i <= cursor)
-                  ? 'bg-emerald-500'
-                  : 'bg-muted-foreground/25'
+                : verdict === 'unjudged'
+                  ? 'bg-muted-foreground/40'
+                  : verdict === 'correct' || (!revealed && i <= cursor)
+                    ? 'bg-emerald-500'
+                    : 'bg-muted-foreground/25'
             return <span key={i} className={cn('h-1.5 w-1.5 rounded-full', color, !revealed && i === cursor && 'ring-1 ring-primary')} />
           })}
         </div>
@@ -861,8 +841,9 @@ export function ReciteCheck({
           <span className="sr-only">Details</span>
           {result && (
             <span className="flex items-center gap-1">
-              {result.wrongCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-destructive" title={`${result.wrongCount} flagged`} />}
-              {result.skippedCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title={`${result.skippedCount} not reached`} />}
+              {unjudged && <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" title="heard, not checked" />}
+              {!unjudged && result.wrongCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-destructive" title={`${result.wrongCount} flagged`} />}
+              {!unjudged && result.skippedCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title={`${result.skippedCount} not reached`} />}
             </span>
           )}
         </summary>
@@ -879,7 +860,13 @@ export function ReciteCheck({
           {active && <p>Mic: {micLevel > 0.02 ? 'heard' : 'listening'}</p>}
           {result && (
             <p>
-              <span className="text-emerald-600">● checked · no flag</span> · <span className="text-destructive">● flagged (not validated yet)</span> · <span className="text-amber-600">● not reached</span> · {Math.round(result.score * 100)}% checked
+              {unjudged ? (
+                <><span className="text-muted-foreground">● heard (not checked)</span> · not checked</>
+              ) : (
+                <>
+                  <span className="text-emerald-600">● checked · no flag</span> · <span className="text-destructive">● flagged{result.unvalidated ? ' (not validated yet)' : ''}</span> · <span className="text-amber-600">● not reached</span> · {Math.round(result.score * 100)}% checked
+                </>
+              )}
             </p>
           )}
           {quranLabOn && (
@@ -897,7 +884,7 @@ export function ReciteCheck({
               ))}
             </div>
           )}
-          {required && !result?.passed && <p>Reach 80% (with no flagged words) to continue — retry as many times as you like.</p>}
+          {required && !result?.passed && <p>Recite the ayah with at least 80% of its words unflagged and its last word reached and unflagged to continue — retry as many times as you like. A different passage, unclear words or missed words are all flagged.</p>}
           <p>Quran text: <a className="underline" href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil.net</a> (used verbatim). Automatic checking assists memorisation; some checks are not validated yet. A qualified teacher confirms tajweed.</p>
         </div>
       </details>
