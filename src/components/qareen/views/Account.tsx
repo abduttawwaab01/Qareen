@@ -1,9 +1,9 @@
 'use client'
 
 // Recitation studio, reminders, settings, offline downloads, privacy & account.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from '../router'
-import { apiGet, apiPost, useApiData } from '../api'
+import { apiDelete, apiGet, apiPost, useApiData } from '../api'
 import { useSession, usePlayer } from '../store'
 import { Spinner, EmptyState, Arabic } from '../ui'
 import { Card, CardContent } from '@/components/ui/card'
@@ -24,6 +24,15 @@ import { ReciteCheck } from '../ReciteCheck'
 import { DonationCard } from '../DonationNudge'
 import { getStoredTheme, setThemeChoice } from '@/lib/theme'
 import { quranDisplayAyahText } from '@/lib/arabic'
+import {
+  currentPushSubscription,
+  deviceTimezone,
+  notificationPermission,
+  pushSupported,
+  subscribeToPush,
+  unsubscribeFromPush,
+} from '@/lib/push-client'
+import { inQuietWindow, parseDays, parseHHMM } from '@/lib/reminder-schedule'
 
 // ─────────── Recitation studio (local recording, honest about limits) ───────────
 
@@ -185,7 +194,17 @@ export function Recite() {
 
 // ─────────── Notifications & reminders ───────────
 
-type Reminder = { id: string; kind: string; timeOfDay: string; days: string; enabled: boolean; quietStart: string; quietEnd: string }
+type Reminder = {
+  id: string
+  kind: string
+  timeOfDay: string
+  days: string
+  enabled: boolean
+  quietStart: string
+  quietEnd: string
+  timezone?: string
+  lastSentAt?: string | null
+}
 const KINDS = [
   { key: 'reading', label: 'Daily reading' },
   { key: 'memorization', label: 'Memorization practice' },
@@ -193,37 +212,326 @@ const KINDS = [
   { key: 'tajweed', label: 'Tajweed lesson' },
   { key: 'session-incomplete', label: 'Unfinished session' },
 ]
+const DAY_OPTIONS = [
+  { value: 1, short: 'Mo', long: 'Monday' },
+  { value: 2, short: 'Tu', long: 'Tuesday' },
+  { value: 3, short: 'We', long: 'Wednesday' },
+  { value: 4, short: 'Th', long: 'Thursday' },
+  { value: 5, short: 'Fr', long: 'Friday' },
+  { value: 6, short: 'Sa', long: 'Saturday' },
+  { value: 0, short: 'Su', long: 'Sunday' },
+]
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 0]
+
+type ReminderDraft = { timeOfDay: string; days: number[]; enabled: boolean; quietStart: string; quietEnd: string }
+
+function draftFromRow(row?: Reminder): ReminderDraft {
+  return {
+    timeOfDay: row?.timeOfDay ?? '08:00',
+    days: row ? parseDays(row.days) : ALL_DAYS,
+    enabled: row?.enabled ?? false,
+    quietStart: row?.quietStart ?? '22:00',
+    quietEnd: row?.quietEnd ?? '06:00',
+  }
+}
+
+function daysSummary(days: number[]): string {
+  if (days.length === 0) return 'No days selected — this reminder will not ring'
+  if (days.length === 7) return 'Every day'
+  if (days.length === 5 && !days.includes(0) && !days.includes(6) && days.includes(1) && days.includes(5)) return 'Weekdays (Mon–Fri)'
+  return DAY_OPTIONS.filter((d) => days.includes(d.value)).map((d) => d.long.slice(0, 3)).join(', ')
+}
+
+function ReminderCard({
+  kind,
+  label,
+  row,
+  timezone,
+  onSaved,
+}: {
+  kind: string
+  label: string
+  row?: Reminder
+  timezone: string
+  onSaved: (r: Reminder) => void
+}) {
+  const [draft, setDraft] = useState<ReminderDraft>(() => draftFromRow(row))
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const seq = useRef(0)
+
+  useEffect(() => {
+    setDraft(draftFromRow(row))
+  }, [row])
+
+  async function commit(patch: Partial<ReminderDraft>, message?: string) {
+    const next = { ...draftRef.current, ...patch }
+    draftRef.current = next
+    setDraft(next)
+    const mySeq = ++seq.current
+    try {
+      const res = await apiPost<{ reminder: Reminder }>('/reminders', { kind, ...next, timezone })
+      if (mySeq === seq.current) {
+        onSaved(res.reminder)
+        if (message) toast.success(message)
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not save reminder')
+      if (mySeq === seq.current) setDraft(draftFromRow(row))
+    }
+  }
+
+  function toggleDay(value: number) {
+    const has = draftRef.current.days.includes(value)
+    const days = has
+      ? draftRef.current.days.filter((d) => d !== value)
+      : Array.from(new Set([...draftRef.current.days, value])).sort((a, b) => a - b)
+    void commit({ days })
+  }
+
+  const deferred = inQuietWindow(
+    parseHHMM(draft.timeOfDay, 8 * 60),
+    parseHHMM(draft.quietStart, 22 * 60),
+    parseHHMM(draft.quietEnd, 6 * 60),
+  )
+
+  return (
+    <Card className="rounded-2xl">
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-medium">{label}</div>
+            <div className="text-[11px] text-muted-foreground">{daysSummary(draft.days)} · quiet {draft.quietStart}–{draft.quietEnd}</div>
+          </div>
+          <Switch
+            checked={draft.enabled}
+            onCheckedChange={(v) => void commit({ enabled: v }, v ? `${label} reminder on — gentle nudge only` : 'Reminder off')}
+            aria-label={`Toggle ${label}`}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-muted-foreground">Time</span>
+          <Input
+            type="time"
+            value={draft.timeOfDay}
+            onChange={(e) => { if (e.target.value) void commit({ timeOfDay: e.target.value }) }}
+            className="w-28 h-8 text-xs"
+            aria-label={`${label} time`}
+          />
+          <div className="flex items-center gap-1" role="group" aria-label={`${label} days`}>
+            {DAY_OPTIONS.map((d) => {
+              const on = draft.days.includes(d.value)
+              return (
+                <button
+                  type="button"
+                  key={d.value}
+                  onClick={() => toggleDay(d.value)}
+                  aria-pressed={on}
+                  aria-label={`${label} on ${d.long}`}
+                  title={d.long}
+                  className={cn(
+                    'h-7 w-8 rounded-full border text-[11px] font-medium transition-colors',
+                    on ? 'bg-primary text-primary-foreground border-primary' : 'text-muted-foreground hover:bg-muted border-input',
+                  )}
+                >
+                  {d.short}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-muted-foreground">Quiet hours</span>
+          <Input
+            type="time"
+            value={draft.quietStart}
+            onChange={(e) => { if (e.target.value) void commit({ quietStart: e.target.value }) }}
+            className="w-24 h-7 text-xs"
+            aria-label={`${label} quiet hours start`}
+          />
+          <span className="text-xs text-muted-foreground">–</span>
+          <Input
+            type="time"
+            value={draft.quietEnd}
+            onChange={(e) => { if (e.target.value) void commit({ quietEnd: e.target.value }) }}
+            className="w-24 h-7 text-xs"
+            aria-label={`${label} quiet hours end`}
+          />
+          {deferred && (
+            <span className="text-[11px] text-amber-600 dark:text-amber-400">
+              Set time falls in quiet hours — rings at {draft.quietEnd} instead
+            </span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function Notifications() {
   const { user } = useSession()
-  const { data, loading, refetch } = useApiData<{ reminders: Reminder[]; capabilityNote: string }>(user ? '/reminders' : null)
-  const [time, setTime] = useState('08:00')
+  const { data, loading, refetch, setData } = useApiData<{ reminders: Reminder[] }>(user ? '/reminders' : null)
+  const [pushCfg, setPushCfg] = useState<{ ready: boolean; publicKey: string | null } | null>(null)
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
+  const [subscribed, setSubscribed] = useState(false)
+  const [endpoint, setEndpoint] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'enable' | 'disable' | 'test' | null>(null)
+  const timezone = typeof window !== 'undefined' ? deviceTimezone() : 'UTC'
+  const supported = typeof window !== 'undefined' && pushSupported()
+
+  const refreshDevice = useCallback(async () => {
+    setPermission(notificationPermission())
+    const cfg = await apiGet<{ ready: boolean; publicKey: string | null }>('/push/config').catch(() => null)
+    setPushCfg(cfg)
+    const sub = await currentPushSubscription().catch(() => null)
+    setSubscribed(!!sub)
+    setEndpoint(sub?.endpoint ?? null)
+  }, [])
+
+  useEffect(() => {
+    if (!user) return
+    void refreshDevice()
+  }, [user, refreshDevice])
+
+  async function enableDevice() {
+    setBusy('enable')
+    try {
+      if (!pushSupported()) {
+        toast.error('This browser cannot show device notifications here. On iPhone/iPad, add Qareen to your Home Screen first.')
+        return
+      }
+      if (!pushCfg?.ready) {
+        const perm = await Notification.requestPermission()
+        setPermission(perm)
+        if (perm === 'granted') toast.success('Notifications allowed while Qareen is open. Device push is not configured on the server yet.')
+        else toast.error('Notification permission was not granted')
+        return
+      }
+      const parts = await subscribeToPush()
+      if (!parts) {
+        setPermission(notificationPermission())
+        toast.error('Notification permission was not granted')
+        return
+      }
+      await apiPost('/push/subscribe', { ...parts, timezone: deviceTimezone() })
+      await refreshDevice()
+      await refetch()
+      toast.success('Notifications enabled on this device')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not enable notifications')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function disableDevice() {
+    setBusy('disable')
+    try {
+      const removed = await unsubscribeFromPush()
+      const ep = removed ?? endpoint
+      if (ep) await apiDelete('/push/subscribe', { endpoint: ep })
+      await refreshDevice()
+      toast.success('Device notifications turned off')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not turn off notifications')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function sendTest() {
+    setBusy('test')
+    try {
+      const res = await apiPost<{ sent: number; failed: number }>('/push/test', {})
+      toast.success(res.failed ? `Sent to ${res.sent} device(s); ${res.failed} failed` : 'Test notification sent — check your device')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not send a test notification')
+    } finally {
+      setBusy(null)
+    }
+  }
 
   if (!user) return <EmptyState icon="🔔" title="Sign in to configure reminders" />
   if (loading || !data) return <Spinner />
   const byKind = new Map(data.reminders.map((r) => [r.kind, r]))
 
+  function upsert(reminder: Reminder) {
+    setData((prev) => {
+      const list = prev?.reminders ?? []
+      const exists = list.some((r) => r.kind === reminder.kind)
+      return { reminders: exists ? list.map((r) => (r.kind === reminder.kind ? reminder : r)) : [...list, reminder] }
+    })
+  }
+
+  let deviceStatus: string
+  if (!supported) {
+    deviceStatus = 'This browser cannot receive device notifications here. On iPhone/iPad, add Qareen to your Home Screen first (iOS 16.4+). Reminders still appear inside Qareen while it is open.'
+  } else if (permission === 'denied') {
+    deviceStatus = 'Notifications are blocked for this site. Allow them in your browser site settings, then try again.'
+  } else if (subscribed && permission === 'granted') {
+    deviceStatus = 'On — reminders ring on this device even when Qareen is closed.'
+  } else if (permission === 'granted') {
+    deviceStatus = pushCfg?.ready
+      ? 'Allowed — finish enabling to receive reminders when Qareen is closed.'
+      : 'Allowed for alerts while Qareen is open. Server push keys are not configured yet.'
+  } else {
+    deviceStatus = pushCfg?.ready
+      ? 'Off — enable to receive reminders on this device, even when Qareen is closed.'
+      : 'Off — server push keys are not configured yet, so reminders can only appear while Qareen is open in a tab.'
+  }
+  const showEnable = supported && !subscribed && permission !== 'denied' && (permission !== 'granted' || !!pushCfg?.ready)
+
   return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto pb-32 space-y-4">
       <h1 className="text-xl font-semibold">Reminders</h1>
-      <p className="rounded-xl border bg-muted/50 p-3 text-xs text-muted-foreground">{data.capabilityNote}</p>
-      {KINDS.map((k) => {
-        const r = byKind.get(k.key)
-        return (
-          <Card key={k.key} className="rounded-2xl">
-            <CardContent className="p-4 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-medium">{k.label}</div>
-                {r && <div className="text-xs text-muted-foreground">{r.timeOfDay} · quiet hours {r.quietStart}–{r.quietEnd}</div>}
-              </div>
-              <div className="flex items-center gap-2">
-                <Input type="time" value={r?.timeOfDay ?? time} onChange={async (e) => { await apiPost('/reminders', { kind: k.key, timeOfDay: e.target.value, enabled: r?.enabled ?? true }); refetch() }} className="w-28 h-8 text-xs" aria-label={`${k.label} time`} />
-                <Switch checked={r?.enabled ?? false} onCheckedChange={async (v) => { await apiPost('/reminders', { kind: k.key, timeOfDay: r?.timeOfDay ?? time, enabled: v }); refetch(); toast.success(v ? `${k.label} reminder on — gentle nudge only` : 'Reminder off') }} aria-label={`Toggle ${k.label}`} />
-              </div>
-            </CardContent>
-          </Card>
-        )
-      })}
+
+      <Card className="rounded-2xl border-primary/30">
+        <CardContent className="p-4 space-y-2.5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium">Device notifications</div>
+              <div className="text-[11px] text-muted-foreground">Your times use this device&apos;s time zone: {timezone}</div>
+            </div>
+            <Badge variant={subscribed && permission === 'granted' ? 'default' : 'outline'}>
+              {subscribed && permission === 'granted' ? 'On' : permission === 'granted' ? 'In-app' : 'Off'}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">{deviceStatus}</p>
+          <div className="flex flex-wrap gap-2">
+            {showEnable && (
+              <Button size="sm" onClick={enableDevice} disabled={busy !== null}>
+                {busy === 'enable' ? 'Enabling…' : permission === 'granted' ? 'Finish enabling' : 'Enable on this device'}
+              </Button>
+            )}
+            {subscribed && (
+              <>
+                <Button size="sm" variant="outline" onClick={sendTest} disabled={busy !== null || !pushCfg?.ready}>
+                  {busy === 'test' ? 'Sending…' : 'Send test notification'}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={disableDevice} disabled={busy !== null}>
+                  {busy === 'disable' ? 'Turning off…' : 'Turn off on this device'}
+                </Button>
+              </>
+            )}
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            On iPhone/iPad, notifications require adding Qareen to your Home Screen (iOS 16.4+). On Android and desktop they arrive even when Qareen is closed.
+          </p>
+        </CardContent>
+      </Card>
+
+      {KINDS.map((k) => (
+        <ReminderCard
+          key={k.key}
+          kind={k.key}
+          label={k.label}
+          row={byKind.get(k.key)}
+          timezone={timezone}
+          onSaved={upsert}
+        />
+      ))}
       <p className="text-[10px] text-muted-foreground">Qareen reminders never shame or guilt. Missed a day? The app simply welcomes you back.</p>
     </div>
   )

@@ -158,6 +158,7 @@ model User {
   parentLinks        ParentLink[]           @relation("childOf")
   assignmentProgress AssignmentProgress[]   @relation("assignmentProgress")
   reminders          ReminderSetting[]
+  pushSubscriptions  PushSubscription[]
   downloads          DownloadRecord[]
   favoriteReciters   FavoriteReciter[]
   /**
@@ -234,18 +235,40 @@ model UserPreference {
 }
 
 model ReminderSetting {
-  id         String  @id @default(cuid())
+  id         String    @id @default(cuid())
   userId     String
   kind       String // reading | memorization | revision | tajweed | session-incomplete
-  timeOfDay  String  @default("08:00")
-  days       String  @default("[1,2,3,4,5,6,0]")
-  enabled    Boolean @default(false)
-  quietStart String  @default("22:00")
-  quietEnd   String  @default("06:00")
+  timeOfDay  String    @default("08:00")
+  days       String    @default("[1,2,3,4,5,6,0]")
+  enabled    Boolean   @default(false)
+  quietStart String    @default("22:00")
+  quietEnd   String    @default("06:00")
+  // IANA zone the times are interpreted in (synced from the device that
+  // configures the reminder / enables device notifications).
+  timezone   String    @default("UTC")
+  // Last successful push/in-app delivery — dedupes to one per local day.
+  lastSentAt DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, kind])
+}
+
+// One browser/device registered for Web Push (reminders on the web app).
+model PushSubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  endpoint   String   @unique // push service URL (Google FCM / Mozilla autopush / Apple)
+  p256dh     String // subscription public key
+  auth       String // subscription auth secret
+  timezone   String   @default("UTC") // device time zone when subscribed
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // ───────────────────────── Learning ─────────────────────────

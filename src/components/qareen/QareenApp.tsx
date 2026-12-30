@@ -31,6 +31,7 @@ import Certificate from './views/Certificate'
 import LiveClasses from './views/LiveClasses'
 import { DonationNudge } from './DonationNudge'
 import { AnnouncementOverlay } from './AnnouncementOverlay'
+import { ReminderRuntime } from './InAppReminders'
 import { Spinner } from './ui'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
@@ -242,6 +243,7 @@ function Shell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <ReminderRuntime />
       {bareLayout && <div className="fixed top-3 right-3 z-40 bg-background/90 backdrop-blur rounded-xl shadow-sm">{themeToggle}</div>}
       {!bareLayout && (
         <header className="qareen-topbar sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xl">
