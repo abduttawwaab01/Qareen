@@ -150,7 +150,16 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
   useEffect(() => {
     if (!user || !data) return
     const timer = setTimeout(() => {
-      apiPatch('/progress/reading', { ayahRead: Math.min(10, Math.ceil(data.surah.ayahCount / 6)), minutesRead: 1 }).catch(() => {})
+      apiPatch<{ newlyUnlocked?: { title: string; detail: string; xp: number }[] }>('/progress/reading', { ayahRead: Math.min(10, Math.ceil(data.surah.ayahCount / 6)), minutesRead: 1 })
+        .then((res) => {
+          const unlocked = res.newlyUnlocked ?? []
+          if (unlocked.length) {
+            toast.success(`✨ ${unlocked[0].title} — in-app reading reward`, {
+              description: `${unlocked[0].detail} (+${unlocked[0].xp} XP, in-app only)`,
+            })
+          }
+        })
+        .catch(() => {})
     }, 15000)
     return () => clearTimeout(timer)
   }, [surahId, user])

@@ -23,8 +23,16 @@ export default function HifzReview() {
 
   async function markStable(p: Passage) {
     try {
-      await apiPatch('/hifz/passages', { id: p.id, confidence: 5 })
-      toast.success(`Surah ${p.surahId}:${p.fromAyah} marked stable — scheduled in 30 days`)
+      const res = await apiPatch<{ awards?: { id: string; title: string; tierLabel?: string }[] }>('/hifz/passages', { id: p.id, confidence: 5 })
+      const awards = res.awards ?? []
+      if (awards.length > 0) {
+        toast.success(`Hifz certificate unlocked: ${awards.map((a) => a.title).join(' · ')}`, {
+          description: 'Every ayah in this scope is now Stable.',
+          action: { label: 'View certificate', onClick: () => navigate('/certificate', { view: awards[0].id }) },
+        })
+      } else {
+        toast.success(`Surah ${p.surahId}:${p.fromAyah} marked stable — scheduled in 30 days`)
+      }
       refetch()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed')

@@ -506,3 +506,56 @@
   .qareen-hero { animation: none; }
   .qareen-holo::after { animation: none; }
 }
+
+/* ── Certificate printing: print only the selected certificate, A4 landscape ── */
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html, body { background: #ffffff !important; height: auto !important; overflow: hidden !important; }
+  /* Remove every part of the app from layout so the printout is a single page. */
+  body > * { display: none !important; }
+  body > [data-slot="dialog-content"] {
+    --cert-translate-none: none;
+    display: block !important;
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    translate: var(--cert-translate-none) !important;
+    width: 0 !important;
+    height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    filter: none !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+  .certificate-print-root {
+    transition: none !important;
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    width: 100vw !important;
+    height: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: hidden !important;
+    z-index: 99999 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .certificate-print-root svg {
+    width: 100vw !important;
+    height: auto !important;
+    max-width: none !important;
+    display: block !important;
+  }
+}

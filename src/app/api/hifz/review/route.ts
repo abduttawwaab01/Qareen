@@ -2,6 +2,8 @@ import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson, bumpDailyActivity } from "@/lib/server-utils"
+import { getSettings } from "@/lib/settings"
+import { syncHifzCertificates } from "@/lib/certificates"
 
 /** Review queue: due passages, plus an explicit passage or free-practice pool. */
 export async function GET(req: NextRequest) {
@@ -115,6 +117,18 @@ export async function POST(req: NextRequest) {
       bumpDailyActivity(user.id, "revisionsDone", 1),
     ])
 
+    // A passage reaching STABLE may complete a surah, juz or the whole Qur'an.
+    let awards: Awaited<ReturnType<typeof syncHifzCertificates>>["newlyIssued"] = []
+    if (result.status === "STABLE") {
+      try {
+        const synced = await syncHifzCertificates(user.id, await getSettings())
+        awards = synced.newlyIssued
+      } catch (err) {
+        // Certificate sync must never block a successful revision.
+        console.error("[qareen-certificate] sync after review failed", err)
+      }
+    }
+
     const daysIn = Math.round(result.intervalDays * 10) / 10
     const nextIn = result.intervalDays < 1 ? `${Math.max(10, Math.round(result.intervalDays * 24 * 60))} minutes` : `${daysIn} day${daysIn === 1 ? "" : "s"}`
     return ok({
@@ -125,6 +139,7 @@ export async function POST(req: NextRequest) {
         status: result.status,
         ease: Math.round(result.ease * 100) / 100,
       },
+      awards,
       recitePassed,
       encouragement:
         reciteUnjudged

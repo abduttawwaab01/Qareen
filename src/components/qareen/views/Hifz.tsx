@@ -1,7 +1,7 @@
 'use client'
 
 // Qareen Hifz — memorization dashboard: plans, due queue, passage statuses.
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useRouter } from '../router'
 import { apiDelete, apiPost, useApiData } from '../api'
 import { useSession } from '../store'
@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 
 type Plan = { id: string; name: string; planType: string; targetAyatPerDay: number; cadenceDays?: number; isActive: boolean; passages: { id: string; status: string; dueDate: string }[] }
 type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; needsRevision: boolean; confidence: number; intervalDays: number; dueDate: string; timesReviewed: number; lapseCount: number }
@@ -32,6 +33,9 @@ export default function Hifz() {
   const plans = useApiData<{ plans: Plan[] }>(user ? '/hifz/plans' : null)
   const passages = useApiData<{ passages: Passage[] }>(user ? '/hifz/passages' : null)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [surahQuery, setSurahQuery] = useState('')
+  const surahListRef = useRef<HTMLDivElement | null>(null)
   const [surahId, setSurahId] = useState('67')
   const [from, setFrom] = useState('1')
   const [to, setTo] = useState('10')
@@ -39,7 +43,33 @@ export default function Hifz() {
   const [planType, setPlanType] = useState('daily')
   const [cadenceDays, setCadenceDays] = useState(7)
   const [name, setName] = useState('')
-  const { data: surahs } = useApiData<{ surahs: { id: number; nameEnglish: string; ayahCount: number }[] }>('/quran/surahs')
+  const { data: surahs } = useApiData<{ surahs: { id: number; nameEnglish: string; nameArabic: string; nameTranslation: string; ayahCount: number }[] }>('/quran/surahs')
+
+  const filteredSurahs = useMemo(() => {
+    const list = surahs?.surahs ?? []
+    const q = surahQuery.trim().toLowerCase()
+    if (!q) return list
+    return list.filter((s) =>
+      `${s.id} ${s.nameEnglish} ${s.nameTranslation} ${s.nameArabic}`.toLowerCase().includes(q),
+    )
+  }, [surahs, surahQuery])
+
+  useEffect(() => {
+    if (!pickerOpen) return
+    setSurahQuery('')
+    const t = window.setTimeout(() => {
+      const selectedRow = surahListRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+      selectedRow?.scrollIntoView({ block: 'center' })
+    }, 90)
+    return () => window.clearTimeout(t)
+  }, [pickerOpen])
+
+  function chooseSurah(s: { id: number; nameEnglish: string; ayahCount: number }) {
+    setSurahId(String(s.id))
+    setFrom('1')
+    setTo(String(Math.min(10, s.ayahCount)))
+    setPickerOpen(false)
+  }
 
   if (!user) {
     return (
@@ -115,7 +145,10 @@ export default function Hifz() {
           <h1 className="text-xl font-semibold">🌿 Qareen Hifz</h1>
           <p className="text-xs text-muted-foreground mt-1">Memorize one ayah per session — revise on a schedule that adapts to you.</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)}>New plan</Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant="outline" onClick={() => navigate('/certificate')}>🏅 Certificates</Button>
+          <Button onClick={() => setDialogOpen(true)}>New plan</Button>
+        </div>
       </div>
 
       {/* stats */}
@@ -236,7 +269,7 @@ export default function Hifz() {
 
       {/* plan dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="max-w-md w-[calc(100%-1rem)] max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base">New Hifz plan</DialogTitle>
             <DialogDescription className="text-xs">Each ayah is memorized in its own session — e.g. 5 ayat/day gives 5 sessions a day. Paced daily, weekly, monthly or by your own interval; the plan guides, never forces.</DialogDescription>
@@ -244,10 +277,19 @@ export default function Hifz() {
           <div className="space-y-4">
             <div>
               <Label>Surah</Label>
-              <Select value={surahId} onValueChange={(v) => { setSurahId(v); setFrom('1'); const s = surahs?.surahs.find((x) => x.id === Number(v)); setTo(String(Math.min(10, s?.ayahCount ?? 10))) }}>
-                <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-60">{surahs?.surahs.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.id}. {s.nameEnglish} ({s.ayahCount})</SelectItem>)}</SelectContent>
-              </Select>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="mt-1.5 w-full min-h-[44px] rounded-md border bg-background px-3 py-2 text-left text-sm flex items-center justify-between gap-2 hover:bg-muted/40 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-haspopup="dialog"
+                aria-expanded={pickerOpen}
+              >
+                <span className="truncate">
+                  {selected ? `${selected.id}. ${selected.nameEnglish} (${selected.ayahCount} ayat)` : 'Choose a surah'}
+                </span>
+                <span className="text-muted-foreground text-xs shrink-0">▾</span>
+              </button>
+              <p className="text-[10px] text-muted-foreground mt-1">Tap to search or scroll through all 114 surahs.</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -300,6 +342,86 @@ export default function Hifz() {
             <Button variant="ghost" onClick={() => setDialogOpen(false)}>Cancel</Button>
             <Button onClick={createPlan}>Create plan</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Searchable, touch-friendly surah picker */}
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent className="z-[70] p-0 gap-0 max-w-md w-[calc(100%-1rem)] max-h-[88dvh] rounded-2xl flex flex-col overflow-hidden">
+          <DialogHeader className="p-4 pb-2 border-b shrink-0 pr-10">
+            <DialogTitle className="text-base">Choose a surah</DialogTitle>
+            <DialogDescription className="text-xs">Search by name or number, or scroll the full list.</DialogDescription>
+          </DialogHeader>
+          <div className="px-4 py-3 shrink-0">
+            <Input
+              autoFocus
+              value={surahQuery}
+              onChange={(e) => setSurahQuery(e.target.value)}
+              placeholder="Search surah — e.g. Al-Mulk, 67, الكهف…"
+              className="min-h-[44px]"
+              aria-label="Search surahs"
+              inputMode="search"
+            />
+          </div>
+          <div
+            ref={surahListRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-2 pb-3"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+            role="listbox"
+            aria-label="Surahs"
+          >
+            {filteredSurahs.length === 0 ? (
+              <div className="py-10 px-4 text-center text-xs text-muted-foreground">
+                No surah matches “{surahQuery.trim()}”.
+              </div>
+            ) : (
+              filteredSurahs.map((s) => {
+                const isSelected = s.id === Number(surahId)
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => chooseSurah(s)}
+                    className={cn(
+                      'w-full min-h-[48px] rounded-xl px-3 py-2 text-left flex items-center justify-between gap-2 text-sm transition-colors',
+                      isSelected ? 'bg-primary text-primary-foreground font-medium' : 'hover:bg-muted/70 active:bg-muted',
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className={cn(
+                        'h-7 w-9 shrink-0 rounded-lg border text-[11px] inline-flex items-center justify-center tabular-nums',
+                        isSelected ? 'border-primary-foreground/30 bg-primary-foreground/10' : 'bg-background text-muted-foreground',
+                      )}>
+                        {s.id}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate">{s.nameEnglish}</span>
+                        <span className={cn('block truncate text-[11px] leading-snug', isSelected ? 'opacity-80' : 'text-muted-foreground')}>
+                          {s.nameTranslation}
+                          {s.nameArabic ? (
+                            <>
+                              {' · '}
+                              <span lang="ar" dir="rtl" className="font-amiri text-[12px] leading-none align-baseline">
+                                {s.nameArabic}
+                              </span>
+                            </>
+                          ) : null}
+                        </span>
+                      </span>
+                    </span>
+                    <span className={cn('text-[11px] shrink-0', isSelected ? 'opacity-85' : 'text-muted-foreground')}>
+                      {s.ayahCount} ayat
+                    </span>
+                  </button>
+                )
+              })
+            )}
+          </div>
+          <div className="p-3 border-t shrink-0 text-center">
+            <Button variant="ghost" size="sm" onClick={() => setPickerOpen(false)}>Close</Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson, bumpDailyActivity } from "@/lib/server-utils"
+import { syncReadingRewards } from "@/lib/rewards"
 
 /** Last-read position (per user). */
 export async function POST(req: NextRequest) {
@@ -29,7 +30,14 @@ export async function PATCH(req: NextRequest) {
     const { ayahRead = 0, minutesRead = 0 } = await readJson<{ ayahRead?: number; minutesRead?: number }>(req)
     if (ayahRead > 0) await bumpDailyActivity(user.id, "ayahRead", Math.min(ayahRead, 500))
     if (minutesRead > 0) await bumpDailyActivity(user.id, "minutesRead", Math.min(minutesRead, 240))
-    return ok({ saved: true })
+    // Reading milestones are celebrated in-app only; they never issue certificates.
+    let newlyUnlocked: Awaited<ReturnType<typeof syncReadingRewards>>["newlyUnlocked"] = []
+    try {
+      newlyUnlocked = (await syncReadingRewards(user.id)).newlyUnlocked
+    } catch (err) {
+      console.error("[qareen-rewards] reading reward sync failed", err)
+    }
+    return ok({ saved: true, newlyUnlocked })
   } catch (err) {
     return handleError(err)
   }

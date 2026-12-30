@@ -2,6 +2,8 @@ import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
+import { getSettings } from "@/lib/settings"
+import { syncHifzCertificates } from "@/lib/certificates"
 
 export async function GET(req: NextRequest) {
   try {
@@ -68,7 +70,14 @@ export async function PATCH(req: NextRequest) {
         confidence: Math.max(1, Math.min(5, Math.round(confidence ?? passage.confidence))),
       },
     })
-    return ok({ passage: updated })
+    let awards: Awaited<ReturnType<typeof syncHifzCertificates>>["newlyIssued"] = []
+    try {
+      const synced = await syncHifzCertificates(user.id, await getSettings())
+      awards = synced.newlyIssued
+    } catch (err) {
+      console.error("[qareen-certificate] sync after mark-stable failed", err)
+    }
+    return ok({ passage: updated, awards })
   } catch (err) {
     return handleError(err)
   }

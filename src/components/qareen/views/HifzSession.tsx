@@ -20,6 +20,7 @@ import { quranDisplayAyahText } from '@/lib/arabic'
 import { ReciteCheck } from '../ReciteCheck'
 import { FillMissingWords, type FillResult } from '../FillMissingWords'
 
+type Award = { id: string; kind: string; title: string; subtitle?: string; tierLabel?: string; serial?: string }
 type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; confidence: number; timesReviewed: number; dueDate: string }
 type ReviewData = {
   dueNow: Passage[]
@@ -52,6 +53,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   }, [due.data, freePractice])
 
   const [lastGrade, setLastGrade] = useState<'AGAIN' | 'HARD' | 'GOOD' | 'EASY' | null>(null)
+  const [awards, setAwards] = useState<Award[]>([])
   const [step, setStep] = useState(0)
   const [surah, setSurah] = useState<SurahData | null>(null)
   const [repeats, setRepeats] = useState(3)
@@ -156,7 +158,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       const reciteUnjudged = !!recite && (recite.unjudged === true || recite.words.some((w) => w.verdict === 'unjudged'))
       // An incomplete recitation or blank-fill check brings the ayah back for another round.
       const finalGrade = (recite && !recite.passed) || (blankResult && !blankResult.passed) ? 'AGAIN' : g
-      const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string }>('/hifz/review', {
+      const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string; awards?: Award[] }>('/hifz/review', {
         passageId: passage.id,
         grade: finalGrade,
         confidence,
@@ -181,6 +183,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       })
       setSchedule(res.schedule)
       setLastGrade(finalGrade)
+      setAwards(res.awards ?? [])
       if (focusMode) markFocusCompleted(passage.id)
       toast.success(res.encouragement)
       setStep(6)
@@ -238,6 +241,20 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 ? 'Repeat this ayah until it feels firm, then move to the next one. You can also continue to the next ayah whenever you prefer.'
                 : 'Each ayah has its own session. Nothing is locked — start the next ayah now, or stop here. Your rating has already updated the next review.'}
             </p>
+            {awards.length > 0 && (
+              <div className="rounded-2xl border border-gold/50 bg-gold/[0.08] p-4 text-left space-y-2">
+                <div className="text-sm font-semibold text-gold-foreground">🏅 Hifz certificate{awards.length > 1 ? 's' : ''} unlocked!</div>
+                {awards.map((a) => (
+                  <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl bg-background/70 border px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium truncate">{a.title}</div>
+                      <div className="text-[10px] text-muted-foreground truncate">{a.tierLabel} · {a.serial}</div>
+                    </div>
+                    <Button size="sm" variant="outline" className="shrink-0" onClick={() => navigate('/certificate', { view: a.id })}>View</Button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="space-y-2 pt-2">
               {repeatAyah && passage && (
                 <Button className="w-full" onClick={() => startNextSession(passage.id)}>

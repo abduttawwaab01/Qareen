@@ -558,7 +558,7 @@ export function Settings() {
         <div className="text-xs text-muted-foreground">{user.email} · {user.role.replace('_', ' ')} {user.emailVerified ? '· verified' : '· email not verified'}</div>
         <Button size="sm" variant="outline" onClick={() => navigate('/privacy')}>Privacy &amp; data controls</Button>
         <Button size="sm" variant="outline" onClick={() => navigate('/feedback')}>✉ Send feedback to the admin</Button>
-        <Button size="sm" variant="outline" onClick={() => navigate('/certificate')}>🏅 View certificate</Button>
+        <Button size="sm" variant="outline" onClick={() => navigate('/certificate')}>🏅 Hifz certificates & rewards</Button>
       </CardContent></Card>
 
       <Card className="rounded-2xl"><CardContent className="p-4 space-y-2">

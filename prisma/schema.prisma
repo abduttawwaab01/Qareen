@@ -173,6 +173,8 @@ model User {
   submissionStudent  RecitationSubmission[] @relation("submissionStudent")
   classMessages      ClassMessage[]         @relation("classMessageAuthor")
   feedbacks          Feedback[]
+  hifzCertificates   HifzCertificate[]
+  readingRewards     ReadingReward[]
 }
 
 model Session {
@@ -366,6 +368,50 @@ model HifzPassage {
   @@unique([userId, surahId, fromAyah, toAyah])
   @@index([userId, dueDate])
   @@index([userId, status])
+}
+
+/// Persistent Hifz completion certificate (surah, juz, or whole Qur'an).
+/// Issued once per user + scope and stores a branding/signatory snapshot.
+model HifzCertificate {
+  id             String   @id @default(cuid())
+  userId         String
+  kind           String // SURAH | JUZ | QURAN
+  scopeKey       String // surah:1, juz:1, quran
+  surahId        Int?
+  juz            Int?
+  serial         String   @unique
+  recipientName  String
+  recipientEmail String?
+  issuedAt       DateTime @default(now())
+  orgName        String   @default("Qareen")
+  ceoName        String   @default("")
+  ceoTitle       String   @default("")
+  signerName     String   @default("")
+  signerTitle    String   @default("")
+  signatureUrl   String   @default("")
+  footerNote     String   @default("")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, scopeKey])
+  @@index([userId, issuedAt])
+  @@index([serial])
+}
+
+/// Reading milestones are celebrated in-app only — never certificates.
+model ReadingReward {
+  id        String   @id @default(cuid())
+  userId    String
+  rewardKey String // e.g. read-100
+  title     String
+  detail    String   @default("")
+  xp        Int      @default(0)
+  earnedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, rewardKey])
+  @@index([userId, earnedAt])
 }
 
 model ReviewLog {

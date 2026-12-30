@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { toast } from 'sonner'
+import { CertificateArtwork, type CertificateArtData } from '../CertificateArtwork'
 
 type Settings = {
   features: { community: boolean; communityEmbeds: boolean; uploads: boolean; adsEnabled: boolean; liveClasses: boolean; leaderboardAds: boolean; [key: string]: boolean }
@@ -242,6 +243,7 @@ function CertificatePanel({ settings, isSuper, onSaved }: { settings: Settings; 
   const cert = (settings as any).certificate || { enabled: true, orgName: 'Qareen', ceoName: '', ceoTitle: 'CEO', signerName: '', signerTitle: 'Director', signatureUrl: '', footerNote: '' }
   const [draft, setDraft] = useState(cert)
   const [saving, setSaving] = useState(false)
+  const [previewKind, setPreviewKind] = useState<'SURAH' | 'JUZ' | 'QURAN'>('SURAH')
   async function save() {
     setSaving(true)
     try {
@@ -257,13 +259,39 @@ function CertificatePanel({ settings, isSuper, onSaved }: { settings: Settings; 
     reader.onload = () => setDraft({ ...draft, signatureUrl: String(reader.result || '') })
     reader.readAsDataURL(file)
   }
+  const previewData: CertificateArtData = {
+    kind: previewKind,
+    title: previewKind === 'SURAH' ? 'Surah Al-Mulk' : previewKind === 'JUZ' ? 'Juz 30' : "The Noble Qur'an",
+    subtitle:
+      previewKind === 'SURAH'
+        ? 'The Sovereignty · 30 ayat · Complete Hifz'
+        : previewKind === 'JUZ'
+          ? 'Complete memorization of Juz 30'
+          : "Complete memorization of the entire Qur'an · 114 surahs · 6,236 ayat",
+    arabicTitle: previewKind === 'SURAH' ? 'سُورَةُ المُلْك' : previewKind === 'JUZ' ? 'الجُزْءُ ٣٠' : 'القرآن الكريم',
+    recipientName: 'Learner Name',
+    serial: previewKind === 'SURAH' ? 'QRH-S-2026-PREVIEW' : previewKind === 'JUZ' ? 'QRH-J-2026-PREVIEW' : 'QRH-Q-2026-PREVIEW',
+    issuedAt: new Date().toISOString(),
+    orgName: draft.orgName || 'Qareen',
+    ceoName: draft.ceoName || 'CEO Name',
+    ceoTitle: draft.ceoTitle || 'CEO',
+    signerName: draft.signerName || '',
+    signerTitle: draft.signerTitle || '',
+    signatureUrl: draft.signatureUrl || '',
+    footerNote: draft.footerNote || "Awarded for sincere dedication to the Holy Qur'an.",
+  }
+  const TIERS: { key: 'SURAH' | 'JUZ' | 'QURAN'; label: string; hint: string }[] = [
+    { key: 'SURAH', label: '🌿 Surah', hint: 'Ivory & emerald' },
+    { key: 'JUZ', label: '✧ Juz', hint: 'Midnight blue & gold rosette' },
+    { key: 'QURAN', label: '۞ Whole Qur’an', hint: 'Emerald-black & illuminated gold' },
+  ]
   return (
     <div className="space-y-4">
       <Card className="rounded-2xl">
         <CardHeader><CardTitle className="text-base">🏅 Certificate control (super admin)</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between rounded-xl border p-3">
-            <div><div className="text-sm font-medium">Certificates enabled</div><div className="text-xs text-muted-foreground">Show certificate features to eligible users.</div></div>
+            <div><div className="text-sm font-medium">Certificates enabled</div><div className="text-xs text-muted-foreground">Awarded only for Hifz completion (surah, juz, whole Qur’an). Reading rewards stay in-app.</div></div>
             <Switch checked={!!draft.enabled} onCheckedChange={(v) => setDraft({ ...draft, enabled: v })} disabled={!isSuper} />
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -285,29 +313,30 @@ function CertificatePanel({ settings, isSuper, onSaved }: { settings: Settings; 
       </Card>
 
       <Card className="rounded-2xl overflow-hidden border-gold/30">
-        <CardHeader><CardTitle className="text-base">Preview</CardTitle></CardHeader>
-        <CardContent>
-          <div className="rounded-2xl border-2 border-gold/40 bg-[radial-gradient(circle_at_top,_rgba(245,230,172,0.25),_transparent_55%),linear-gradient(180deg,_#fffdf7,_#f8f3e6)] p-6 text-center space-y-3">
-            <div className="text-xs tracking-[0.25em] text-gold-foreground uppercase">{draft.orgName || 'Qareen'}</div>
-            <div className="font-display text-3xl text-primary">Certificate of Completion</div>
-            <div className="text-sm text-muted-foreground">This is proudly awarded to</div>
-            <div className="font-display text-2xl">Learner Name</div>
-            <div className="text-sm text-muted-foreground max-w-md mx-auto">{draft.footerNote || 'Awarded for sincere dedication to the Qur\'an.'}</div>
-            <div className="flex items-end justify-center gap-10 pt-6">
-              <div className="text-center">
-                {draft.signatureUrl ? <img src={draft.signatureUrl} alt="Signature" className="h-14 object-contain mx-auto" /> : <div className="h-14" />}
-                <div className="border-t mt-1 pt-1 text-sm font-medium">{draft.ceoName || 'CEO Name'}</div>
-                <div className="text-[11px] text-muted-foreground">{draft.ceoTitle || 'CEO'}</div>
-              </div>
-              {(draft.signerName || draft.signerTitle) && (
-                <div className="text-center">
-                  <div className="h-14" />
-                  <div className="border-t mt-1 pt-1 text-sm font-medium">{draft.signerName || 'Signer'}</div>
-                  <div className="text-[11px] text-muted-foreground">{draft.signerTitle || 'Director'}</div>
-                </div>
-              )}
-            </div>
+        <CardHeader>
+          <CardTitle className="text-base">Preview all certificate tiers</CardTitle>
+          <p className="text-xs text-muted-foreground">Each Hifz tier has its own design. The saved branding, signature and footer are snapshotted when a certificate is issued.</p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid sm:grid-cols-3 gap-2">
+            {TIERS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setPreviewKind(t.key)}
+                className={`rounded-xl border px-3 py-2.5 text-left transition-colors min-h-[52px] ${previewKind === t.key ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted/50'}`}
+              >
+                <div className="text-sm font-medium">{t.label}</div>
+                <div className="text-[10px] text-muted-foreground mt-0.5">{t.hint}</div>
+              </button>
+            ))}
           </div>
+          <div className="rounded-2xl overflow-hidden border border-gold/30 shadow-sm bg-white">
+            <CertificateArtwork data={previewData} />
+          </div>
+          <p className="text-[11px] text-muted-foreground text-center">
+            Previewing: {TIERS.find((t) => t.key === previewKind)?.label}. Learners see this design in their certificate wallet with print/PDF, PNG download and share.
+          </p>
         </CardContent>
       </Card>
     </div>
