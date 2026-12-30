@@ -27,6 +27,18 @@ const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
   STABLE: { label: 'Stable', cls: 'bg-primary text-primary-foreground border-primary' },
 }
 
+/** Fold Arabic diacritics and common letter variants so plain searches like “الكهف” match. */
+function normalizeArabicSearch(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export default function Hifz() {
   const { user } = useSession()
   const { navigate } = useRouter()
@@ -47,10 +59,10 @@ export default function Hifz() {
 
   const filteredSurahs = useMemo(() => {
     const list = surahs?.surahs ?? []
-    const q = surahQuery.trim().toLowerCase()
+    const q = normalizeArabicSearch(surahQuery)
     if (!q) return list
     return list.filter((s) =>
-      `${s.id} ${s.nameEnglish} ${s.nameTranslation} ${s.nameArabic}`.toLowerCase().includes(q),
+      normalizeArabicSearch(`${s.id} ${s.nameEnglish} ${s.nameTranslation} ${s.nameArabic}`).includes(q),
     )
   }, [surahs, surahQuery])
 
