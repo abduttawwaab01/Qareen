@@ -10,7 +10,7 @@ export const runtime = "nodejs"
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    if (!pushConfigured()) return fail("Device notifications are not configured on this server yet.", 503)
+    if (!(await pushConfigured())) return fail("Device notifications are not configured on this server yet.", 503)
     if (!rateLimit(`push-test:${user.id}`, 5, 60_000)) return fail("Too many test notifications — try again in a minute", 429)
     const subs = await db.pushSubscription.findMany({ where: { userId: user.id } })
     if (!subs.length) return fail("No device is enabled for this account yet.", 400)

@@ -8,13 +8,13 @@ import { NextRequest } from "next/server"
 import { db } from "@/lib/db"
 import { fail, handleError, ok } from "@/lib/server-utils"
 import { alreadySentForDue, copyFor, parseDays, reminderDue, safeTimezone } from "@/lib/reminder-schedule"
-import { pushConfigured, sendPush } from "@/lib/push-server"
+import { getCronSecret, pushConfigured, sendPush } from "@/lib/push-server"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
-function isAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET
+async function isAuthorized(req: NextRequest): Promise<boolean> {
+  const secret = await getCronSecret()
   if (!secret) return false
   const auth = req.headers.get("authorization") ?? ""
   const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : ""
@@ -23,9 +23,9 @@ function isAuthorized(req: NextRequest): boolean {
 }
 
 async function run(req: NextRequest) {
-  if (!process.env.CRON_SECRET) return fail("Reminder scheduling is not configured (missing CRON_SECRET)", 503)
-  if (!isAuthorized(req)) return fail("Unauthorized", 401)
-  if (!pushConfigured()) return fail("Device notifications are not configured on this server yet.", 503)
+  if (!(await getCronSecret())) return fail("Reminder scheduling is not configured (missing CRON_SECRET)", 503)
+  if (!(await isAuthorized(req))) return fail("Unauthorized", 401)
+  if (!(await pushConfigured())) return fail("Device notifications are not configured on this server yet.", 503)
 
   const now = new Date()
   const reminders = await db.reminderSetting.findMany({
