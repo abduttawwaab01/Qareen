@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
         data: {
           passageId: passage.id,
           userId: user.id,
-          grade: body.grade,
+          grade: finalGrade,
           confidence: Math.max(1, Math.min(5, Math.round(body.confidence || passage.confidence))),
           prevInterval: passage.intervalDays,
           newInterval: result.intervalDays,

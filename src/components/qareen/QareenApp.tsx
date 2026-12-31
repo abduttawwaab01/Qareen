@@ -147,6 +147,7 @@ function Shell() {
 
   const p = route.path
   const authed = !!user && user.role !== 'GUEST'
+  const isAdmin = !!user && (user.role === 'ADMIN' || !!user.isSuperAdmin)
   const focusActive = focusLocked && authed
 
   // route guards
@@ -270,12 +271,12 @@ function Shell() {
                         <span aria-hidden className="w-5 text-center">{item.icon}</span> {item.label}
                       </a>
                     ))}
-                    {user?.role === 'TEACHER' || user?.role === 'ADMIN' ? (
+                    {user?.role === 'TEACHER' || isAdmin ? (
                       <a href={hrefFor('/teacher')} onClick={() => setMobileNavOpen(false)} className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3 mt-2 border-t pt-3', p.startsWith('/teacher') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                         <span aria-hidden className="w-5 text-center">🎓</span> Teacher
                       </a>
                     ) : null}
-                    {user?.role !== 'TEACHER' && user?.role !== 'ADMIN' && user?.role !== 'PARENT' && authed ? (
+                    {user?.role !== 'TEACHER' && !isAdmin && user?.role !== 'PARENT' && authed ? (
                       <a href={hrefFor('/my-classes')} onClick={() => setMobileNavOpen(false)} className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3 mt-2 border-t pt-3', p.startsWith('/my-classes') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                         <span aria-hidden className="w-5 text-center">🎒</span> My classes
                       </a>
@@ -285,7 +286,7 @@ function Shell() {
                         <span aria-hidden className="w-5 text-center">👪</span> Parent
                       </a>
                     ) : null}
-                    {user?.role === 'ADMIN' ? (
+                    {isAdmin ? (
                       <a href={hrefFor('/admin')} onClick={() => setMobileNavOpen(false)} className={cn('qareen-nav-link rounded-xl px-3 py-2.5 text-sm flex items-center gap-3', p === '/admin' ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                         <span aria-hidden className="w-5 text-center">🛡</span> Admin
                       </a>
@@ -338,12 +339,12 @@ function Shell() {
                 <span aria-hidden className="w-4 text-center">{item.icon}</span> {item.label}
               </a>
             ))}
-            {user?.role === 'TEACHER' || user?.role === 'ADMIN' ? (
+            {user?.role === 'TEACHER' || isAdmin ? (
               <a href={hrefFor('/teacher')} className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/teacher') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                 <span aria-hidden className="w-4 text-center">🎓</span> Teacher
               </a>
             ) : null}
-            {user?.role !== 'TEACHER' && user?.role !== 'ADMIN' && user?.role !== 'PARENT' && authed ? (
+            {user?.role !== 'TEACHER' && !isAdmin && user?.role !== 'PARENT' && authed ? (
               <a href={hrefFor('/my-classes')} className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5 mt-2 border-t pt-3', p.startsWith('/my-classes') ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                 <span aria-hidden className="w-4 text-center">🎒</span> My classes
               </a>
@@ -353,7 +354,7 @@ function Shell() {
                 <span aria-hidden className="w-4 text-center">👪</span> Parent
               </a>
             ) : null}
-            {user?.role === 'ADMIN' ? (
+            {isAdmin ? (
               <a href={hrefFor('/admin')} className={cn('qareen-nav-link qareen-chip rounded-xl px-3 py-2 text-sm flex items-center gap-2.5', p === '/admin' ? 'bg-accent text-primary font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
                 <span aria-hidden className="w-4 text-center">🛡</span> Admin
               </a>

@@ -455,7 +455,7 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
                 surahId={q.surahId}
                 ayahNumber={q.ayahNumber}
                 required
-                onResult={(s) => { if (s.passed) logRecite(s); else setReciteScore(s) }}
+                onResult={(s) => { if (!s) { setReciteScore(null); return } if (s.passed) logRecite(s); else setReciteScore(s) }}
                 onPlayReference={() => player.playTracks([{ surahId: q.surahId, ayahNumber: q.ayahNumber, label: `Ayah ${q.surahId}:${q.ayahNumber}` }], 0)}
               />
               {!answered && (

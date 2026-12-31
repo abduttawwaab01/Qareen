@@ -15,6 +15,8 @@ import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { CertificateArtwork, type CertificateArtData } from '../CertificateArtwork'
+import { AnnouncementManager } from '../AnnouncementManager'
+import { AdsPanel, type Campaign } from '../AdsPanel'
 
 type Settings = {
   features: { community: boolean; communityEmbeds: boolean; uploads: boolean; adsEnabled: boolean; liveClasses: boolean; leaderboardAds: boolean; [key: string]: boolean }
@@ -24,7 +26,6 @@ type Settings = {
 }
 
 type AdminUser = { id: string; email: string; name: string | null; role: string; isSuperAdmin: boolean; status: string }
-type Campaign = { id: string; title: string; sponsorName: string | null; body: string | null; targetUrl: string | null; placement: string; status: string; priority: number }
 type LiveClass = { id: string; title: string; provider: string; joinUrl: string; status: string; isPublic: boolean; startsAt: string | null }
 type Quota = { id: string; reason: string; requestedMb: number | null; status: string; createdAt: string; user: { email: string; name: string | null } }
 type FeedbackRow = { id: string; kind: string; topic: string; message: string; page: string | null; appVersion: string | null; status: string; adminNote: string | null; createdAt: string; name: string | null; email: string | null; user: { id: string; name: string | null; email: string; role: string } | null }
@@ -343,36 +344,6 @@ function CertificatePanel({ settings, isSuper, onSaved }: { settings: Settings; 
   )
 }
 
-function AdsPanel({ ads, refetch }: { ads: Campaign[]; refetch: () => void }) {
-  const [f, setF] = useState({ title: '', sponsorName: '', body: '', targetUrl: '', imageUrl: '', placement: 'FEED', status: 'ACTIVE', priority: '0' })
-  async function create() {
-    try { await apiPost('/admin/ads', { ...f, priority: Number(f.priority) }); toast.success('Campaign created'); setF({ ...f, title: '', body: '', sponsorName: '', targetUrl: '', imageUrl: '' }); refetch() }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') }
-  }
-  return (
-    <div className="space-y-3">
-      <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">New sponsored placement</CardTitle></CardHeader><CardContent className="grid sm:grid-cols-2 gap-3">
-        {(['title', 'sponsorName', 'body', 'targetUrl', 'imageUrl', 'priority'] as const).map((k) => (
-          <Label key={k} className="text-xs">{k.replace(/([A-Z])/g, ' $1')} <Input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Label>
-        ))}
-        <Label className="text-xs">Placement
-          <select className="mt-1 w-full rounded-md border bg-background p-2 text-sm" value={f.placement} onChange={(e) => setF({ ...f, placement: e.target.value })}><option>FEED</option><option>DASHBOARD</option><option>LEADERBOARD</option></select>
-        </Label>
-        <Label className="text-xs">Status
-          <select className="mt-1 w-full rounded-md border bg-background p-2 text-sm" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option>ACTIVE</option><option>PAUSED</option><option>DRAFT</option></select>
-        </Label>
-        <div className="sm:col-span-2"><Button onClick={create} disabled={!f.title}>Create campaign</Button></div>
-      </CardContent></Card>
-      {ads.length === 0 ? <EmptyState title="No campaigns yet" hint="Ads stay off until you enable them in Settings." /> : ads.map((a) => (
-        <Card key={a.id} className="rounded-2xl"><CardContent className="p-4 flex items-center justify-between gap-3">
-          <div><div className="font-medium text-sm">{a.title} <Badge variant="outline" className="ml-1">{a.status}</Badge></div><div className="text-xs text-muted-foreground">{a.placement} · {a.sponsorName || 'no sponsor name'} · priority {a.priority}</div></div>
-          <div className="flex gap-1.5"><Button size="sm" variant="outline" onClick={async () => { await apiPatch('/admin/ads', { id: a.id, status: a.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' }); refetch() }}>{a.status === 'ACTIVE' ? 'Pause' : 'Activate'}</Button><Button size="sm" variant="ghost" className="text-destructive" onClick={async () => { await apiDelete(`/admin/ads?id=${a.id}`); refetch() }}>Delete</Button></div>
-        </CardContent></Card>
-      ))}
-    </div>
-  )
-}
-
 function ClassesPanel({ classes, refetch }: { classes: LiveClass[]; refetch: () => void }) {
   return classes.length === 0 ? <EmptyState title="No live classes yet" hint="Teachers can create link or Jitsi classes; they appear here for approval/moderation." /> : (
     <div className="space-y-2">{classes.map((c) => (
@@ -584,36 +555,7 @@ function FeedbackPanel({ items, refetch }: { items: FeedbackRow[]; refetch: () =
 }
 
 function AnnouncementsPanel() {
-  const announcements = useApiData<{ posts: { id: string; body: string; createdAt: string; user?: { name?: string | null } | null }[] }>('/community/posts?announcementsOnly=1')
-  const [body, setBody] = useState('')
-  const [saving, setSaving] = useState(false)
-  async function post() {
-    if (!body.trim()) return
-    setSaving(true)
-    try { await apiPost('/community/posts', { body: body.trim(), kind: 'announcement' }); toast.success('Announcement pinned to the dashboard'); setBody(''); announcements.refetch() }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') } finally { setSaving(false) }
-  }
-  async function remove(id: string) {
-    if (!confirm('Remove this pinned announcement?')) return
-    try { await apiDelete(`/community/posts/${id}`); toast.success('Announcement removed'); announcements.refetch() }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') }
-  }
-  return (
-    <div className="space-y-3">
-      <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
-        <div className="text-sm font-medium">📢 Pin a dashboard announcement</div>
-        <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a short message for all learners…" maxLength={1000} />
-        <Button onClick={post} disabled={saving || !body.trim()}>{saving ? 'Pinning…' : 'Pin announcement'}</Button>
-      </CardContent></Card>
-      {(announcements.data?.posts ?? []).map((p) => (
-        <Card key={p.id} className="rounded-2xl"><CardContent className="p-4 flex items-start justify-between gap-3">
-          <div><div className="text-sm whitespace-pre-wrap">{p.body}</div><div className="text-[11px] text-muted-foreground mt-1">{new Date(p.createdAt).toLocaleString()}</div></div>
-          <Button size="sm" variant="ghost" className="text-destructive shrink-0" onClick={() => remove(p.id)}>Remove</Button>
-        </CardContent></Card>
-      ))}
-      {announcements.data && announcements.data.posts.length === 0 && <EmptyState icon="📢" title="No pinned announcements" />}
-    </div>
-  )
+  return <AnnouncementManager />
 }
 
 function ActivityPanel({ data }: { data: Activity }) {

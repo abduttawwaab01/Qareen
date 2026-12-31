@@ -11,11 +11,11 @@
 // Run: npx tsx scripts/check-app-recite-config.ts [path-to-vector-json]
 
 import { readFileSync } from "node:fs"
-import { analyzeTake, type Calibration, type CtcHead } from "../src/lib/quranlab-engine"
+import { analyzeTake, ctcForwardLL, FastCtcScorer, type Calibration, type CtcHead } from "../src/lib/quranlab-engine"
 import { alignTokenCursor, scoreEngineTake } from "../src/lib/recite-align"
 
 // Must match src/components/qareen/ReciteCheck.tsx
-const APP_OPT_IN = ["unverified", "experimental"]
+const APP_OPT_IN: string[] = []
 const APP_PRESET = "strict" as const
 const APP_WORD_PRESET = "strict" as const
 const PASS_MARK = 0.8
@@ -137,8 +137,16 @@ function main() {
   const firstWordTokens = units.filter((_, idx) => words[idx] === firstWord && units[idx] !== 1)
   const strayHeard = alignTokenCursor([...firstWordTokens, units[strayIdx]], units, words)
   assert(strayHeard.wordReached[firstWord] === true, "first word must be reached")
-  assert(strayHeard.wordReached[lastWord] === true, "the stray token still marks the last word reached in the mask")
+  assert(strayHeard.wordReached[lastWord] === false, "a single stray token must not mark a later word reached")
   assert(strayHeard.cursorWord === firstWord, `stray late token must not jump the follow-along cursor (got ${strayHeard.cursorWord})`)
+
+  // A current word with only one of several units is not yet reached — the
+  // follow-along highlight waits for substantial evidence, not the first token.
+  const firstWordUnits = units.filter((_, idx) => words[idx] === firstWord && units[idx] !== 1)
+  assert(firstWordUnits.length >= 3, "first word should have several units for the early-advance test")
+  const oneToken = alignTokenCursor([firstWordUnits[0]], units, words)
+  assert(oneToken.wordReached[firstWord] === false, "one token must not mark a multi-unit word reached")
+  assert(oneToken.cursorWord === -1, `cursor must stay before first word, got ${oneToken.cursorWord}`)
 
   // A wrong-ayah stream must not snap to the last word.
   const randomish = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
@@ -187,6 +195,49 @@ function main() {
   const empty = scoreEngineTake({ wordCount: 0, flaggedWords: new Set(), reached: [], passMark: PASS_MARK })
   assert(!empty.passed && empty.score === 0, "empty take must not pass")
 
+  // Fast prefix/suffix CTC scorer must be exactly equal to the full forward
+  // calculation on every published take and on random edits (including
+  // repeated labels, deletions, insertions and pure-prefix/suffix changes).
+  for (const c of byId.values()) {
+    const heads: Record<string, CtcHead> = {}
+    for (const [k, v] of Object.entries(c.heads)) heads[k] = decodeHead(v)
+    const path = (c.input.units as number[]).filter((u) => u !== 1)
+    for (const name of ["log_probs", "inter1_log_probs"]) {
+      const head = heads[name]
+      if (!head) continue
+      const fast = new FastCtcScorer(head, path)
+      const refLL = ctcForwardLL(head, path)
+      assert(Math.abs(fast.score(path) - refLL) < 1e-6, `${c.id}: fast reference LL differs`)
+    }
+  }
+  {
+    let seed = 42
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+    const C = 7, T = 22
+    const values = new Float64Array(T * C)
+    for (let t = 0; t < T; t++) {
+      const raw = Array.from({ length: C }, () => rand() * 4 - 2)
+      const max = Math.max(...raw)
+      const sum = raw.reduce((a, v) => a + Math.exp(v - max), 0)
+      for (let k = 0; k < C; k++) values[t * C + k] = raw[k] - max - Math.log(sum)
+    }
+    const head: CtcHead = { frames: T, classes: C, values }
+    for (let trial = 0; trial < 80; trial++) {
+      const U = 1 + Math.floor(rand() * 5)
+      const ref = Array.from({ length: U }, () => Math.floor(rand() * C))
+      const fast = new FastCtcScorer(head, ref)
+      for (let k = 0; k < 5; k++) {
+        const alt = ref.slice()
+        const op = Math.floor(rand() * 3)
+        const pos = Math.floor(rand() * Math.max(1, alt.length))
+        if (op === 0 && alt.length) alt[Math.min(pos, alt.length - 1)] = Math.floor(rand() * C)
+        else if (op === 1 && alt.length > 1) alt.splice(Math.min(pos, alt.length - 1), 1)
+        else alt.splice(Math.min(pos, alt.length), 0, Math.floor(rand() * C))
+        assert(Math.abs(fast.score(alt) - ctcForwardLL(head, alt)) < 1e-6, `fast CTC mismatch on random edit`)
+      }
+    }
+  }
+  console.log("Exact fast CTC prefix/suffix scorer: ok")
   console.log("Position tracking, last-word guard and 80% pass rule: ok")
 }
 

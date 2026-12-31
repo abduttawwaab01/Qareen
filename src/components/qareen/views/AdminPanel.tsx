@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
 import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { AnnouncementManager } from '../AnnouncementManager'
 import type { FeedPost } from './Community'
 
 type AdminStats = {
@@ -40,13 +41,14 @@ const ROLES = ['GUEST', 'LEARNER', 'HIFZ_STUDENT', 'TEACHER', 'PARENT', 'ADMIN']
 
 export function AdminPanel() {
   const { user } = useSession()
-  const stats = useApiData<AdminStats>(user?.role === 'ADMIN' ? '/admin/stats' : null)
-  const lessons = useApiData<{ lessons: LessonRow[] }>(user?.role === 'ADMIN' ? '/admin/lessons' : null)
-  const audit = useApiData<{ logs: AuditRow[] }>(user?.role === 'ADMIN' ? '/admin/audit' : null)
+  const isAdmin = user?.role === 'ADMIN' || !!user?.isSuperAdmin
+  const stats = useApiData<AdminStats>(isAdmin ? '/admin/stats' : null)
+  const lessons = useApiData<{ lessons: LessonRow[] }>(isAdmin ? '/admin/lessons' : null)
+  const audit = useApiData<{ logs: AuditRow[] }>(isAdmin ? '/admin/audit' : null)
   const [busy, setBusy] = useState(false)
 
   if (!user) return <EmptyState icon="🛡" title="Sign in as administrator" hint="Use the documented admin account (README)." />
-  if (user.role !== 'ADMIN') return <EmptyState icon="🛡" title="Administrators only" hint="This area is restricted by role-based access control." />
+  if (!isAdmin) return <EmptyState icon="🛡" title="Administrators only" hint="This area is restricted by role-based access control." />
   if (stats.loading || !stats.data) return <Spinner />
 
   async function validateAudio() {
@@ -313,189 +315,10 @@ function FeedbackBox() {
   )
 }
 
-// ─────────── announcements — rich overlay designer ───────────
-
-type Theme = 'emerald' | 'gold' | 'night' | 'rose'
-const THEME_LABEL: Record<Theme, string> = {
-  emerald: 'Emerald (classic)',
-  gold: 'Golden (festive)',
-  night: 'Night (elegant)',
-  rose: 'Rose (urgent care)',
-}
+// ─────────── announcements — shared overlay editor & manager ───────────
 
 function AnnouncementComposer({ onPosted }: { onPosted: () => void }) {
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [marquee, setMarquee] = useState('')
-  const [theme, setTheme] = useState<Theme>('emerald')
-  const [media, setMedia] = useState<{ file: File; kind: 'image' | 'video' } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [previewOpen, setPreviewOpen] = useState(false)
-  const [mediaUrl, setMediaUrl] = useState<string | null>(null)
-
-  // manage published announcements
-  const active = useApiData<{ posts: FeedPost[] }>('/community/posts?announcementsOnly=1')
-
-  function onMedia(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (!f) return
-    const kind = f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : null
-    if (!kind) {
-      toast.error('Choose an image (≤6 MB) or a video (≤15 MB)')
-      return
-    }
-    if (kind === 'image' && f.size > 6 * 1024 * 1024) {
-      toast.error('Images are limited to 6 MB')
-      return
-    }
-    if (kind === 'video' && f.size > 15 * 1024 * 1024) {
-      toast.error('Videos are limited to 15 MB')
-      return
-    }
-    setMedia({ file: f, kind })
-    setMediaUrl(URL.createObjectURL(f))
-  }
-
-  async function publish() {
-    setBusy(true)
-    try {
-      const fd = new FormData()
-      fd.append('body', body.trim())
-      fd.append('kind', 'announcement')
-      fd.append(
-        'meta',
-        JSON.stringify({
-          title: title.trim() || undefined,
-          marquee: marquee.trim() || undefined,
-          theme,
-        }),
-      )
-      if (media) fd.append('media', media.file, media.kind === 'video' ? 'announcement.mp4' : 'announcement.png')
-      const res = await fetch('/api/community/posts', { method: 'POST', body: fd, credentials: 'same-origin' })
-      const out = await res.json().catch(() => ({}) as { ok?: boolean; error?: string })
-      if (!res.ok || out.ok === false) throw new ApiError(out.error || 'Could not publish', res.status)
-      toast.success('Announcement published — members see it as a beautiful overlay with a cancel button')
-      setTitle(''); setBody(''); setMarquee(''); setMedia(null); setMediaUrl(null)
-      active.refetch()
-      onPosted()
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Could not publish')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function unpublish(id: string) {
-    try {
-      await apiDelete(`/community/posts/${id}`)
-      toast.success('Announcement removed everywhere')
-      active.refetch()
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Failed')
-    }
-  }
-
-  const canPublish = body.trim().length >= 3
-
-  return (
-    <Card className="rounded-2xl border-gold/40">
-      <CardContent className="p-4 space-y-3">
-        <div className="text-sm font-medium">📢 Announcement designer — overlay, art &amp; moving text</div>
-        <p className="text-[11px] text-muted-foreground">
-          Published announcements appear as an elegant overlay for every member (with a clear cancel button) and stay pinned to the community feed until you remove them.
-        </p>
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <Label>Headline (optional)</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder="e.g. Live hifz circle this Saturday" className="mt-1.5" aria-label="Announcement headline" />
-          </div>
-          <div>
-            <Label>Theme</Label>
-            <Select value={theme} onValueChange={(v) => setTheme(v as Theme)}>
-              <SelectTrigger className="mt-1.5" aria-label="Announcement theme"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {(Object.keys(THEME_LABEL) as Theme[]).map((t) => <SelectItem key={t} value={t}>{THEME_LABEL[t]}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div>
-          <Label>Message ({body.length}/1000)</Label>
-          <Textarea rows={3} value={body} onChange={(e) => setBody(e.target.value.slice(0, 1000))} placeholder="Write the announcement body — warm, clear, and short." className="mt-1.5" aria-label="Announcement body" />
-        </div>
-
-        <div>
-          <Label>Moving ticker text (optional — scrolls across the overlay)</Label>
-          <Input value={marquee} onChange={(e) => setMarquee(e.target.value.slice(0, 120))} placeholder="e.g. Memorize • Revise • Understand — together" className="mt-1.5" aria-label="Moving ticker text" />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs rounded-full border px-3 py-1.5 cursor-pointer hover:bg-muted/60">
-            🖼 {media ? media.file.name : media ? 'Change art' : 'Attach image or video (optional)'}
-            <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" className="hidden" onChange={onMedia} aria-label="Announcement media" />
-          </label>
-          {media && <Badge variant="outline" className="text-[10px]">{media.kind === 'video' ? '🎥 video' : '🖼 image'} · {Math.round(media.file.size / 1024)} KB</Badge>}
-          {media && (
-            <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => { setMedia(null); setMediaUrl(null) }}>Remove</Button>
-          )}
-          <div className="flex gap-2 ml-auto">
-            <Button size="sm" variant="outline" disabled={!canPublish} onClick={() => setPreviewOpen(true)}>Preview overlay</Button>
-            <Button size="sm" disabled={busy || !canPublish} onClick={publish}>{busy ? 'Publishing…' : 'Publish announcement'}</Button>
-          </div>
-        </div>
-
-        {/* live list of published announcements */}
-        <div className="pt-2 border-t space-y-1.5">
-          <div className="text-xs font-medium pt-1">Published ({active.data?.posts.length ?? '…'})</div>
-          {active.loading && !active.data ? null : active.data?.posts.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground">None right now.</p>
-          ) : (
-            active.data?.posts.map((p) => {
-              const m = p.meta || {}
-              return (
-                <div key={p.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs">
-                  <span className="font-medium truncate max-w-48">{typeof m.title === 'string' && m.title ? m.title : p.body.slice(0, 48)}</span>
-                  <Badge variant="outline" className="text-[9px]">overlay</Badge>
-                  {p.media && <Badge variant="outline" className="text-[9px]">{p.media.kind === 'video' ? '🎥' : '🖼'} art</Badge>}
-                  <span className="text-[10px] text-muted-foreground">{new Date(p.createdAt).toLocaleDateString()}</span>
-                  <Button size="sm" variant="ghost" className="text-destructive h-6 text-[10px] ml-auto" onClick={() => unpublish(p.id)}>Unpublish</Button>
-                </div>
-              )
-            })
-          )}
-        </div>
-      </CardContent>
-
-      {/* preview dialog — mirrors what members will see */}
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden">
-          <div className={`px-6 pt-6 pb-4 text-center ${theme === 'emerald' ? 'bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white' : theme === 'gold' ? 'bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 text-white' : theme === 'night' ? 'bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 text-slate-100' : 'bg-gradient-to-r from-rose-600 via-rose-500 to-pink-600 text-white'}`}>
-            <div className="text-[10px] uppercase tracking-widest opacity-80 mb-1">Announcement from the admin</div>
-            <h2 className="text-xl font-semibold">{title || 'Community announcement'}</h2>
-          </div>
-          {mediaUrl && media?.kind === 'image' && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={mediaUrl} alt="Announcement art preview" className="w-full max-h-56 object-cover" />
-          )}
-          {mediaUrl && media?.kind === 'video' && <video src={mediaUrl} controls muted className="w-full max-h-56 bg-black" />}
-          <div className="px-6 py-4">
-            <p className="text-sm leading-relaxed whitespace-pre-wrap text-center">{body || 'Your message appears here.'}</p>
-          </div>
-          {marquee && (
-            <div className="mx-4 mb-4 overflow-hidden rounded-xl border py-2 bg-muted">
-              <div className="qareen-marquee whitespace-nowrap text-sm font-medium px-4">{marquee} &nbsp;&nbsp;•&nbsp;&nbsp; {marquee} &nbsp;&nbsp;•&nbsp;&nbsp; {marquee}</div>
-            </div>
-          )}
-          <DialogFooter className="px-6 pb-5">
-            <Button variant="outline" className="w-full" onClick={() => setPreviewOpen(false)}>Close preview</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
-  )
+  return <AnnouncementManager onChanged={onPosted} />
 }
 
 // ─────────── user management ───────────

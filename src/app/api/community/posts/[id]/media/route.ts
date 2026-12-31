@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       select: { status: true, expiresAt: true, media: { orderBy: { createdAt: "asc" }, take: 1 } },
     })
     if (!post || !post.media.length) return fail("No recording found for this post", 404)
-    const isAdmin = me.role === "ADMIN"
+    const isAdmin = me.role === "ADMIN" || me.isSuperAdmin
     if (!isAdmin && (post.status !== "VISIBLE" || (post.expiresAt && post.expiresAt.getTime() < Date.now()))) {
       return fail("No recording found for this post", 404)
     }

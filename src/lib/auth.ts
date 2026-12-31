@@ -143,7 +143,7 @@ export async function requireAdmin(req: NextRequest): Promise<SafeUser> {
 export async function requireApprovedTeacher(req: NextRequest): Promise<SafeUser> {
   const user = await getSessionUser(req)
   if (!user) throw new AuthError("Sign in required", 401)
-  if (user.role === "ADMIN") return user
+  if (user.role === "ADMIN" || user.isSuperAdmin) return user
   if (user.role !== "TEACHER" || user.teacherStatus !== "APPROVED") {
     throw new AuthError("Approved teacher access required", 403)
   }
@@ -153,15 +153,16 @@ export async function requireApprovedTeacher(req: NextRequest): Promise<SafeUser
 export async function requireUser(req: NextRequest, minRole?: string): Promise<SafeUser> {
   const user = await getSessionUser(req)
   if (!user) throw new AuthError("Sign in required", 401)
+  const effectiveAdmin = user.role === "ADMIN" || user.isSuperAdmin
   if (minRole) {
     const rank = ROLE_RANK[user.role] ?? 0
     const min = ROLE_RANK[minRole] ?? 0
-    // Explicit allow: admins always pass; otherwise rank must meet minimum and
-    // TEACHER/PARENT are not interchangeable.
-    if (user.role !== "ADMIN" && rank < min) throw new AuthError("Not permitted for your role", 403)
+    // Explicit allow: admins and super admins always pass; otherwise rank must
+    // meet the minimum and TEACHER/PARENT are not interchangeable.
+    if (!effectiveAdmin && rank < min) throw new AuthError("Not permitted for your role", 403)
     // Prevent cross-access where same/lower rank was previously ambiguous.
-    if (user.role !== "ADMIN" && minRole === "TEACHER" && user.role !== "TEACHER") throw new AuthError("Teacher access required", 403)
-    if (user.role !== "ADMIN" && minRole === "PARENT" && user.role !== "PARENT") throw new AuthError("Parent access required", 403)
+    if (!effectiveAdmin && minRole === "TEACHER" && user.role !== "TEACHER") throw new AuthError("Teacher access required", 403)
+    if (!effectiveAdmin && minRole === "PARENT" && user.role !== "PARENT") throw new AuthError("Parent access required", 403)
   }
   return user
 }

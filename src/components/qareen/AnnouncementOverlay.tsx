@@ -11,6 +11,7 @@ import { useSession } from './store'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FeedPost } from './views/Community'
+import { subscribeAppEvent } from '@/lib/app-events'
 
 const DISMISSED_KEY = 'qareen-dismissed-announcements'
 const POLL_MS = 5 * 60 * 1000
@@ -44,6 +45,11 @@ const THEMES: Record<Theme, { frame: string; head: string; marquee: string; btn:
   },
 }
 
+function announcementDismissKey(post: FeedPost): string {
+  const editedAt = post.meta && typeof post.meta.editedAt === 'string' ? post.meta.editedAt : ''
+  return editedAt ? `${post.id}@${editedAt}` : post.id
+}
+
 function readDismissed(): string[] {
   try {
     const raw = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]')
@@ -72,21 +78,28 @@ export function AnnouncementOverlay() {
     void load()
     setDismissed(readDismissed())
     const id = window.setInterval(load, POLL_MS)
+    const unsubscribe = subscribeAppEvent('announcements', () => {
+      setDismissed(readDismissed())
+      void load()
+    })
     return () => {
       alive = false
       window.clearInterval(id)
+      unsubscribe()
     }
   }, [ready, user?.id])
 
-  // the newest announcement this device has not dismissed
+  // the newest announcement this device has not dismissed. Editing an
+  // announcement stamps meta.editedAt, which makes the revised overlay appear
+  // once more even though the post id stays the same.
   const current = useMemo(() => {
     if (!posts) return null
-    return posts.find((p) => !dismissed.includes(p.id)) ?? null
+    return posts.find((p) => !dismissed.includes(announcementDismissKey(p))) ?? null
   }, [posts, dismissed])
 
   function dismiss() {
     if (!current) return
-    const next = [...dismissed, current.id].slice(-50)
+    const next = [...dismissed, announcementDismissKey(current)].slice(-50)
     setDismissed(next)
     try {
       localStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
@@ -103,6 +116,10 @@ export function AnnouncementOverlay() {
   const title = typeof meta.title === 'string' ? meta.title : ''
   const marquee = typeof meta.marquee === 'string' ? meta.marquee : ''
   const mediaKind = current.media?.kind
+  const editedAt = typeof meta.editedAt === 'string' ? meta.editedAt : ''
+  const mediaUrl = current.media
+    ? `/api/community/posts/${current.id}/media?v=${encodeURIComponent(editedAt || current.media.id || '0')}`
+    : ''
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Announcement">
@@ -132,10 +149,10 @@ export function AnnouncementOverlay() {
         {/* overlay art */}
         {current.media && mediaKind === 'image' && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/community/posts/${current.id}/media`} alt="" className="w-full max-h-72 object-cover" />
+          <img src={mediaUrl} alt="" className="w-full max-h-72 object-cover" />
         )}
         {current.media && mediaKind === 'video' && (
-          <video src={`/api/community/posts/${current.id}/media`} controls autoPlay muted playsInline className="w-full max-h-72 bg-black" />
+          <video src={mediaUrl} controls autoPlay muted playsInline className="w-full max-h-72 bg-black" />
         )}
 
         {/* message */}

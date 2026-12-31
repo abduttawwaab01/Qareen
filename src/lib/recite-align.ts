@@ -77,10 +77,12 @@ export function alignWordSequence(
  * This is POSITION TRACKING only (no correctness judgement). It aligns the
  * decoded token stream to the expected units with a longest-common-subsequence
  * pass (order-preserving, tolerant of missing/extra tokens) and marks a word
- * reached when at least one of its expected units was heard. There are no
- * coverage/end snaps or match ratios: a word counts as reached only from the
- * tokens actually aligned to it, and the engine's flags remain the only basis
- * for right/wrong.
+ * reached only when SUBSTANTIAL evidence for that word was aligned: at least
+ * half of its units (minimum two for words of three or more units). A single
+ * stray vowel/consonant shared with a later word can no longer mark that word
+ * as recited. There are no coverage/end snaps or match ratios: a word counts
+ * as reached only from the tokens actually aligned to it, and the engine's
+ * flags remain the only basis for right/wrong.
  *
  * The cursor walks the reached words from the START and stops at the first
  * word nothing aligned to, so a stray token matching a later word (a
@@ -150,10 +152,7 @@ export function alignTokenCursor(
       matched++
       if (expectedUnits[unitIdx] !== 1) {
         const w = expectedWordsPerUnit[unitIdx] ?? -1
-        if (w >= 0) {
-          wordMatched[w] = (wordMatched[w] || 0) + 1
-          wordReached[w] = true
-        }
+        if (w >= 0) wordMatched[w] = (wordMatched[w] || 0) + 1
       }
       i--
       j--
@@ -162,6 +161,12 @@ export function alignTokenCursor(
     } else {
       j--
     }
+  }
+  // Substantial per-word evidence, not a single shared token.
+  for (let w = 0; w < wordReached.length; w++) {
+    const total = wordTotal[w] || 0
+    const required = total <= 0 ? 1 : total <= 2 ? 1 : total <= 4 ? 2 : Math.ceil(total * 0.5)
+    wordReached[w] = (wordMatched[w] || 0) >= required
   }
 
   // Follow-along cursor: the furthest word reached IN ORDER — every word

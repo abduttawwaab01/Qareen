@@ -36,7 +36,7 @@ export function FillMissingWords({
   onPlayReference,
 }: {
   words: string[]
-  onResult?: (result: FillResult) => void
+  onResult?: (result: FillResult | null) => void
   onPlayReference?: () => void
 }) {
   const seed = useMemo(() => hashText(words.join(' ')), [words])
@@ -84,7 +84,7 @@ export function FillMissingWords({
     }
   }
 
-  function retry() { setFilled({}); setActive(null); setResult(null) }
+  function retry() { setFilled({}); setActive(null); setResult(null); onResult?.(null) }
 
   return (
     <div className="space-y-3" data-testid="fill-missing-words">

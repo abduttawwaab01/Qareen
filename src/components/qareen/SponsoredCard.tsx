@@ -2,7 +2,9 @@
 
 // Gentle, admin-managed sponsored placements. Clearly labelled and never shown
 // on core Qur'an/Hifz reading screens.
+import { useEffect } from 'react'
 import { useApiData } from './api'
+import { subscribeAppEvent } from '@/lib/app-events'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
@@ -18,6 +20,8 @@ export type Ad = {
 
 export function SponsoredCard({ placement = 'FEED', className = '' }: { placement?: 'FEED' | 'DASHBOARD' | 'LEADERBOARD'; className?: string }) {
   const ads = useApiData<{ ads: Ad[] }>(`/ads?placement=${placement}`)
+  const { refetch } = ads
+  useEffect(() => subscribeAppEvent('ads', refetch), [refetch])
   const ad = ads.data?.ads[0]
   if (!ad) return null
   const inner = (

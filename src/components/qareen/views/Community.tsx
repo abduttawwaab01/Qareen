@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
 import { useRouter } from '../router'
@@ -22,6 +23,8 @@ import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
 import { takePendingImage, takePendingRecitation, takePendingVerse, type PendingVerse } from '../pendingShare'
 import { hrefFor } from '../router'
 import { SponsoredCard } from '../SponsoredCard'
+import { AnnouncementEditor } from '../AnnouncementManager'
+import { broadcastAppEvent } from '@/lib/app-events'
 
 // ─────────── types ───────────
 
@@ -714,6 +717,9 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
   const [likes, setLikes] = useState(post.likes)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [openComments, setOpenComments] = useState(false)
+  const [editing, setEditing] = useState(false)
+
+  const adminCanEdit = admin && post.kind === 'announcement'
 
   async function toggleLike() {
     try {
@@ -728,6 +734,7 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
   async function del() {
     try {
       await apiDelete(`/community/posts/${post.id}`)
+      if (post.kind === 'announcement') broadcastAppEvent('announcements')
       toast.success(post.mine ? 'Your post is gone — nothing lingers' : 'Post removed')
       onChange()
     } catch (e) {
@@ -808,16 +815,17 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
           </div>
         )}
 
-        {post.media && (
-          post.media.kind === 'video' ? (
-            <video controls preload="metadata" src={`/api/community/posts/${post.id}/media`} className="w-full max-h-72 rounded-xl bg-black/10" />
+        {post.media && (() => {
+          const mediaUrl = `/api/community/posts/${post.id}/media?v=${encodeURIComponent(post.media.id)}`
+          return post.media.kind === 'video' ? (
+            <video controls preload="metadata" src={mediaUrl} className="w-full max-h-72 rounded-xl bg-black/10" />
           ) : post.media.kind === 'image' ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/community/posts/${post.id}/media`} alt="Announcement art" className="w-full max-h-72 rounded-xl object-cover" />
+            <img src={mediaUrl} alt="Announcement art" className="w-full max-h-72 rounded-xl object-cover" />
           ) : (
-            <audio controls preload="metadata" src={`/api/community/posts/${post.id}/media`} className="w-full h-10" />
+            <audio controls preload="metadata" src={mediaUrl} className="w-full h-10" />
           )
-        )}
+        })()}
 
         <div className="flex items-center gap-2 pt-0.5 flex-wrap">
           <button
@@ -838,6 +846,11 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
             </button>
           )}
           {post.allowFeedback === 'off' && <span className="text-[11px] text-muted-foreground">Feedback closed by author</span>}
+          {adminCanEdit && (
+            <button onClick={() => setEditing(true)} className="text-xs rounded-full border px-2.5 py-1 text-muted-foreground hover:bg-muted/60">
+              Edit announcement
+            </button>
+          )}
           {(post.mine || admin) && (
             <button onClick={() => setConfirmDelete((v) => !v)} className="text-xs rounded-full border px-2.5 py-1 text-muted-foreground hover:bg-muted/60">
               Delete
@@ -869,10 +882,21 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
         </div>
         {confirmDelete && (
           <div className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
-            <span className="text-muted-foreground">{post.mine ? 'Remove your post and its recording now?' : 'Remove this post as admin?'}</span>
+            <span className="text-muted-foreground">{post.mine ? 'Remove your post and its recording now?' : isAnnouncement ? 'Delete this announcement everywhere?' : 'Remove this post as admin?'}</span>
             <Button size="sm" variant="destructive" onClick={del}>Yes, delete</Button>
             <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Keep</Button>
           </div>
+        )}
+        {adminCanEdit && (
+          <Dialog open={editing} onOpenChange={setEditing}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto scroll-elegant">
+              <DialogHeader>
+                <DialogTitle className="text-base">Edit announcement</DialogTitle>
+                <DialogDescription className="text-xs">Updates every surface immediately and reappears once as a revised overlay for members.</DialogDescription>
+              </DialogHeader>
+              {editing && <AnnouncementEditor key={post.id} post={post} onSaved={() => { setEditing(false); onChange() }} onCancel={() => setEditing(false)} />}
+            </DialogContent>
+          </Dialog>
         )}
         {openComments && <CommentsThread postId={post.id} canComment={canComment} isTeacher={isTeacher} myRole={myRole} onCount={() => onChange()} />}
       </CardContent>

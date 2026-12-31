@@ -41,7 +41,7 @@ export default function Auth({ mode }: { mode: Mode }) {
         const data = await apiPost<{ user: User; prefs: Partial<Prefs> | null }>('/auth/login', { email, password })
         setAuthed(data.user, data.prefs ?? undefined)
         toast.success(`Welcome back${data.user.name ? `, ${data.user.name}` : ''}`)
-        navigate(data.user.role === 'ADMIN' ? '/admin/control' : '/dashboard')
+        navigate(data.user.role === 'ADMIN' || data.user.isSuperAdmin ? '/admin/control' : '/dashboard')
       } else if (mode === 'register') {
         const data = await apiPost<{ user: User; teacherApplication?: string | null }>('/auth/register', {
           email, password, name, accountType,

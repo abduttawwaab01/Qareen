@@ -116,6 +116,209 @@ export function ctcForwardLL(head: CtcHead, seq: number[]): number {
   return logaddexp(prev[S - 1], prev[S - 2])
 }
 
+/**
+ * Exact fast CTC scoring for sequences that differ from the reference only in
+ * a local window. Prefix/suffix forward-backward tables are built once per
+ * head and reference; each alternative then runs a short forward pass over its
+ * changed window only. This is the computation described in docs/engine
+ * ("Computing it fast"), and returns exactly the same log-likelihood as
+ * `ctcForwardLL` for the same sequence.
+ */
+export class FastCtcScorer {
+  private readonly T: number
+  private readonly C: number
+  private readonly U: number
+  private readonly S: number
+  private readonly lp: ArrayLike<number>
+  private readonly units: number[]
+  private readonly alpha: Float64Array
+  private readonly beta: Float64Array
+  private readonly ll0: number
+
+  constructor(head: CtcHead, units: number[]) {
+    this.T = head.frames
+    this.C = head.classes
+    this.lp = head.values
+    this.units = units
+    this.U = units.length
+    this.S = 2 * this.U + 1
+    if (!this.T || !this.C || !this.U) {
+      this.alpha = new Float64Array(0)
+      this.beta = new Float64Array(0)
+      this.ll0 = NEG_INF
+      return
+    }
+    const { T, C, U, S, lp, units: u } = this
+    const alpha = new Float64Array(T * S).fill(NEG_INF)
+    // Forward table for the reference path.
+    alpha[0] = lp[BLANK]
+    alpha[1] = lp[u[0]]
+    for (let t = 1; t < T; t++) {
+      const prev = (t - 1) * S
+      const cur = t * S
+      const off = t * C
+      for (let s = 0; s < S; s++) {
+        let acc = alpha[prev + s]
+        if (s > 0) acc = logaddexp(acc, alpha[prev + s - 1])
+        if (s >= 3 && (s & 1) === 1) {
+          const a = u[(s - 1) >> 1]
+          const b = u[(s - 3) >> 1]
+          if (a !== b) acc = logaddexp(acc, alpha[prev + s - 2])
+        }
+        if (acc !== NEG_INF) {
+          const label = (s & 1) === 0 ? BLANK : u[(s - 1) >> 1]
+          alpha[cur + s] = acc + lp[off + label]
+        }
+      }
+    }
+    const last = (T - 1) * S
+    this.ll0 = logaddexp(alpha[last + S - 1], alpha[last + S - 2])
+
+    // Backward table (excluding the current frame's emission) for the suffix.
+    const beta = new Float64Array(T * S).fill(NEG_INF)
+    beta[last + S - 1] = 0
+    beta[last + S - 2] = 0
+    for (let t = T - 2; t >= 0; t--) {
+      const next = (t + 1) * S
+      const cur = t * S
+      const off = (t + 1) * C
+      for (let s = 0; s < S; s++) {
+        const label = (s & 1) === 0 ? BLANK : u[(s - 1) >> 1]
+        let acc = NEG_INF
+        if (beta[next + s] !== NEG_INF) acc = logaddexp(acc, lp[off + label] + beta[next + s])
+        if (s + 1 < S && beta[next + s + 1] !== NEG_INF) {
+          const l1 = ((s + 1) & 1) === 0 ? BLANK : u[((s + 1) - 1) >> 1]
+          acc = logaddexp(acc, lp[off + l1] + beta[next + s + 1])
+        }
+        if (s + 2 < S && (s & 1) === 1 && beta[next + s + 2] !== NEG_INF) {
+          const l2 = u[((s + 2) - 1) >> 1]
+          if (label !== l2) acc = logaddexp(acc, lp[off + l2] + beta[next + s + 2])
+        }
+        beta[cur + s] = acc
+      }
+    }
+    this.alpha = alpha
+    this.beta = beta
+  }
+
+  /**
+   * Full-sequence CTC forward LL for a sequence that shares a prefix and/or
+   * suffix with the reference. The shared prefix reuses the reference alpha
+   * table; the changed middle window gets a short local forward pass; the
+   * shared suffix is joined once at its first entered label using the
+   * reference beta table. Exactly equal to `ctcForwardLL`.
+   */
+  score(seq: number[]): number {
+    const { T, C, U, S, lp, units } = this
+    if (!T || !C) return NEG_INF
+    if (!seq.length) {
+      let sum = 0
+      for (let t = 0; t < T; t++) {
+        const v = lp[t * C + BLANK]
+        if (!Number.isFinite(v)) return NEG_INF
+        sum += v
+      }
+      return sum
+    }
+    if (!U) return NEG_INF
+    let same = seq.length === U
+    if (same) {
+      for (let i = 0; i < U; i++) if (seq[i] !== units[i]) { same = false; break }
+    }
+    if (same) return this.ll0
+    if (T < seq.length) return NEG_INF
+
+    // Unchanged prefix length a, unchanged suffix length d, changed window
+    // seq[a .. a+Lc) replacing units[a .. b) where b = U - d.
+    let a = 0
+    while (a < U && a < seq.length && seq[a] === units[a]) a++
+    let b = U
+    let c = seq.length
+    while (b > a && c > a && seq[c - 1] === units[b - 1]) { b--; c-- }
+    const Lc = c - a
+    const qIdx = 2 * Lc // local state index of the blank before the suffix / end
+    const suffixFirst = b < U ? units[b] : -1
+    const suffixOff = b < U ? 2 * b + 1 : -1
+
+    let total = NEG_INF
+    // t = 0 initialization of the local window states (0 = blank after prefix).
+    let prev = new Float64Array(qIdx + 1).fill(NEG_INF)
+    let cur = new Float64Array(qIdx + 1).fill(NEG_INF)
+    prev[0] = this.alpha[2 * a]
+    if (Lc > 0 && a === 0) prev[1] = lp[seq[0]]
+
+    // Suffix entry at t = 0 when the alternative is pure suffix (a = 0, Lc = 0).
+    if (b < U && a === 0 && Lc === 0) {
+      const e = lp[suffixFirst] + this.beta[suffixOff]
+      if (Number.isFinite(e)) total = logaddexp(total, e)
+    }
+
+    for (let t = 1; t < T; t++) {
+      const off = t * C
+      cur[0] = this.alpha[t * S + 2 * a]
+      for (let j = 1; j <= qIdx; j++) {
+        const label = (j & 1) === 1 ? seq[a + ((j - 1) >> 1)] : BLANK
+        let acc = logaddexp(prev[j], prev[j - 1])
+        if ((j & 1) === 1 && j >= 3) {
+          const prevLabel = seq[a + ((j - 3) >> 1)]
+          if (label !== prevLabel) acc = logaddexp(acc, prev[j - 2])
+        }
+        if (j === 1 && a > 0) {
+          const prevLabel = units[a - 1]
+          if (label !== prevLabel) acc = logaddexp(acc, this.alpha[(t - 1) * S + 2 * a - 1])
+        }
+        if (acc !== NEG_INF) acc += lp[off + label]
+        cur[j] = acc
+      }
+
+      // Join the suffix at its first entered label (state 2b+1) at time t.
+      if (b < U) {
+        let pred = prev[qIdx] // blank before suffix at t-1
+        if (Lc > 0) {
+          if (seq[a + Lc - 1] !== suffixFirst) pred = logaddexp(pred, prev[qIdx - 1])
+        } else if (a > 0) {
+          if (units[a - 1] !== suffixFirst) pred = logaddexp(pred, this.alpha[(t - 1) * S + 2 * a - 1])
+        }
+        if (pred !== NEG_INF) {
+          const e = pred + lp[off + suffixFirst] + this.beta[t * S + suffixOff]
+          if (Number.isFinite(e)) total = logaddexp(total, e)
+        }
+      }
+
+      const tmp = prev; prev = cur; cur = tmp
+      if (Lc === 0) break // local state is just the reference blank; no need to keep looping
+    }
+
+    if (b === U) {
+      const lastT = (T - 1) * S
+      if (Lc > 0) {
+        total = logaddexp(total, prev[qIdx - 1])
+        total = logaddexp(total, prev[qIdx])
+      } else if (a > 0) {
+        total = logaddexp(total, this.alpha[lastT + 2 * a - 1])
+        total = logaddexp(total, this.alpha[lastT + 2 * a])
+      } else {
+        total = logaddexp(total, this.alpha[lastT])
+      }
+    } else if (Lc === 0 && T > 1) {
+      // Loop broke after t = 1 because there are no local states to evolve;
+      // suffix joins for later frames use reference alpha directly.
+      for (let t = 2; t < T; t++) {
+        const off = t * C
+        let pred = this.alpha[(t - 1) * S + 2 * a]
+        if (a > 0 && units[a - 1] !== suffixFirst) {
+          pred = logaddexp(pred, this.alpha[(t - 1) * S + 2 * a - 1])
+        }
+        if (pred !== NEG_INF) {
+          const e = pred + lp[off + suffixFirst] + this.beta[t * S + suffixOff]
+          if (Number.isFinite(e)) total = logaddexp(total, e)
+        }
+      }
+    }
+    return total
+  }
+}
+
 /** Step 2: fold the word bar into blank by logaddexp, then -inf on the bar. */
 export function prepInter1(head: CtcHead): CtcHead {
   const out = new Float64Array(head.frames * head.classes)
@@ -233,14 +436,16 @@ export function siteEvidences(opts: {
   }
   const llA0 = ctcForwardLL(aHead, path)
   const llB0 = ctcForwardLL(bHead, path)
+  const fastA = path.length ? new FastCtcScorer(aHead, path) : null
+  const fastB = path.length ? new FastCtcScorer(bHead, path) : null
 
   return path.map((_, i) => {
     const classes: Record<string, { llr_log_probs: number; llr_inter1: number; fused: number; label: string }> = {}
     if (!isConsonant(path[i])) return { i, word: pathWord[i], classes }
     const window = path.slice(i, (isVowel(path[i + 1] ?? -1) ? i + 1 : i) + 1)
     for (const alt of siteAlternatives(path, i)) {
-      const rawA = ctcForwardLL(aHead, alt.seq) - llA0
-      const rawB = ctcForwardLL(bHead, alt.seq) - llB0
+      const rawA = (fastA ? fastA.score(alt.seq) : NEG_INF) - llA0
+      const rawB = (fastB ? fastB.score(alt.seq) : NEG_INF) - llB0
       // The published per-head LLRs are clipped to [-30, 30] for comparison
       // only (docs/engine); fusion uses the raw values, then clips fused.
       const llr_log_probs = Math.min(30, Math.max(-30, rawA))
@@ -335,9 +540,14 @@ export function analyzeTake(opts: {
   }
   const llA0 = ctcForwardLL(aHead, path)
   const llB0 = ctcForwardLL(bHead, path)
+  // Prefix/suffix reuse: reference alpha/beta tables are built once per head,
+  // and each single-edit alternative scores only its changed window. Exact
+  // same log-likelihoods as ctcForwardLL (verified by the vector suite).
+  const fastA = path.length ? new FastCtcScorer(aHead, path) : null
+  const fastB = path.length ? new FastCtcScorer(bHead, path) : null
   const evidence = (seq: number[], cls: string) => {
-    const rawA = ctcForwardLL(aHead, seq) - llA0
-    const rawB = ctcForwardLL(bHead, seq) - llB0
+    const rawA = (fastA ? fastA.score(seq) : NEG_INF) - llA0
+    const rawB = (fastB ? fastB.score(seq) : NEG_INF) - llB0
     const a = weight(cls)
     let fused = a * rawA + (1 - a) * rawB
     if (!Number.isFinite(fused)) fused = -30
