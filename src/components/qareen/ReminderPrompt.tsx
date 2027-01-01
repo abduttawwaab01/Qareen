@@ -2,8 +2,8 @@
 
 // Gentle first-open / post-registration reminder prompt.
 // Informs members about daily Qur'an + Hifz reminders, asks to enable browser
-// notifications, and immediately activates the 8:00 AM reading & memorization
-// reminders (their local time zone) when they say yes.
+// notifications, and immediately activates reading at 7:00 AM and Hifz at
+// 9:00 AM (their local time zone) when they say yes.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { apiGet, apiPost } from './api'
@@ -19,6 +19,7 @@ import {
   requestNotificationPermission,
   subscribeToPush,
 } from '@/lib/push-client'
+import { defaultReminderTime, formatReminderTimeLabel } from '@/lib/reminder-defaults'
 
 const KEY_PREFIX = 'qareen:reminder-onboarding-v1:'
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
@@ -124,7 +125,7 @@ export function ReminderPrompt() {
       writeDecision(user.id, { decision: 'enabled', at: Date.now() })
       setPushStatus(status)
       setStage('done')
-      toast.success('Daily reading & Hifz reminders are on — 8:00 AM', { duration: 6000 })
+      toast.success(`Daily reading (${formatReminderTimeLabel(defaultReminderTime('reading'))}) & Hifz (${formatReminderTimeLabel(defaultReminderTime('memorization'))}) reminders are on`, { duration: 6000 })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not enable reminders — please try again')
       setStage('ask')
@@ -142,14 +143,16 @@ export function ReminderPrompt() {
   }
 
   const tz = typeof window !== 'undefined' ? deviceTimezone() : 'UTC'
+  const readingTime = formatReminderTimeLabel(defaultReminderTime('reading'))
+  const hifzTime = formatReminderTimeLabel(defaultReminderTime('memorization'))
   const doneCopy =
     pushStatus === 'on'
-      ? `You'll receive gentle reminders every day at 8:00 AM (${tz}) to read the Qur'an and practise Hifz — even when Qareen is closed.`
+      ? `You'll receive gentle reminders every day at ${readingTime} to read the Qur'an and ${hifzTime} to practise Hifz (${tz}) — even when Qareen is closed.`
       : pushStatus === 'denied'
-        ? `Your daily reading & Hifz reminders are set for 8:00 AM (${tz}). Notifications are blocked in this browser, so reminders will appear inside Qareen while it is open. Allow notifications in site settings to get them outside the app.`
+        ? `Your daily reminders are set for ${readingTime} (reading) and ${hifzTime} (Hifz) in ${tz}. Notifications are blocked in this browser, so reminders will appear inside Qareen while it is open. Allow notifications in site settings to get them outside the app.`
         : pushStatus === 'unsupported'
-          ? `Your daily reading & Hifz reminders are set for 8:00 AM (${tz}). This browser cannot show background notifications yet, so reminders appear inside Qareen while it is open. On iPhone/iPad, add Qareen to your Home Screen for device notifications.`
-          : `Your daily reading & Hifz reminders are set for 8:00 AM (${tz}). Notifications were not enabled on this device, so reminders will appear inside Qareen while it is open.`
+          ? `Your daily reminders are set for ${readingTime} (reading) and ${hifzTime} (Hifz) in ${tz}. This browser cannot show background notifications yet, so reminders appear inside Qareen while it is open. On iPhone/iPad, add Qareen to your Home Screen for device notifications.`
+          : `Your daily reminders are set for ${readingTime} (reading) and ${hifzTime} (Hifz) in ${tz}. Notifications were not enabled on this device, so reminders will appear inside Qareen while it is open.`
 
   const canPrompt = !!user && user.role !== 'GUEST'
   return (
@@ -162,8 +165,8 @@ export function ReminderPrompt() {
               <DialogDescription className="text-xs leading-relaxed">{doneCopy}</DialogDescription>
             </DialogHeader>
             <div className="rounded-xl border bg-muted/30 p-3 text-xs space-y-1.5">
-              <div>📖 <span className="font-medium">Daily reading</span> · 8:00 AM · every day</div>
-              <div>🧠 <span className="font-medium">Hifz practice</span> · 8:00 AM · every day</div>
+              <div>📖 <span className="font-medium">Daily reading</span> · {readingTime} · every day</div>
+              <div>🧠 <span className="font-medium">Hifz practice</span> · {hifzTime} · every day</div>
               <div className="text-muted-foreground">Quiet hours 10:00 PM – 6:00 AM. Change or turn off anytime.</div>
             </div>
             <DialogFooter>
@@ -176,12 +179,12 @@ export function ReminderPrompt() {
             <DialogHeader>
               <DialogTitle className="text-base">🔔 Turn on daily Qur&apos;an reminders?</DialogTitle>
               <DialogDescription className="text-xs leading-relaxed">
-                Let Qareen gently remind you every day at <span className="font-medium text-foreground">8:00 AM</span> to read the Qur&apos;an and practise Hifz.
+                Let Qareen gently remind you every day at <span className="font-medium text-foreground">{readingTime}</span> to read the Qur&apos;an and at <span className="font-medium text-foreground">{hifzTime}</span> to practise Hifz.
               </DialogDescription>
             </DialogHeader>
             <div className="rounded-xl border bg-muted/30 p-3 text-xs space-y-1.5">
-              <div>📖 Daily reading reminder · 8:00 AM</div>
-              <div>🧠 Hifz / memorization reminder · 8:00 AM</div>
+              <div>📖 Daily reading reminder · {readingTime}</div>
+              <div>🧠 Hifz / memorization reminder · {hifzTime}</div>
               <div className="text-muted-foreground">Time zone: {tz} · Quiet hours 10:00 PM – 6:00 AM</div>
             </div>
             <p className="text-[11px] text-muted-foreground leading-relaxed">

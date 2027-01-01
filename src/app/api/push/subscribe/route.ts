@@ -22,8 +22,8 @@ export async function POST(req: NextRequest) {
       create: { userId: user.id, endpoint: body.endpoint, p256dh: body.p256dh, auth: body.auth, timezone, userAgent },
       update: { userId: user.id, p256dh: body.p256dh, auth: body.auth, timezone, userAgent, lastSeenAt: new Date() },
     })
-    // The device that asks to be nudged defines when "08:00" is: sync the
-    // user's reminders to this device's time zone.
+    // The device that asks to be nudged defines what its reminder times mean:
+    // sync the user's reminders to this device's time zone.
     await db.reminderSetting.updateMany({ where: { userId: user.id }, data: { timezone } })
     return ok({ id: subscription.id, timezone: subscription.timezone })
   } catch (err) {

@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { ADMIN_PHONE_DISPLAY, adminWhatsAppUrl } from '@/lib/contact'
+import { defaultReminderTime } from '@/lib/reminder-defaults'
 import { setPendingRecitation } from '../pendingShare'
 import { ReciteCheck } from '../ReciteCheck'
 import { DonationCard } from '../DonationNudge'
@@ -225,9 +226,9 @@ const ALL_DAYS = [1, 2, 3, 4, 5, 6, 0]
 
 type ReminderDraft = { timeOfDay: string; days: number[]; enabled: boolean; quietStart: string; quietEnd: string }
 
-function draftFromRow(row?: Reminder): ReminderDraft {
+function draftFromRow(kind: string, row?: Reminder): ReminderDraft {
   return {
-    timeOfDay: row?.timeOfDay ?? '08:00',
+    timeOfDay: row?.timeOfDay ?? defaultReminderTime(kind),
     days: row ? parseDays(row.days) : ALL_DAYS,
     enabled: row?.enabled ?? false,
     quietStart: row?.quietStart ?? '22:00',
@@ -255,14 +256,14 @@ function ReminderCard({
   timezone: string
   onSaved: (r: Reminder) => void
 }) {
-  const [draft, setDraft] = useState<ReminderDraft>(() => draftFromRow(row))
+  const [draft, setDraft] = useState<ReminderDraft>(() => draftFromRow(kind, row))
   const draftRef = useRef(draft)
   draftRef.current = draft
   const seq = useRef(0)
 
   useEffect(() => {
-    setDraft(draftFromRow(row))
-  }, [row])
+    setDraft(draftFromRow(kind, row))
+  }, [kind, row])
 
   async function commit(patch: Partial<ReminderDraft>, message?: string) {
     const next = { ...draftRef.current, ...patch }
@@ -277,7 +278,7 @@ function ReminderCard({
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not save reminder')
-      if (mySeq === seq.current) setDraft(draftFromRow(row))
+      if (mySeq === seq.current) setDraft(draftFromRow(kind, row))
     }
   }
 

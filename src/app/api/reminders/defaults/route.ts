@@ -3,17 +3,17 @@ import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { handleError, ok, readJson } from "@/lib/server-utils"
 import { safeTimezone } from "@/lib/reminder-schedule"
+import { defaultReminderTime } from "@/lib/reminder-defaults"
 
 const DEFAULT_REMINDER_KINDS = ["reading", "memorization"] as const
-const DEFAULT_REMINDER_TIME = "08:00"
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 0]
 
 /**
  * Turn on the daily Qur'an routine for a member in one call:
- *   - reading at 08:00 (their local time zone),
- *   - Hifz / memorization practice at 08:00,
- * both every day. Existing reminder times are preserved when a row already
- * exists; only missing rows are created with the 8:00 AM default.
+ *   - reading at 07:00 (their local time zone),
+ *   - Hifz / memorization practice at 09:00,
+ * both every day, spaced two hours apart. Existing reminder times are
+ * preserved when a row already exists; missing rows use the new defaults.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
           data: {
             userId: user.id,
             kind,
-            timeOfDay: DEFAULT_REMINDER_TIME,
+            timeOfDay: defaultReminderTime(kind),
             days: JSON.stringify(EVERY_DAY),
             enabled: true,
             quietStart: "22:00",
@@ -58,7 +58,14 @@ export async function POST(req: NextRequest) {
       where: { userId: user.id, kind: { in: [...DEFAULT_REMINDER_KINDS] } },
       orderBy: { kind: "asc" },
     })
-    return ok({ reminders, defaultTime: DEFAULT_REMINDER_TIME, timezone })
+    return ok({
+      reminders,
+      defaultTimes: {
+        reading: defaultReminderTime("reading"),
+        memorization: defaultReminderTime("memorization"),
+      },
+      timezone,
+    })
   } catch (err) {
     return handleError(err)
   }

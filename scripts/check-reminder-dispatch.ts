@@ -126,3 +126,11 @@ check("invalid time zones fall back to UTC instead of throwing", () => {
 })
 
 console.log(`\nreminder-dispatch checks passed (${passed})`)
+
+// Onboarding defaults: reading at 07:00, Hifz at 09:00 (two-hour pace).
+import { DEFAULT_REMINDER_TIMES, formatReminderTimeLabel } from "../src/lib/reminder-defaults"
+assert.equal(DEFAULT_REMINDER_TIMES.reading, "07:00")
+assert.equal(DEFAULT_REMINDER_TIMES.memorization, "09:00")
+assert.equal(formatReminderTimeLabel("07:00"), "7:00 AM")
+assert.equal(formatReminderTimeLabel("09:00"), "9:00 AM")
+console.log("reminder default times: reading 7:00 AM, Hifz 9:00 AM — ok")

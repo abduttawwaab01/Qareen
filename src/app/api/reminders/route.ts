@@ -3,6 +3,7 @@ import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { handleError, ok, readJson } from "@/lib/server-utils"
 import { safeTimezone } from "@/lib/reminder-schedule"
+import { defaultReminderTime } from "@/lib/reminder-defaults"
 
 const KINDS = ["reading", "memorization", "revision", "tajweed", "session-incomplete"]
 
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
       timezone?: string
     }>(req)
     if (!KINDS.includes(body.kind)) return handleError(new Error("Unknown reminder kind"))
-    const time = validTime(body.timeOfDay, "08:00")
+    const time = validTime(body.timeOfDay, defaultReminderTime(body.kind))
     const quietStart = validTime(body.quietStart, "22:00")
     const quietEnd = validTime(body.quietEnd, "06:00")
     const days = Array.isArray(body.days)
