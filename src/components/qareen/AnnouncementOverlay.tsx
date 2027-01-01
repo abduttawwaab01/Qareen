@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FeedPost } from './views/Community'
 import { subscribeAppEvent } from '@/lib/app-events'
+import { postMediaUrl } from '@/lib/media-url'
 
 const DISMISSED_KEY = 'qareen-dismissed-announcements'
 const POLL_MS = 5 * 60 * 1000
@@ -118,7 +119,7 @@ export function AnnouncementOverlay() {
   const mediaKind = current.media?.kind
   const editedAt = typeof meta.editedAt === 'string' ? meta.editedAt : ''
   const mediaUrl = current.media
-    ? `/api/community/posts/${current.id}/media?v=${encodeURIComponent(editedAt || current.media.id || '0')}`
+    ? postMediaUrl(current.id, editedAt || current.media.id || '0')
     : ''
 
   return (

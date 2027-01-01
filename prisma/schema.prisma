@@ -145,6 +145,7 @@ model User {
   bookmarks          Bookmark[]
   notes              Note[]
   readingProgress    ReadingProgress?
+  surahReadingProgress SurahReadingProgress[]
   dailyActivity      DailyActivity[]
   hifzPlans          HifzPlan[]
   hifzPassages       HifzPassage[]
@@ -311,12 +312,33 @@ model ReadingProgress {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Per-surah reading position, active time and completion. `seenAyahsJson`
+/// stores the JSON array of ayah numbers the reader has actually viewed.
+model SurahReadingProgress {
+  id            String    @id @default(cuid())
+  userId        String
+  surahId       Int
+  lastAyah      Int       @default(1)
+  seenAyahsJson String    @default("[]")
+  secondsSpent  Int       @default(0)
+  startedAt     DateTime  @default(now())
+  lastReadAt    DateTime  @default(now())
+  completedAt   DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, surahId])
+  @@index([userId, lastReadAt])
+}
+
 model DailyActivity {
   id             String @id @default(cuid())
   userId         String
   date           String // YYYY-MM-DD (local)
   ayahRead       Int    @default(0)
   minutesRead    Int    @default(0)
+  secondsRead    Int    @default(0)
   ayahMemorized  Int    @default(0)
   revisionsDone  Int    @default(0)
   quizzesTaken   Int    @default(0)
@@ -780,7 +802,9 @@ model AdCampaign {
   title       String
   sponsorName String?
   body        String?
-  imageUrl    String?
+  imageUrl    String? // legacy image-only field; kept for compatibility
+  mediaUrl    String? // any http(s) image or video link
+  mediaType   String? // image | video | null (auto-detect)
   targetUrl   String?
   placement   String   @default("FEED") // FEED | DASHBOARD | LEADERBOARD
   status      String   @default("DRAFT") // DRAFT | ACTIVE | PAUSED

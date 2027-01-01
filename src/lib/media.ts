@@ -80,6 +80,12 @@ export async function saveMediaFile(buf: Buffer, mime: string): Promise<string> 
     return blob.url
   }
 
+  // Serverless deployments have no persistent/shared filesystem. Fail loudly
+  // instead of saving a database row whose file disappears after the request.
+  if (process.env.VERCEL === "1" || process.env.VERCEL_ENV) {
+    throw new Error("Media storage is not configured (BLOB_READ_WRITE_TOKEN is missing). Add a Vercel Blob token before uploading images or videos.")
+  }
+
   // Local dev fallback (no persistent FS on Vercel).
   await ensureMediaDir()
   const abs = path.join(MEDIA_DIR, name)
@@ -142,6 +148,7 @@ async function localFileResponse(
     "Content-Type": mimeType,
     "Accept-Ranges": "bytes",
     "Cache-Control": cacheControl,
+    "Content-Disposition": "inline",
   }
   if (range) {
     const { start, end } = range
@@ -176,6 +183,7 @@ export async function readMediaResponse(
         "Content-Type": upstream.headers.get("content-type") || mimeType,
         "Accept-Ranges": "bytes",
         "Cache-Control": cacheControl,
+        "Content-Disposition": "inline",
       }
       const len = upstream.headers.get("content-length")
       const cr = upstream.headers.get("content-range")
@@ -185,7 +193,8 @@ export async function readMediaResponse(
     }
 
     return await localFileResponse(storagePath, mimeType, req, cacheControl)
-  } catch {
+  } catch (err) {
+    console.error("[qareen-media] read failed", err instanceof Error ? err.message : String(err))
     return null
   }
 }

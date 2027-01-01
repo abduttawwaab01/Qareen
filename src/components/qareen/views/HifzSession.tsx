@@ -1,6 +1,6 @@
 'use client'
 
-// Hifz session — the 8-step memorization flow with spaced-repetition scheduling.
+// Hifz session — the 9-step memorization flow with spaced-repetition scheduling.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from '../router'
 import { apiPost, apiGet, apiDelete, useApiData } from '../api'
@@ -20,7 +20,8 @@ import { quranDisplayAyahText } from '@/lib/arabic'
 import { ReciteCheck } from '../ReciteCheck'
 import { FillMissingWords, type FillResult } from '../FillMissingWords'
 import { HideWordsDrill, RecallDrill, type DrillAyah } from '../HifzWordDrills'
-import { HIFZ_STEPS, REPEAT_DEFAULT, REPEAT_MAX, REPEAT_MIN, wordKey, type HidePercent } from '@/lib/hifz-drills'
+import { ScrabbleDrill } from '../ScrabbleDrill'
+import { HIFZ_STEPS, REPEAT_DEFAULT, REPEAT_MAX, REPEAT_MIN, wordKey, type HidePercent, type ScrabbleResult } from '@/lib/hifz-drills'
 
 type Award = { id: string; kind: string; title: string; subtitle?: string; tierLabel?: string; serial?: string }
 type Passage = { id: string; surahId: number; fromAyah: number; toAyah: number; status: string; confidence: number; timesReviewed: number; dueDate: string }
@@ -65,6 +66,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
   const [focusReady, setFocusReady] = useState(false)
   const [completed, setCompleted] = useState(false)
   const [blankResult, setBlankResult] = useState<FillResult | null>(null)
+  const [scrabbleResult, setScrabbleResult] = useState<ScrabbleResult | null>(null)
   const [verifyResult, setVerifyResult] = useState<ReciteScore | null>(null)
   const [verifyOverride, setVerifyOverride] = useState(false)
   const [hidePercent, setHidePercent] = useState<HidePercent>(25)
@@ -130,6 +132,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     setHideRevealed(new Set())
     setRecallRevealed(new Set())
     setBlankResult(null)
+    setScrabbleResult(null)
     setVerifyResult(null)
     setVerifyOverride(false)
     setSchedule(null)
@@ -182,8 +185,9 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
     try {
       const recite = verifyResult
       const reciteUnjudged = !!recite && (recite.unjudged === true || recite.words.some((w) => w.verdict === 'unjudged'))
-      // An incomplete recitation or blank-fill check brings the ayah back for another round.
-      const finalGrade = (recite && !recite.passed) || (blankResult && !blankResult.passed) ? 'AGAIN' : g
+      // An incomplete recitation, missed blank or wrong Scrabble order brings
+      // the ayah back for another round.
+      const finalGrade = (recite && !recite.passed) || (blankResult && !blankResult.passed) || (scrabbleResult && !scrabbleResult.passed) ? 'AGAIN' : g
       const res = await apiPost<{ schedule: { nextReviewIn: string; status: string }; encouragement: string; awards?: Award[] }>('/hifz/review', {
         passageId: passage.id,
         grade: finalGrade,
@@ -212,7 +216,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       setAwards(res.awards ?? [])
       if (focusMode) markFocusCompleted(passage.id)
       toast.success(res.encouragement)
-      setStep(7)
+      setStep(8)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed')
     } finally {
@@ -456,13 +460,36 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                   setStep(6)
                 }}
               >
-                {blankResult ? 'Continue to read & check →' : 'Fill every blank to continue'}
+                {blankResult ? 'Continue to Scrabble →' : 'Fill every blank to continue'}
               </Button>
             </>
           )}
 
-          {/* Step 7 — Read & check with the calibrated Quran Lab engine */}
+          {/* Step 7 — Scrabble (tap scrambled words into the correct order) */}
           {step === 6 && (
+            <>
+              <ScrabbleDrill
+                words={fullText.split(/\s+/).filter(Boolean)}
+                seedKey={`${passage.surahId}:${passage.fromAyah}-${passage.toAyah}`}
+                onCheck={setScrabbleResult}
+                onReset={() => setScrabbleResult(null)}
+              />
+              <Button
+                className="w-full"
+                variant={scrabbleResult ? 'default' : 'outline'}
+                disabled={!scrabbleResult}
+                onClick={() => {
+                  if (scrabbleResult && !scrabbleResult.passed) toast('The order was not fully correct — this ayah will return for another round.')
+                  setStep(7)
+                }}
+              >
+                {scrabbleResult ? 'Continue to read & check →' : 'Check the word order to continue'}
+              </Button>
+            </>
+          )}
+
+          {/* Step 8 — Read & check with the calibrated Quran Lab engine */}
+          {step === 7 && (
             <>
               <ReciteCheck
                 words={fullText.split(/\s+/).filter(Boolean)}
@@ -478,7 +505,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                 onPlayReference={() => playPassage(1)}
               />
               {verifyResult?.passed || verifyOverride ? (
-                <Button className="w-full" onClick={() => setStep(7)}>Continue to grading →</Button>
+                <Button className="w-full" onClick={() => setStep(8)}>Continue to grading →</Button>
               ) : (
                 <div className="space-y-1.5">
                   <Button className="w-full" variant="outline" disabled onClick={() => {}}>
@@ -498,8 +525,8 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
             </>
           )}
 
-          {/* Step 8 — Grading (final task) */}
-          {step === 7 && (
+          {/* Step 9 — Grading (final task) */}
+          {step === 8 && (
             <>
               {schedule ? (
                 <>
@@ -511,6 +538,11 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                       {blankResult && (
                         <Badge variant="outline" className={cn(blankResult.passed ? 'border-primary text-primary' : 'border-destructive text-destructive')}>
                           {blankResult.passed ? '✅ All blanks correct' : `⚠️ ${blankResult.total - blankResult.correct} blank${blankResult.total - blankResult.correct === 1 ? '' : 's'} missed`}
+                        </Badge>
+                      )}
+                      {scrabbleResult && (
+                        <Badge variant="outline" className={cn(scrabbleResult.passed ? 'border-primary text-primary' : 'border-destructive text-destructive')}>
+                          {scrabbleResult.passed ? '✅ Scrabble order correct' : `⚠️ Scrabble: ${scrabbleResult.correct}/${scrabbleResult.total} in place`}
                         </Badge>
                       )}
                       {verifyResult && (
@@ -536,9 +568,9 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
                     <Button disabled={busy} onClick={() => grade('GOOD')}>Recalled well</Button>
                     <Button variant="outline" className="border-gold" disabled={busy} onClick={() => grade('EASY')}>Effortless</Button>
                   </div>
-                  {((verifyResult && !verifyResult.passed) || (blankResult && !blankResult.passed)) && (
+                  {((verifyResult && !verifyResult.passed) || (blankResult && !blankResult.passed) || (scrabbleResult && !scrabbleResult.passed)) && (
                     <p className="text-[11px] text-muted-foreground text-center">
-                      A missed word check or blank will bring this ayah back for another gentle round.
+                      A missed word check, blank or Scrabble order will bring this ayah back for another gentle round.
                     </p>
                   )}
                 </>
@@ -552,12 +584,13 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
       <div className="flex justify-between mt-4 gap-2">
         <Button
           variant="ghost"
-          disabled={step === 0 || (step === 7 && !!schedule)}
+          disabled={step === 0 || (step === 8 && !!schedule)}
           onClick={() => {
-            if (step === 6) {
+            if (step === 7) {
               setVerifyResult(null)
               setVerifyOverride(false)
             }
+            if (step === 6) setScrabbleResult(null)
             if (step === 5) setBlankResult(null)
             setStep(Math.max(0, step - 1))
           }}
@@ -565,7 +598,7 @@ export default function HifzSession({ focusPassage, freePractice }: { focusPassa
         {step < 3 && (
           <Button onClick={() => setStep(step + 1)}>Continue</Button>
         )}
-        {step < 7 && <Button variant="ghost" className="text-muted-foreground" onClick={finish}>Skip ayah</Button>}
+        {step < 8 && <Button variant="ghost" className="text-muted-foreground" onClick={finish}>Skip ayah</Button>}
       </div>
     </div>
   )

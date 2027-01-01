@@ -13,12 +13,14 @@ import { audioUrlFor, usePlayer } from '../store'
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip } from 'recharts'
 import { SponsoredCard } from '../SponsoredCard'
 import { quranDisplayAyahText } from '@/lib/arabic'
+import { formatReadingTime } from '@/lib/reading-progress'
 
 type Summary = {
   today: { ayahRead: number; minutesRead: number; ayahMemorized: number; revisionsDone: number; quizzesTaken: number; tajweedLessons: number } | null
   activity: { date: string; ayahRead: number; ayahMemorized: number; revisionsDone: number }[]
   streak: number
-  lastRead: { surahId: number; ayah: number } | null
+  lastRead: { surahId: number; ayah: number; surahName?: string; updatedAt?: string } | null
+  surahProgress?: { surahId: number; lastAyah: number; secondsSpent: number; completedAt: string | null }[]
   statusDist: { NEW: number; LEARNING: number; DEVELOPING: number; STABLE: number }
   passagesTotal: number
   coveredAyat: number
@@ -128,7 +130,16 @@ export default function Dashboard() {
         <Card className="rounded-2xl hover:shadow-md transition-shadow">
           <CardContent className="p-4">
             <div className="text-xs text-muted-foreground mb-1">Continue reading</div>
-            <div className="font-medium">{s.lastRead ? `Surah ${s.lastRead.surahId} · ayah ${s.lastRead.ayah}` : 'Begin with Al-Fatiha'}</div>
+            <div className="font-medium">{s.lastRead ? `${s.lastRead.surahName || `Surah ${s.lastRead.surahId}`} · ayah ${s.lastRead.ayah}` : 'Begin with Al-Fatiha'}</div>
+            {s.lastRead && (() => {
+              const p = s.surahProgress?.find((item) => item.surahId === s.lastRead!.surahId)
+              if (!p) return null
+              return (
+                <div className="text-[11px] text-muted-foreground mt-1">
+                  {formatReadingTime(p.secondsSpent)} read{p.completedAt ? ' · completed ✓' : ` · last ayah ${p.lastAyah}`}
+                </div>
+              )
+            })()}
             <Button size="sm" className="mt-3" onClick={() => navigate(s.lastRead ? `/quran/${s.lastRead.surahId}` : '/quran/1', { ayah: s.lastRead?.ayah })}>
               Open reader
             </Button>

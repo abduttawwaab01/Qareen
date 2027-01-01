@@ -25,6 +25,18 @@ import { hrefFor } from '../router'
 import { SponsoredCard } from '../SponsoredCard'
 import { AnnouncementEditor } from '../AnnouncementManager'
 import { broadcastAppEvent } from '@/lib/app-events'
+import { postMediaUrl } from '@/lib/media-url'
+import {
+  DEFAULT_POST_STYLE,
+  POST_BACKGROUNDS,
+  POST_FONTS,
+  POST_TEXT_COLORS,
+  isDefaultPostStyle,
+  normalizePostStyle,
+  postStylePresentation,
+  sanitizePostStyle,
+  type PostStyle,
+} from '@/lib/community-style'
 
 // ─────────── types ───────────
 
@@ -62,7 +74,21 @@ export type VerseMeta = {
   translation?: string
 }
 
-type FeedData = { posts: FeedPost[]; maxHoursUser: number | null; maxUploadMb: number | null; maxActiveUploads: number | null; embedsEnabled: boolean; superAdminEmail: string; admin: boolean; superAdmin?: boolean; viewerSignedIn?: boolean }
+type FeedLimits = { maxPostHours: number; maxUploadMb: number; maxActiveUploadsPerUser: number }
+type FeedData = {
+  posts: FeedPost[]
+  maxHoursUser: number | null
+  maxUploadMb: number | null
+  maxActiveUploads: number | null
+  activeUploads?: number
+  canPinPermanent?: boolean
+  memberLimits?: FeedLimits
+  embedsEnabled: boolean
+  superAdminEmail: string
+  admin: boolean
+  superAdmin?: boolean
+  viewerSignedIn?: boolean
+}
 type LeaderRow = { rank: number; id: string; name: string; role: string; xp: number; streak: number; ayatCovered: number; stablePassages: number }
 type CommentRow = { id: string; body: string; kind: 'comment' | 'correction'; createdAt: string; author: string; authorRole: string; authorIsSuperAdmin?: boolean; authorTeacherStatus?: string; authorMemberTier?: string; authorId: string; mine: boolean }
 type CommentsData = { comments: CommentRow[]; canComment: boolean; allowFeedback: string; viewerSignedIn?: boolean }
@@ -126,6 +152,13 @@ function fmtSize(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
 
+function fmtDurationHours(h: number): string {
+  if (!Number.isFinite(h)) return '—'
+  if (h >= 8760 && h % 8760 === 0) return `${h / 8760}y`
+  if (h >= 48 && h % 24 === 0) return `${h / 24}d`
+  return `${h}h`
+}
+
 /** re-render ticker so countdowns stay honest */
 function useTick(ms = 30000): number {
   const [tick, setTick] = useState(0)
@@ -149,9 +182,37 @@ export default function Community() {
   const { user } = useSession()
   const { navigate } = useRouter()
   const [tab, setTab] = useState<'feed' | 'leaders'>('feed')
+  const [filter, setFilter] = useState<'all' | 'recitations' | 'reflections' | 'milestones'>('all')
   const feed = useApiData<FeedData>(user ? '/community/posts' : null)
   const leaders = useApiData<{ board: LeaderRow[] }>(user && tab === 'leaders' ? '/community/leaderboard' : null)
   const tick = useTick()
+  // Member limits come straight from Control Center; the super admin also
+  // receives explicit extra privileges (longer time, permanent pin, more slots).
+  const limits = {
+    maxHours: feed.data?.maxHoursUser ?? 72,
+    maxUploadMb: feed.data?.maxUploadMb ?? 15,
+    maxActiveUploads: feed.data?.maxActiveUploads ?? 1,
+    activeUploads: feed.data?.activeUploads ?? 0,
+    canPinPermanent: !!feed.data?.canPinPermanent,
+    isSuper: !!feed.data?.superAdmin,
+    memberLimits: feed.data?.memberLimits ?? {
+      maxPostHours: feed.data?.maxHoursUser ?? 72,
+      maxUploadMb: feed.data?.maxUploadMb ?? 15,
+      maxActiveUploadsPerUser: feed.data?.maxActiveUploads ?? 1,
+    },
+  }
+  const allPosts = useMemo(() => feed.data?.posts ?? [], [feed.data?.posts])
+  const recitationPosts = useMemo(
+    () => allPosts.filter((p) => p.kind === 'recitation' || p.media?.kind === 'audio' || p.media?.kind === 'video' || !!p.embed),
+    [allPosts],
+  )
+  const reflectionPosts = useMemo(() => allPosts.filter((p) => p.kind === 'post'), [allPosts])
+  const filteredPosts = useMemo(() => {
+    if (filter === 'all') return allPosts
+    if (filter === 'recitations') return recitationPosts
+    if (filter === 'reflections') return reflectionPosts
+    return allPosts.filter((p) => p.kind === 'milestone' || p.kind === 'intro')
+  }, [allPosts, filter, recitationPosts, reflectionPosts])
 
   if (!user) {
     return (
@@ -171,17 +232,47 @@ export default function Community() {
 
   return (
     <div className="p-4 sm:p-6 max-w-3xl mx-auto pb-32 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Community</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">As-salamu alaykum — share recitations, receive gentle correction.</p>
+      <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 p-5 sm:p-6 text-white shadow-sm">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full bg-amber-300/20 blur-2xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-teal-300/20 blur-2xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-4 top-1 select-none font-scheherazade text-7xl leading-none text-white/10">سلام</div>
+        <div className="relative flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[10px] font-medium uppercase tracking-[0.22em] text-emerald-100/80">Qareen Community</div>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">Community</h1>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-emerald-50/85">
+              As-salamu alaykum{user.name ? `, ${String(user.name).split(' ')[0]}` : ''} — share recitations, reflect together and receive gentle correction.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => feed.refetch()}
+              disabled={feed.loading}
+              className="rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur transition-colors hover:bg-white/20 disabled:opacity-60"
+              aria-label="Refresh community feed"
+            >
+              ↻ Refresh
+            </button>
+            <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1.5 text-[10px] text-emerald-50">
+              {user.role === 'ADMIN' ? 'Admin view' : 'Member'}
+            </span>
+          </div>
         </div>
-        <Badge variant="outline" className="text-[10px]">Free · {user.role === 'ADMIN' ? 'admin view' : 'member'}</Badge>
+        <div className="relative mt-4 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="rounded-full border border-white/15 bg-black/15 px-2.5 py-1 backdrop-blur-sm">✨ {allPosts.length} post{allPosts.length === 1 ? '' : 's'}</span>
+          <span className="rounded-full border border-white/15 bg-black/15 px-2.5 py-1 backdrop-blur-sm">🎙 {recitationPosts.length} recitation{recitationPosts.length === 1 ? '' : 's'}</span>
+          <span className="rounded-full border border-white/15 bg-black/15 px-2.5 py-1 backdrop-blur-sm">📝 {reflectionPosts.length} reflection{reflectionPosts.length === 1 ? '' : 's'}</span>
+          {limits.isSuper && (
+            <span className="rounded-full border border-amber-200/50 bg-amber-300/20 px-2.5 py-1 text-amber-50">👑 Super admin privileges active</span>
+          )}
+        </div>
       </div>
 
       <AdabCard
-        maxHours={feed.data?.maxHoursUser ?? 72}
-        unlimited={feed.data?.maxHoursUser === null}
+        maxHours={limits.maxHours}
+        memberMaxHours={limits.memberLimits.maxPostHours}
+        isSuper={limits.isSuper}
         contactEmail={feed.data?.superAdminEmail ?? 'admin@skoolar.org'}
       />
 
@@ -206,11 +297,14 @@ export default function Community() {
           <Composer
             onPosted={() => feed.refetch()}
             admin={user.role === 'ADMIN' || !!user.isSuperAdmin}
-            superAdmin={!!user.isSuperAdmin}
             myRole={user.role}
-            maxHours={feed.data?.maxHoursUser ?? (feed.data?.superAdmin ? 876000 : 72)}
-            maxUploadMb={feed.data?.maxUploadMb ?? (feed.data?.superAdmin ? 102400 : 15)}
-            maxActiveUploads={feed.data?.maxActiveUploads ?? (feed.data?.superAdmin ? 999999 : 1)}
+            maxHours={limits.maxHours}
+            maxUploadMb={limits.maxUploadMb}
+            maxActiveUploads={limits.maxActiveUploads}
+            activeUploads={limits.activeUploads}
+            canPinPermanent={limits.canPinPermanent}
+            isSuperAdmin={limits.isSuper}
+            memberLimits={limits.memberLimits}
             embedsEnabled={feed.data?.embedsEnabled ?? true}
             contactEmail={feed.data?.superAdminEmail ?? 'admin@skoolar.org'}
           />
@@ -220,10 +314,33 @@ export default function Community() {
             <div className="text-sm text-destructive">{feed.error}</div>
           ) : (
             <div className="space-y-3">
-              {feed.data?.posts.length === 0 && (
+              {allPosts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter community posts">
+                  {([
+                    ['all', 'All', allPosts.length],
+                    ['recitations', 'Recitations', recitationPosts.length],
+                    ['reflections', 'Reflections', reflectionPosts.length],
+                    ['milestones', 'Milestones', allPosts.filter((p) => p.kind === 'milestone' || p.kind === 'intro').length],
+                  ] as const).map(([key, label, count]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFilter(key)}
+                      aria-pressed={filter === key}
+                      className={`rounded-full px-3 py-1 text-[11px] border transition-colors ${filter === key ? 'bg-primary text-primary-foreground border-primary font-medium' : 'text-muted-foreground hover:bg-muted/60'}`}
+                    >
+                      {label} <span className="opacity-70">{count}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {allPosts.length === 0 && (
                 <EmptyState title="A quiet space, for now" hint="Be the first to share a recitation, a gentle reflection or a milestone." />
               )}
-              {feed.data?.posts.map((p, i) => (
+              {allPosts.length > 0 && filteredPosts.length === 0 && (
+                <EmptyState title={`No ${filter} yet`} hint="Try another filter or share the first one below." />
+              )}
+              {filteredPosts.map((p, i) => (
                 <div key={p.id} className="space-y-3">
                   <PostCard post={p} tick={tick} admin={feed.data?.admin ?? false} myRole={user.role} onChange={() => feed.refetch()} />
                   {i > 0 && (i + 1) % 6 === 0 && <SponsoredCard placement="FEED" />}
@@ -244,7 +361,7 @@ export default function Community() {
 
 // ─────────── adab & admin contact ───────────
 
-function AdabCard({ maxHours, contactEmail, unlimited }: { maxHours: number; contactEmail: string; unlimited?: boolean }) {
+function AdabCard({ maxHours, memberMaxHours, isSuper, contactEmail }: { maxHours: number; memberMaxHours: number; isSuper?: boolean; contactEmail: string }) {
   const [open, setOpen] = useState(false)
   return (
     <Card className="rounded-2xl border-gold/30">
@@ -261,11 +378,11 @@ function AdabCard({ maxHours, contactEmail, unlimited }: { maxHours: number; con
             <li>Protect privacy: phone numbers, emails, and links other than public video URLs are rejected automatically — never share others&apos; information.</li>
             <li>When correcting a recitation, be brief, kind, and encouraging — a private message is often more respectful than a public one.</li>
             <li>For video recitations, please observe modesty in dress and framing; audio-only is the safest choice in mixed company. The admin may remove what is inappropriate.</li>
-            <li>{unlimited ? 'As super admin, you can set any duration from this portal (platform limits may still apply).' : <>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you. Need longer? Contact the admin.</>}</li>
+            <li>{isSuper ? <>As super admin, you can post updates for up to 100 years, pin posts permanently and use extra upload slots. Members follow the limits you set in Control Center — currently {memberMaxHours} hours per post.</> : <>Every update deletes itself after {maxHours} hours at most — nothing lingers behind you. Need longer? Contact the admin.</>}</li>
           </ul>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">
-          {unlimited ? 'Super admin controls are available in Control Center.' : <>Need an update to last longer than {maxHours} hours? Contact the admin on WhatsApp{' '}
+          {isSuper ? <>Member limits are managed in Control Center — currently {memberMaxHours} hours. Your super-admin posts have additional time, pinning and upload privileges.</> : <>Need an update to last longer than {maxHours} hours? Contact the admin on WhatsApp{' '}
           <a className="text-primary underline underline-offset-2" href={adminWhatsAppUrl('a longer-lasting community update')} target="_blank" rel="noreferrer">
             {ADMIN_PHONE_DISPLAY}
           </a>.</>}
@@ -293,25 +410,57 @@ function pickRecorderMime(kind: 'audio' | 'video'): string | undefined {
   return undefined
 }
 
-function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, maxActiveUploads, embedsEnabled, contactEmail }: {
+function Composer({ onPosted, admin, myRole, maxHours, maxUploadMb, maxActiveUploads, activeUploads, canPinPermanent, isSuperAdmin, memberLimits, embedsEnabled, contactEmail }: {
   onPosted: () => void
   admin: boolean
-  superAdmin: boolean
   myRole: string
   maxHours: number
   maxUploadMb: number
   maxActiveUploads: number
+  activeUploads: number
+  canPinPermanent: boolean
+  isSuperAdmin: boolean
+  memberLimits: FeedLimits
   embedsEnabled: boolean
   contactEmail: string
 }) {
   const [body, setBody] = useState('')
   const [kind, setKind] = useState('post')
-  const [durationHours, setDurationHours] = useState('24')
+  const [durationHours, setDurationHours] = useState(() => String(Math.min(24, maxHours)))
+  const [pinPermanent, setPinPermanent] = useState(false)
+  const [styleOpen, setStyleOpen] = useState(false)
+  const [style, setStyle] = useState<PostStyle>({ ...DEFAULT_POST_STYLE })
   const [embedUrl, setEmbedUrl] = useState('')
   const [allowFeedback, setAllowFeedback] = useState<'members' | 'teachers' | 'off'>('members')
   const [busy, setBusy] = useState(false)
   const max = admin && kind === 'announcement' ? 1000 : 500
   const remaining = max - body.length
+  const isAnnouncement = admin && kind === 'announcement'
+  const pinPermanentActive = canPinPermanent && pinPermanent
+  const isPermanent = isAnnouncement || pinPermanentActive
+  const slotsLeft = Math.max(0, maxActiveUploads - activeUploads)
+  const uploadAllowed = isAnnouncement || slotsLeft > 0
+  const durationPresets = useMemo(() => {
+    const base = maxHours > 72 ? [24, 48, 72, 168, 720, 8760, maxHours] : [24, 48, 72, maxHours]
+    return Array.from(new Set(base.filter((h) => h >= 1 && h <= maxHours))).sort((a, b) => a - b)
+  }, [maxHours])
+  const stylePreview = postStylePresentation(style)
+  const hasCustomStyle = !isDefaultPostStyle(style)
+  const styleSummary = [
+    stylePreview.background.key !== 'none' ? stylePreview.background.label : null,
+    stylePreview.textColor.key !== 'auto' ? stylePreview.textColor.label : null,
+    stylePreview.font.key !== 'sans' ? stylePreview.font.label : null,
+    style.align === 'center' ? 'Centered' : null,
+  ].filter(Boolean).join(' · ')
+  function resetStyle() {
+    setStyle({ ...DEFAULT_POST_STYLE })
+  }
+  useEffect(() => {
+    setDurationHours((cur) => {
+      const n = Math.round(Number(cur) || Math.min(24, maxHours))
+      return String(Math.max(1, Math.min(maxHours, n)))
+    })
+  }, [maxHours])
 
   // verse attached from the Reader ("share to the community with my words")
   const [verse, setVerse] = useState<PendingVerse | null>(null)
@@ -374,9 +523,9 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
   }, [recording])
 
   const hours = useMemo(() => {
-    if (admin && kind === 'announcement') return undefined // pinned & permanent
-    return Math.max(1, Math.min(maxHours, Math.round(Number(durationHours) || 24)))
-  }, [admin, kind, durationHours, maxHours])
+    if (isPermanent) return undefined // pinned & permanent
+    return Math.max(1, Math.min(maxHours, Math.round(Number(durationHours) || Math.min(24, maxHours))))
+  }, [isPermanent, durationHours, maxHours])
 
   function pickMimeType(kind: 'audio' | 'video') {
     return pickRecorderMime(kind)
@@ -399,6 +548,10 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
   }, [])
 
   async function startRecording(m: 'audio' | 'video', chosenFacing: 'user' | 'environment' = facing) {
+    if (!uploadAllowed) {
+      toast.error(`You've used all ${maxActiveUploads} active upload slot${maxActiveUploads === 1 ? '' : 's'}. Delete an upload or wait for it to expire.`)
+      return
+    }
     setMode(m)
     try {
       const stream = await navigator.mediaDevices.getUserMedia(
@@ -501,7 +654,11 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
       toast.error('Please choose an audio, video, or image file')
       return
     }
-    if (!superAdmin && f.size > maxUploadMb * 1024 * 1024) {
+    if (!uploadAllowed) {
+      toast.error(`You've used all ${maxActiveUploads} active upload slot${maxActiveUploads === 1 ? '' : 's'}. Delete an upload or wait for it to expire.`)
+      return
+    }
+    if (f.size > maxUploadMb * 1024 * 1024) {
       toast.error(`Attachments are limited to ${maxUploadMb} MB — contact ${contactEmail} for a larger allowance`)
       return
     }
@@ -511,6 +668,10 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
 
   async function post() {
     if (!body.trim() && !embedUrl.trim() && !media) return
+    if (media && !uploadAllowed) {
+      toast.error(`You've used all ${maxActiveUploads} active upload slot${maxActiveUploads === 1 ? '' : 's'}. Delete an upload or wait for it to expire.`)
+      return
+    }
     setBusy(true)
     try {
       const fd = new FormData()
@@ -518,7 +679,12 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
       fd.append('kind', kind)
       fd.append('allowFeedback', allowFeedback)
       if (hours !== undefined && Number.isFinite(hours)) fd.append('hours', String(hours))
-      if (verse) fd.append('meta', JSON.stringify({ verse })); else fd.append('meta', JSON.stringify({}))
+      if (!isAnnouncement && pinPermanentActive) fd.append('permanent', '1')
+      const cleanStyle = sanitizePostStyle(style)
+      const postMeta: Record<string, unknown> = {}
+      if (verse) postMeta.verse = verse
+      if (cleanStyle) postMeta.style = cleanStyle
+      fd.append('meta', JSON.stringify(postMeta))
       if (media) {
         const ext = (media.mimeType.split('/')[1] || (media.kind === 'video' ? 'webm' : media.kind === 'image' ? 'jpg' : 'webm')).replace(/[^a-z0-9]/gi, '').slice(0, 10) || 'bin'
         const name = media.source === 'upload' && (media.blob as File).name ? (media.blob as File).name : `recitation.${ext}`
@@ -528,11 +694,21 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
       const res = await fetch('/api/community/posts', { method: 'POST', body: fd, credentials: 'same-origin' })
       const out = await res.json().catch(() => ({}) as { ok?: boolean; error?: string })
       if (!res.ok || out.ok === false) throw new ApiError(out.error || 'Could not share right now', res.status)
-      toast.success(kind === 'announcement' ? 'Announcement pinned for the community' : 'Shared — it will delete itself when the time ends')
+      toast.success(
+        kind === 'announcement'
+          ? 'Announcement pinned for the community'
+          : pinPermanentActive
+            ? 'Shared — pinned permanently until you remove it'
+            : 'Shared — it will delete itself when the time ends',
+      )
       setBody('')
       setMedia(null)
       setVerse(null)
       setEmbedUrl('')
+      setPinPermanent(false)
+      setStyle({ ...DEFAULT_POST_STYLE })
+      setStyleOpen(false)
+      setDurationHours(String(Math.min(24, maxHours)))
       onPosted()
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not share right now')
@@ -546,6 +722,27 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
   return (
     <Card className="rounded-2xl">
       <CardContent className="p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-sm font-semibold">Share with the community</div>
+            <div className="text-[11px] text-muted-foreground">Encouragement, recitations, reflections or milestones — temporary by design.</div>
+          </div>
+          <Badge variant="outline" className="text-[10px] shrink-0">✨ New post</Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-muted/25 px-3 py-2 text-[11px] text-muted-foreground">
+          <span className="font-medium text-foreground">{isSuperAdmin ? 'Your super-admin privileges' : 'Admin limits'}</span>
+          <Badge variant="outline" className="text-[10px]">
+            ⏱ up to {fmtDurationHours(maxHours)}{isSuperAdmin ? ` · members ${memberLimits.maxPostHours}h` : ''}
+          </Badge>
+          <Badge variant="outline" className="text-[10px]">📎 {maxUploadMb} MB max</Badge>
+          <Badge variant="outline" className={`text-[10px] ${!isAnnouncement && slotsLeft === 0 ? 'border-destructive/50 text-destructive' : ''}`}>
+            {isAnnouncement
+              ? '🖼 announcement art allowed'
+              : `⬆ ${slotsLeft} of ${maxActiveUploads} upload slot${maxActiveUploads === 1 ? '' : 's'} left${isSuperAdmin ? ` · members ${memberLimits.maxActiveUploadsPerUser}` : ''}`}
+          </Badge>
+          {canPinPermanent && <Badge variant="outline" className="text-[10px] border-amber-500/50 text-amber-700 dark:text-amber-300">📌 permanent pin available</Badge>}
+          <span className="ml-auto text-[10px]">Video links are unlimited</span>
+        </div>
         {verse && (
           <div className="rounded-xl border border-gold/40 bg-gold/[0.05] p-3 relative">
             <button
@@ -574,6 +771,139 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
           aria-label="Community post"
         />
 
+        {/* WhatsApp-status-inspired text styling: colours, backgrounds, fonts */}
+        <div className="rounded-2xl border bg-muted/15 p-2.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setStyleOpen((o) => !o)}
+              aria-expanded={styleOpen}
+              className="flex min-w-0 flex-wrap items-center gap-1.5 text-left text-xs font-medium"
+            >
+              <span>🎨 Colors, backgrounds &amp; fonts</span>
+              <span className="truncate text-[10px] font-normal text-muted-foreground">
+                {hasCustomStyle ? styleSummary : 'Make your words stand out'}
+              </span>
+            </button>
+            <div className="flex items-center gap-1.5">
+              {hasCustomStyle && (
+                <button type="button" onClick={resetStyle} className="text-[10px] text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setStyleOpen((o) => !o)}
+                aria-label={styleOpen ? 'Hide style options' : 'Show style options'}
+                className="rounded-full border px-2.5 py-1 text-[10px] text-muted-foreground hover:bg-muted/60"
+              >
+                {styleOpen ? 'Hide' : 'Customize'}
+              </button>
+            </div>
+          </div>
+          {styleOpen && (
+            <div className="space-y-3">
+              <div
+                className={`rounded-2xl border px-4 py-3.5 ${stylePreview.background.key === 'none' ? 'bg-muted/30' : 'border-white/10 shadow-sm'}`}
+                style={{
+                  background: stylePreview.background.css || undefined,
+                  color: stylePreview.color,
+                  fontFamily: stylePreview.font.family,
+                  textAlign: style.align,
+                }}
+              >
+                <div
+                  className="mb-1 text-[9px] font-semibold uppercase tracking-[0.18em] opacity-60"
+                  style={{ fontFamily: 'var(--font-geist-sans), ui-sans-serif, sans-serif' }}
+                >
+                  Live preview
+                </div>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                  {body.trim() || 'Your words will appear in this colour, background and font…'}
+                </p>
+              </div>
+
+              <div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Background</div>
+                <div className="flex flex-wrap gap-2">
+                  {POST_BACKGROUNDS.map((bg) => (
+                    <button
+                      key={bg.key}
+                      type="button"
+                      onClick={() => setStyle((prev) => ({ ...prev, background: bg.key }))}
+                      aria-label={`Background: ${bg.label}`}
+                      aria-pressed={style.background === bg.key}
+                      title={bg.label}
+                      className={`relative h-8 w-8 rounded-full border-2 transition-transform hover:scale-105 ${style.background === bg.key ? 'scale-105 border-primary ring-2 ring-primary/30' : 'border-border'}`}
+                      style={{
+                        background: bg.css || undefined,
+                        backgroundColor: bg.key === 'none' ? 'var(--muted)' : undefined,
+                      }}
+                    >
+                      {style.background === bg.key && (
+                        <span className={`absolute inset-0 flex items-center justify-center text-[11px] font-bold ${bg.dark ? 'text-white drop-shadow' : 'text-foreground'}`}>✓</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Text color</div>
+                <div className="flex flex-wrap gap-2">
+                  {POST_TEXT_COLORS.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setStyle((prev) => ({ ...prev, textColor: c.key }))}
+                      aria-label={`Text color: ${c.label}`}
+                      aria-pressed={style.textColor === c.key}
+                      title={c.label}
+                      className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-105 ${style.textColor === c.key ? 'scale-105 border-primary ring-2 ring-primary/30' : 'border-border'}`}
+                      style={{
+                        background: c.hex ?? 'linear-gradient(135deg, #0f172a 0 50%, #f8fafc 50% 100%)',
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Font</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {POST_FONTS.map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setStyle((prev) => ({ ...prev, font: f.key }))}
+                      aria-pressed={style.font === f.key}
+                      style={{ fontFamily: f.family }}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${style.font === f.key ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-muted/60'}`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Align</span>
+                {(['left', 'center'] as const).map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => setStyle((prev) => ({ ...prev, align: a }))}
+                    aria-pressed={style.align === a}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] capitalize ${style.align === a ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-muted/60'}`}
+                  >
+                    {a === 'left' ? '⬅ Left' : '↔ Center'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
         {embedsEnabled && (
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="community-embed">Attach a video (YouTube, TikTok, Facebook, Instagram, X)</Label>
@@ -584,7 +914,7 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
               placeholder="https://youtube.com/watch?v=…  — pasted as a video, not a plain link"
               className="h-9 text-xs"
             />
-            <p className="text-[10px] text-muted-foreground">Video links may be shared many times; uploaded files are limited to {maxActiveUploads} active at once. Links inside your written reflection stay ordinary text.</p>
+            <p className="text-[10px] text-muted-foreground">Video links may be shared unlimited times. Only uploaded files count toward your {maxActiveUploads} active upload slot{maxActiveUploads === 1 ? '' : 's'}. Links inside your written reflection stay ordinary text.</p>
           </div>
         )}
 
@@ -602,12 +932,12 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
               </>
             ) : (
               <>
-                <Button size="sm" variant="outline" onClick={() => startRecording('audio')}>🎙 Record audio</Button>
-                <Button size="sm" variant="outline" onClick={() => startRecording('video', facing)}>🎥 Record video</Button>
+                <Button size="sm" variant="outline" disabled={!uploadAllowed} onClick={() => startRecording('audio')}>🎙 Record audio</Button>
+                <Button size="sm" variant="outline" disabled={!uploadAllowed} onClick={() => startRecording('video', facing)}>🎥 Record video</Button>
                 <Button size="sm" variant="ghost" onClick={() => setFacing((f) => f === 'user' ? 'environment' : 'user')} aria-label="Switch camera">
                   {facing === 'user' ? 'Front camera' : 'Rear camera'}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}>📎 Upload file</Button>
+                <Button size="sm" variant="ghost" disabled={!uploadAllowed} onClick={() => fileRef.current?.click()}>📎 Upload file</Button>
               </>
             )}
             <input ref={fileRef} type="file" accept="audio/*,video/*,image/*" className="hidden" onChange={onFileChosen} aria-label="Upload a media file" />
@@ -615,6 +945,11 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setMedia(null)}>Remove</Button>
             )}
           </div>
+          {!isAnnouncement && slotsLeft === 0 && (
+            <p className="text-[11px] rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-amber-700 dark:text-amber-400">
+              You&apos;ve used your {maxActiveUploads} active upload slot{maxActiveUploads === 1 ? '' : 's'}. Delete an upload or wait for it to expire — you can still post text and unlimited video links.
+            </p>
+          )}
           {recording && (
             <div className="space-y-2">
               {mode === 'video' ? (
@@ -658,20 +993,48 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
             </SelectContent>
           </Select>
 
-          {admin && kind === 'announcement' ? (
+          {isAnnouncement ? (
             <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">pinned · stays until removed</Badge>
           ) : (
-            <div className="flex items-center gap-1.5" title={`Custom duration, maximum ${maxHours} hours`}>
+            <div className="flex flex-wrap items-center gap-1.5" title={`Custom duration, maximum ${maxHours} hours${canPinPermanent ? ' (or pin permanently)' : ''}`}>
               <span className="text-muted-foreground">Stays for</span>
-              <Input
-                inputMode="numeric"
-                value={durationHours}
-                onChange={(e) => setDurationHours(e.target.value.replace(/\D/g, '').slice(0, 3))}
-                onBlur={() => setDurationHours(String(hours ?? 24))}
-                className="w-16 h-8 text-xs"
-                aria-label="Custom duration in hours"
-              />
-              <span className="text-muted-foreground">hours · max {maxHours}</span>
+              {canPinPermanent && (
+                <button
+                  type="button"
+                  onClick={() => setPinPermanent((v) => !v)}
+                  aria-pressed={pinPermanent}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] ${pinPermanent ? 'border-amber-500 bg-amber-500/15 font-medium text-amber-700 dark:text-amber-300' : 'text-muted-foreground hover:bg-muted/60'}`}
+                >
+                  📌 Pin permanently
+                </button>
+              )}
+              {pinPermanentActive ? (
+                <Badge variant="outline" className="border-amber-500/50 text-[10px] text-amber-700 dark:text-amber-300">pinned until you remove it</Badge>
+              ) : (
+                <>
+                  {durationPresets.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => setDurationHours(String(h))}
+                      aria-pressed={hours === h}
+                      title={`${h} hour${h === 1 ? '' : 's'}`}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] ${hours === h ? 'bg-primary text-primary-foreground border-primary font-medium' : 'text-muted-foreground hover:bg-muted/60'}`}
+                    >
+                      {h === maxHours ? `${fmtDurationHours(h)} max` : fmtDurationHours(h)}
+                    </button>
+                  ))}
+                  <Input
+                    inputMode="numeric"
+                    value={durationHours}
+                    onChange={(e) => setDurationHours(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onBlur={() => setDurationHours(String(hours ?? Math.min(24, maxHours)))}
+                    className="w-16 h-8 text-xs"
+                    aria-label="Custom duration in hours"
+                  />
+                  <span className="text-muted-foreground">h · max {fmtDurationHours(maxHours)}</span>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -688,22 +1051,34 @@ function Composer({ onPosted, admin, superAdmin, myRole, maxHours, maxUploadMb, 
           </Select>
         </div>
 
-        <div className="flex items-center justify-between">
-          <span className={`text-[11px] ${remaining < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-            {remaining < 0 ? `${-remaining} over the limit` : `${remaining} characters left`}
-          </span>
-          <div className="flex items-center gap-2">
-            {busy && media && <span className="text-[10px] text-muted-foreground animate-pulse">Uploading {media.kind}…</span>}
-            <Button size="sm" disabled={busy || (!body.trim() && !embedUrl.trim() && !media) || remaining < 0} onClick={post}>
-              {busy ? (media ? 'Uploading & sharing…' : 'Sharing…') : 'Share'}
-            </Button>
+        <div className="space-y-1.5">
+          <div className="h-1.5 rounded-full bg-muted overflow-hidden" aria-hidden="true">
+            <div
+              className={`h-full transition-all ${remaining < 0 ? 'bg-destructive' : 'bg-primary'}`}
+              style={{ width: `${Math.min(100, Math.max(0, (body.length / max) * 100))}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-[11px] ${remaining < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+              {remaining < 0 ? `${-remaining} over the limit` : `${body.length}/${max} characters`}
+            </span>
+            <div className="flex items-center gap-2">
+              {busy && media && <span className="text-[10px] text-muted-foreground animate-pulse">Uploading {media.kind}…</span>}
+              <Button size="sm" disabled={busy || (!body.trim() && !embedUrl.trim() && !media) || remaining < 0 || (!!media && !uploadAllowed)} onClick={post}>
+                {busy ? (media ? 'Uploading & sharing…' : 'Sharing…') : 'Share'}
+              </Button>
+            </div>
           </div>
         </div>
         <p className="text-[10px] text-muted-foreground">
           {myRole === 'TEACHER' || myRole === 'ADMIN'
             ? 'As a teacher, your corrections carry a badge — keep them brief and kind.'
             : 'Members and teachers who view your recitation can comment or correct — exactly as you allow above.'}
-          {!admin && <span className="block">Need more than {maxHours} hours or extra uploads? Contact {contactEmail}.</span>}
+          <span className="block">
+            {isSuperAdmin
+              ? `Super-admin limits: up to ${fmtDurationHours(maxHours)} (or permanent pin), ${maxActiveUploads} active upload slots and ${maxUploadMb} MB per file. Member limits from Control Center: ${memberLimits.maxPostHours}h, ${memberLimits.maxActiveUploadsPerUser} upload${memberLimits.maxActiveUploadsPerUser === 1 ? '' : 's'}, ${memberLimits.maxUploadMb} MB.`
+              : `Admin-set limits: up to ${maxHours} hours, ${maxActiveUploads} active upload${maxActiveUploads === 1 ? '' : 's'} and ${maxUploadMb} MB per file. Need more? Contact ${contactEmail}.`}
+          </span>
         </p>
       </CardContent>
     </Card>
@@ -764,7 +1139,19 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
   const isTeacher = ['TEACHER', 'ADMIN'].includes(myRole)
 
   return (
-    <Card className={`rounded-2xl ${isAnnouncement || post.pinned ? 'border-gold/50 bg-gold/[0.04]' : ''}`}>
+    <Card
+      className={`rounded-2xl transition-shadow hover:shadow-md ${
+        isAnnouncement || post.pinned
+          ? 'border-gold/50 bg-gold/[0.04]'
+          : post.kind === 'recitation' || post.media
+            ? 'border-emerald-500/25'
+            : post.kind === 'milestone'
+              ? 'border-amber-500/25'
+              : post.kind === 'intro'
+                ? 'border-sky-500/25'
+                : ''
+      }`}
+    >
       <CardContent className="p-4 space-y-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <span className="font-medium inline-flex items-center">{post.author}<RoleBadges role={post.authorRole} isSuperAdmin={post.authorIsSuperAdmin} teacherStatus={post.authorTeacherStatus} memberTier={post.authorMemberTier} /></span>
@@ -775,14 +1162,33 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
           {post.pinned && post.kind !== 'announcement' && <Badge variant="outline" className="border-gold/50 text-gold text-[10px]">📌 pinned</Badge>}
           {post.status === 'HIDDEN' && <Badge variant="outline" className="text-[10px]">hidden</Badge>}
           <span className="text-[11px] text-muted-foreground">· {timeAgo(post.createdAt)}</span>
-          <span className={`text-[11px] ml-auto ${post.expiresAt ? 'text-muted-foreground' : 'text-gold'}`} title={post.expiresAt ? 'Deletes itself automatically' : 'Stays until the admin removes it'}>
-            {post.expiresAt ? `⏳ ${timeLeft(post.expiresAt, tick)}` : '📌 stays until admin removes'}
+          <span className={`text-[11px] ml-auto ${post.expiresAt ? 'text-muted-foreground' : 'text-gold'}`} title={post.expiresAt ? 'Deletes itself automatically' : post.mine ? 'Pinned permanently until you remove it' : 'Stays until the admin removes it'}>
+            {post.expiresAt ? `⏳ ${timeLeft(post.expiresAt, tick)}` : post.mine && post.pinned ? '📌 pinned permanently' : '📌 stays until admin removes'}
           </span>
         </div>
         {isAnnouncement && typeof post.meta.title === 'string' && post.meta.title && (
           <h3 className="text-base font-semibold leading-snug">{post.meta.title}</h3>
         )}
-        <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.body}</p>
+        {(() => {
+          const pstyle = normalizePostStyle(post.meta.style)
+          const presentation = postStylePresentation(pstyle)
+          const styled = !isDefaultPostStyle(pstyle)
+          if (!styled) return <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.body}</p>
+          const hasBackground = presentation.background.key !== 'none'
+          return (
+            <div
+              className={`text-sm leading-relaxed whitespace-pre-wrap break-words ${hasBackground ? 'rounded-2xl border border-white/10 px-4 py-3.5 shadow-sm' : 'px-0.5'}`}
+              style={{
+                background: presentation.background.css || undefined,
+                color: presentation.color,
+                fontFamily: presentation.font.family,
+                textAlign: pstyle.align,
+              }}
+            >
+              {post.body}
+            </div>
+          )
+        })()}
 
         {typeof post.meta.verse === 'object' && post.meta.verse !== null && (
           <VerseCard verse={post.meta.verse as unknown as VerseMeta} />
@@ -816,12 +1222,12 @@ function PostCard({ post, tick, admin, myRole, onChange }: { post: FeedPost; tic
         )}
 
         {post.media && (() => {
-          const mediaUrl = `/api/community/posts/${post.id}/media?v=${encodeURIComponent(post.media.id)}`
+          const mediaUrl = postMediaUrl(post.id, post.media.id)
           return post.media.kind === 'video' ? (
             <video controls preload="metadata" src={mediaUrl} className="w-full max-h-72 rounded-xl bg-black/10" />
           ) : post.media.kind === 'image' ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={mediaUrl} alt="Announcement art" className="w-full max-h-72 rounded-xl object-cover" />
+            <img src={mediaUrl} alt={`${post.media.kind === 'image' ? 'Shared image' : 'Shared media'} by ${post.author}`} className="w-full max-h-72 rounded-xl object-cover" />
           ) : (
             <audio controls preload="metadata" src={mediaUrl} className="w-full h-10" />
           )

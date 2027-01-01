@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { apiDelete, useApiData, ApiError } from './api'
 import { broadcastAppEvent } from '@/lib/app-events'
+import { postMediaUrl } from '@/lib/media-url'
 import type { FeedPost } from './views/Community'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -38,7 +39,7 @@ export function announcementTheme(meta: Record<string, unknown> | undefined): An
 }
 
 function mediaPreviewUrl(post: FeedPost): string {
-  return `/api/community/posts/${post.id}/media${post.media?.id ? `?v=${encodeURIComponent(post.media.id)}` : ''}`
+  return postMediaUrl(post.id, post.media?.id)
 }
 
 type EditorProps = {

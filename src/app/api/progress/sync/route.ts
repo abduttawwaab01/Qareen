@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
         ayahRead: readVal ?? existing?.ayahRead ?? 0,
         ayahMemorized: mem ?? existing?.ayahMemorized ?? 0,
         minutesRead: minutesVal ?? existing?.minutesRead ?? 0,
+        secondsRead: minutesVal !== undefined ? minutesVal * 60 : existing?.secondsRead ?? 0,
       }
       await db.dailyActivity.upsert({
         where: { userId_date: { userId: me.id, date: day } },

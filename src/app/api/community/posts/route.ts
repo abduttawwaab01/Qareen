@@ -3,17 +3,19 @@ import { db } from "@/lib/db"
 import { requireUser, getSessionUser } from "@/lib/auth"
 import { fail, handleError, ok, rateLimit, clientIp } from "@/lib/server-utils"
 import { checkAdab } from "@/lib/adab"
-import { mediaKindFor, saveMediaFile, removeMediaFile, MAX_MEDIA_BYTES, MAX_IMAGE_BYTES } from "@/lib/media"
+import { mediaKindFor, saveMediaFile, removeMediaFile } from "@/lib/media"
 import { getSettings } from "@/lib/settings"
 import { normalizeEmbed } from "@/lib/embeds"
+import { sanitizePostStyle } from "@/lib/community-style"
 
 /**
  * Community feed — encouragement, milestones, introductions and RECITATIONS
  * between memorizers.
  *
  * Adab & data stewardship:
- *  - Every user post is TEMPORARY by design: 24h, 48h, or a custom duration up
- *    to 72 hours (admin may extend up to a year or pin permanently). Expired
+ *  - Member posts are TEMPORARY by design: 24h, 48h, or a custom duration up
+ *    to the super-admin cap (super admin may post longer or pin permanently;
+ *    admins may extend or pin from moderation). Expired
  *    posts — including their recitation media files — are deleted automatically,
  *    so the platform stays free and light for everyone, anytime.
  *  - Recitations (audio or video) are optional attachments; video carries a
@@ -22,13 +24,27 @@ import { normalizeEmbed } from "@/lib/embeds"
  *    (everyone, teachers only, or nobody) via allowFeedback.
  */
 
-const MAX_HOURS_USER = 72
-const MAX_HOURS_ADMIN = 24 * 365
 const BODY_MAX = 500
 const ANNOUNCEMENT_MAX = 1000
 const USER_KINDS = ["post", "milestone", "intro", "recitation"]
 const ADMIN_KINDS = ["announcement"]
 const FEEDBACK_MODES = ["off", "members", "teachers"]
+/** Super-admin privileges extend beyond the member settings without changing them. */
+const SUPER_ADMIN_MAX_HOURS = 876000 // 100 years — “longer time” + permanent pin
+const SUPER_ADMIN_UPLOAD_BONUS = 9 // extra active upload slots on top of the member limit
+
+/** Member upload slots count only live, non-announcement posts. */
+async function activeUploadCount(userId: string): Promise<number> {
+  return db.postMedia.count({
+    where: {
+      post: {
+        userId,
+        kind: { not: "announcement" },
+        OR: [{ expiresAt: { gt: new Date() } }, { expiresAt: null }],
+      },
+    },
+  })
+}
 
 /** Lazy but reliable sweep: every feed read (and every post creation) removes
  *  everything past its expiry — database rows AND media files on disk. */
@@ -80,7 +96,22 @@ export async function GET(req: NextRequest) {
       },
     })
     const now = Date.now()
-    const settings = await getSettings()
+    const [settings, activeUploads] = await Promise.all([
+      getSettings(),
+      user ? activeUploadCount(user.id) : Promise.resolve(0),
+    ])
+    const memberLimits = {
+      maxPostHours: settings.limits.maxPostHours,
+      maxUploadMb: settings.limits.maxUploadMb,
+      maxActiveUploadsPerUser: settings.limits.maxActiveUploadsPerUser,
+    }
+    // Effective limits for the signed-in viewer: members follow the super
+    // admin's configured settings exactly; the super admin additionally gets
+    // longer durations, permanent pinning and extra upload slots.
+    const effectiveMaxHours = isSuper ? Math.max(memberLimits.maxPostHours, SUPER_ADMIN_MAX_HOURS) : memberLimits.maxPostHours
+    const effectiveMaxUploads = isSuper
+      ? memberLimits.maxActiveUploadsPerUser + SUPER_ADMIN_UPLOAD_BONUS
+      : memberLimits.maxActiveUploadsPerUser
     return ok({
       posts: posts.map((p) => ({
         id: p.id,
@@ -108,9 +139,14 @@ export async function GET(req: NextRequest) {
         likedByMe: !!user && p.likes.some((l) => l.userId === user.id),
         mine: !!user && p.userId === user.id,
       })),
-      maxHoursUser: isSuper ? null : Math.min(MAX_HOURS_USER, settings.limits.maxPostHours),
-      maxUploadMb: isSuper ? null : settings.limits.maxUploadMb,
-      maxActiveUploads: isSuper ? null : settings.limits.maxActiveUploadsPerUser,
+      // Member limits come straight from Control Center. Super admin receives
+      // explicit extra privileges while members remain on the configured cap.
+      maxHoursUser: effectiveMaxHours,
+      maxUploadMb: memberLimits.maxUploadMb,
+      maxActiveUploads: effectiveMaxUploads,
+      activeUploads,
+      canPinPermanent: isSuper,
+      memberLimits,
       embedsEnabled: settings.features.communityEmbeds,
       superAdminEmail: settings.contact.superAdminEmail,
       admin: isAdmin,
@@ -138,6 +174,7 @@ export async function POST(req: NextRequest) {
     let meta: Record<string, unknown> = {}
     let mediaFile: File | null = null
     let embedUrl: string | null = null
+    let permanent = false
 
     const ct = req.headers.get("content-type") ?? ""
     if (ct.includes("multipart/form-data")) {
@@ -147,6 +184,8 @@ export async function POST(req: NextRequest) {
       allowFeedback = String(fd.get("allowFeedback") ?? "members")
       const h = fd.get("hours")
       if (h !== null && String(h) !== "" && String(h) !== "null") hours = Number(h)
+      const perm = fd.get("permanent")
+      permanent = perm === "1" || perm === "true"
       const m = fd.get("meta")
       if (typeof m === "string" && m.trim()) {
         try { meta = JSON.parse(m) } catch { /* ignore malformed meta */ }
@@ -160,6 +199,7 @@ export async function POST(req: NextRequest) {
       kind = String(json.kind ?? "post")
       allowFeedback = String(json.allowFeedback ?? "members")
       if (typeof json.hours === "number") hours = json.hours
+      permanent = json.permanent === true
       if (json.meta && typeof json.meta === "object") meta = json.meta as Record<string, unknown>
       if (typeof json.embedUrl === "string") embedUrl = json.embedUrl
     }
@@ -191,6 +231,12 @@ export async function POST(req: NextRequest) {
         delete meta.verse
       }
     }
+    // ── text styling (colours, backgrounds, fonts): allow-listed keys only ──
+    if (meta && typeof meta === "object" && Object.prototype.hasOwnProperty.call(meta, "style")) {
+      const style = sanitizePostStyle(meta.style)
+      if (style) meta.style = style
+      else delete meta.style
+    }
 
     const requestedKind = kind
     if (ADMIN_KINDS.includes(requestedKind) && !isAdmin) return fail("Only the admin may post announcements", 403)
@@ -207,43 +253,59 @@ export async function POST(req: NextRequest) {
     const adab = checkAdab(text)
     if (!adab.ok) return fail(adab.error)
 
-    // ── duration: 24h | 48h | custom ≤72h for users; admin may extend up to 1 year or pin permanently; super admin is app-limitless ──
+    // ── duration: members follow the super admin's configured cap exactly.
+    // Super admin may post longer (up to 100 years) or pin permanently.
+    // Announcements stay pinned and permanent until removed. ──
+    if (permanent && !isSuper) return fail("Only the super admin can pin a post permanently", 403)
+    const maxPostHours = settings.limits.maxPostHours
+    const allowedHours = isSuper ? Math.max(maxPostHours, SUPER_ADMIN_MAX_HOURS) : maxPostHours
     let expiresAt: Date | null = null
     let pinned = false
-    if (typeof hours === "number") {
+    if (permanent) {
+      pinned = true
+      expiresAt = null
+    } else if (typeof hours === "number") {
       const h = Math.round(hours)
       if (!Number.isFinite(hours) || h <= 0) return fail("Duration must be a positive number of hours")
-      if (!isAdmin && h > settings.limits.maxPostHours) {
-        return fail(`Updates can last at most ${settings.limits.maxPostHours} hours (custom up to 72h). Contact ${settings.contact.superAdminEmail} if you need longer.`)
+      if (h > allowedHours) {
+        return fail(
+          isSuper
+            ? `The longest timed post is ${allowedHours} hours — or pin it permanently.`
+            : `Updates can last at most ${maxPostHours} hours — set by the super admin. Contact ${settings.contact.superAdminEmail} if you need longer.`,
+        )
       }
-      if (isAdmin && !isSuper && h > MAX_HOURS_ADMIN) return fail(`Admin posts may last at most ${MAX_HOURS_ADMIN} hours (or be pinned permanently)`)
       expiresAt = new Date(Date.now() + h * 3600_000)
     } else if (safeKind === "announcement") {
       // admin announcement without an explicit duration: pinned and permanent until removed
       pinned = true
       expiresAt = null
     } else {
-      // default: one day, matching the feed's light-footprint promise
-      expiresAt = new Date(Date.now() + 24 * 3600_000)
+      // default: one day (never beyond the configured cap), matching the feed's light-footprint promise
+      expiresAt = new Date(Date.now() + Math.min(24, maxPostHours) * 3600_000)
     }
 
     // ── optional attachment: recitations (audio/video) for members; announcements may also carry overlay art ──
     let mediaRow: { kind: string; mimeType: string; sizeBytes: number; storagePath: string } | null = null
     if (mediaFile) {
       if (!settings.features.uploads && !isSuper) return fail("Uploads are temporarily disabled by the admin", 403)
-      if (!isAdmin) {
-        const activeCount = await db.postMedia.count({ where: { post: { userId: me.id, expiresAt: { gt: new Date() } } } })
-        if (activeCount >= settings.limits.maxActiveUploadsPerUser) {
-          return fail(`You have ${activeCount} active upload${activeCount === 1 ? "" : "s"}. It frees up automatically at expiry — contact ${settings.contact.superAdminEmail} for extra slots.`)
+      // Announcement art is admin-only overlay art and does not consume member
+      // upload slots. Every normal post (including the super admin's) follows
+      // the configured active-upload allowance.
+      if (safeKind !== "announcement") {
+        const limit = isSuper
+          ? settings.limits.maxActiveUploadsPerUser + SUPER_ADMIN_UPLOAD_BONUS
+          : settings.limits.maxActiveUploadsPerUser
+        const activeCount = await activeUploadCount(me.id)
+        if (activeCount >= limit) {
+          return fail(`You already have ${activeCount} active upload${activeCount === 1 ? "" : "s"} (limit ${limit} per ${isSuper ? "super admin" : "member"}). Delete an upload or wait for it to expire — contact ${settings.contact.superAdminEmail} if you need more slots.`)
         }
       }
       const mime = (mediaFile.type || "").split(";")[0].trim().toLowerCase()
       const mKind = mediaKindFor(mediaFile.type || mime)
       if (!mKind) return fail("Only audio, video, or image files can be attached.")
-      const cap = isSuper
-        ? Number.MAX_SAFE_INTEGER
-        : (mKind === "image" ? Math.max(MAX_IMAGE_BYTES, settings.limits.maxUploadMb * 1024 * 1024) : Math.min(MAX_MEDIA_BYTES, settings.limits.maxUploadMb * 1024 * 1024))
-      if (mediaFile.size > cap) return fail(`Attachments are limited to ${Math.round(cap / 1024 / 1024)} MB. Contact ${settings.contact.superAdminEmail} for a larger allowance.`)
+      // Honour the super admin's configured upload size (MB) for everyone.
+      const cap = Math.max(1, settings.limits.maxUploadMb) * 1024 * 1024
+      if (mediaFile.size > cap) return fail(`Attachments are limited to ${Math.max(1, Math.round(cap / 1024 / 1024))} MB. Contact ${settings.contact.superAdminEmail} for a larger allowance.`)
       if (mediaFile.size < 512) return fail("That file seems empty — please try again.")
       const buf = Buffer.from(await mediaFile.arrayBuffer())
       const storagePath = await saveMediaFile(buf, mime || (mKind === "video" ? "video/webm" : "audio/webm"))

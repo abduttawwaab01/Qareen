@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { apiDelete, apiPatch, apiPost } from './api'
 import { broadcastAppEvent } from '@/lib/app-events'
+import { isSafeAdMediaUrl, resolveAdMedia } from '@/lib/ad-media'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,8 @@ export type Campaign = {
   sponsorName: string | null
   body: string | null
   imageUrl: string | null
+  mediaUrl?: string | null
+  mediaType?: string | null
   targetUrl: string | null
   placement: string
   status: string
@@ -37,7 +40,8 @@ type Draft = {
   title: string
   sponsorName: string
   body: string
-  imageUrl: string
+  mediaUrl: string
+  mediaType: string
   targetUrl: string
   placement: string
   status: string
@@ -69,7 +73,8 @@ function draftFrom(campaign?: Campaign | null): Draft {
     title: campaign?.title ?? '',
     sponsorName: campaign?.sponsorName ?? '',
     body: campaign?.body ?? '',
-    imageUrl: campaign?.imageUrl ?? '',
+    mediaUrl: campaign?.mediaUrl ?? campaign?.imageUrl ?? '',
+    mediaType: campaign?.mediaType === 'video' || campaign?.mediaType === 'image' ? campaign.mediaType : '',
     targetUrl: campaign?.targetUrl ?? '',
     placement: campaign?.placement ?? 'FEED',
     status: campaign?.status ?? 'ACTIVE',
@@ -103,12 +108,14 @@ function CampaignEditor({
 
   const title = d.title.trim()
   const targetUrl = d.targetUrl.trim()
-  const imageUrl = d.imageUrl.trim()
+  const mediaUrl = d.mediaUrl.trim()
+  const mediaPreview = resolveAdMedia({ mediaUrl, mediaType: d.mediaType || null })
   const startsAt = fromLocalInput(d.startsAt)
   const endsAt = fromLocalInput(d.endsAt)
   const priorityNumber = Number(d.priority)
   const priorityError = d.priority.trim() !== '' && (!Number.isFinite(priorityNumber) || priorityNumber < 0 || priorityNumber > 100)
   const urlError = !!targetUrl && !/^https?:\/\//i.test(targetUrl)
+  const mediaError = !!mediaUrl && !isSafeAdMediaUrl(mediaUrl)
   const dateError = !!d.startsAt && !startsAt
     ? 'Start date is invalid.'
     : !!d.endsAt && !endsAt
@@ -116,7 +123,7 @@ function CampaignEditor({
       : startsAt && endsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime()
         ? 'End date must be after the start date.'
         : ''
-  const canSave = title.length > 0 && !urlError && !priorityError && !dateError && !busy
+  const canSave = title.length > 0 && !urlError && !mediaError && !priorityError && !dateError && !busy
 
   async function save() {
     if (!canSave) return
@@ -127,7 +134,8 @@ function CampaignEditor({
         title,
         sponsorName: d.sponsorName.trim(),
         body: d.body.trim(),
-        imageUrl,
+        mediaUrl,
+        mediaType: d.mediaType || null,
         targetUrl,
         placement: d.placement,
         status: d.status,
@@ -168,9 +176,22 @@ function CampaignEditor({
           <Label className="text-xs" htmlFor="ad-body">Body <span className="text-muted-foreground">({d.body.length}/500)</span></Label>
           <Textarea id="ad-body" rows={3} maxLength={500} value={d.body} onChange={(e) => set('body', e.target.value)} className="mt-1.5" />
         </div>
-        <div>
-          <Label className="text-xs" htmlFor="ad-image">Image URL (optional)</Label>
-          <Input id="ad-image" value={d.imageUrl} maxLength={1000} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://…" className="mt-1.5" />
+        <div className="sm:col-span-2">
+          <Label className="text-xs" htmlFor="ad-media">Image or video link (optional — any http(s) link)</Label>
+          <div className="mt-1.5 flex flex-col sm:flex-row gap-2">
+            <Input id="ad-media" value={d.mediaUrl} maxLength={1000} onChange={(e) => set('mediaUrl', e.target.value)} placeholder="https://…/image.jpg or https://…/clip.mp4" aria-invalid={mediaError || undefined} />
+            <select
+              aria-label="Media type"
+              className="rounded-md border bg-background p-2 text-sm sm:w-36"
+              value={d.mediaType}
+              onChange={(e) => set('mediaType', e.target.value)}
+            >
+              <option value="">Auto-detect</option>
+              <option value="image">Image</option>
+              <option value="video">Video</option>
+            </select>
+          </div>
+          {mediaError && <p className="text-[11px] text-destructive mt-1">Media link must start with http://, https:// or a site path</p>}
         </div>
         <div>
           <Label className="text-xs" htmlFor="ad-target">Target URL (optional)</Label>
@@ -199,11 +220,15 @@ function CampaignEditor({
         </div>
       </div>
       {dateError && <p className="text-[11px] text-destructive">{dateError}</p>}
-      {imageUrl && (
+      {mediaPreview.url && (
         <div className="rounded-xl border bg-muted/20 p-2">
-          <div className="text-[10px] text-muted-foreground mb-1">Image preview</div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt="Campaign art preview" className="max-h-32 rounded-lg object-cover" />
+          <div className="text-[10px] text-muted-foreground mb-1">{mediaPreview.kind === 'video' ? 'Video preview' : 'Image preview'}</div>
+          {mediaPreview.kind === 'video' ? (
+            <video src={mediaPreview.url} controls muted playsInline preload="metadata" className="max-h-40 w-full rounded-lg bg-black" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mediaPreview.url} alt="Campaign media preview" className="max-h-32 rounded-lg object-cover" />
+          )}
         </div>
       )}
       <div className="flex justify-end gap-2 pt-1">
@@ -268,10 +293,15 @@ export function AdsPanel({ ads, refetch }: { ads: Campaign[]; refetch: () => voi
         <Card key={a.id} className="rounded-2xl">
           <CardContent className="p-4 flex flex-wrap items-start justify-between gap-3">
             <div className="flex gap-3 min-w-0 flex-1">
-              {a.imageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={a.imageUrl} alt="" className="h-16 w-20 rounded-lg border object-cover shrink-0" />
-              )}
+              {(a.mediaUrl || a.imageUrl) && (() => {
+                const m = resolveAdMedia({ mediaUrl: a.mediaUrl, imageUrl: a.imageUrl, mediaType: a.mediaType })
+                return m.kind === 'video' ? (
+                  <div className="h-16 w-20 rounded-lg border bg-black/80 text-white flex items-center justify-center text-[10px] shrink-0" aria-label="Video campaign">▶ Video</div>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={m.url ?? ''} alt="" className="h-16 w-20 rounded-lg border object-cover shrink-0" />
+                )
+              })()}
               <div className="min-w-0">
                 <div className="font-medium text-sm break-words">
                   {a.title}

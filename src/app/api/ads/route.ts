@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       },
       orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
       take: 5,
-      select: { id: true, title: true, sponsorName: true, body: true, imageUrl: true, targetUrl: true, placement: true },
+      select: { id: true, title: true, sponsorName: true, body: true, imageUrl: true, mediaUrl: true, mediaType: true, targetUrl: true, placement: true },
     })
     return ok({ ads })
   } catch (err) {

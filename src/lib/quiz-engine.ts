@@ -5,11 +5,14 @@
 // transcription/alignment happens in recite-check.ts, never here.
 import { getCorpus, getSurahAyat, getSurahMeta } from "@/lib/corpus"
 import { ayahWords, shuffle, splitForCompletion, rng, normalizeArabic, BISMILLAH_UTHMANI } from "@/lib/arabic"
+import { firstArabicLetter, hiddenWordIndices, scrambleWordOrder } from "@/lib/hifz-drills"
+import { MIXED_KINDS } from "@/lib/exercise-catalog"
 
 export type QuizKind =
   | "completeAyah" | "nextWord" | "nextAyah" | "previousAyah" | "continuePassage"
   | "missingWord" | "arrangeWords" | "arrangeAyat" | "identifySurah" | "identifyJuz"
   | "listening" | "tajweed" | "translationMatch" | "dailyReview" | "reciteAyah"
+  | "scrabble" | "hideWords" | "recall"
 
 export type QuizQuestion = {
   id: string
@@ -134,16 +137,19 @@ export async function generateQuiz(opts: GenerateOptions): Promise<QuizQuestion[
   const questions: QuizQuestion[] = []
   const kinds: QuizKind[] =
     opts.kind === "mixed"
-      ? ["completeAyah", "nextWord", "reciteAyah", "nextAyah", "missingWord", "identifySurah", "translationMatch", "previousAyah", "arrangeWords", "listening", "identifyJuz"]
+      ? [...MIXED_KINDS]
       : [opts.kind as QuizKind]
 
   let poolIdx = 0
   let guard = 0
-  while (questions.length < count && guard < count * 14) {
-    guard += 1
-    const kind = kinds[guard % kinds.length] // cycle by attempt, not by success
+  const offset = Math.floor(rand() * kinds.length)
+  while (questions.length < count && guard < count * 24) {
+    // Advance the cycle only after a question is produced, so a full mixed
+    // round truly covers every scorable exercise type in turn.
+    const kind = kinds[(questions.length + offset) % kinds.length]
     const c = pool[poolIdx % pool.length]
     poolIdx += 1
+    guard += 1
     const q = await buildQuestion(kind, c, wide, opts, rand)
     if (q) questions.push(q)
   }
@@ -204,6 +210,32 @@ async function buildQuestion(
         explanation: `In ${ref}, the word is: ${answer}`,
       }
     }
+    case "hideWords":
+    case "recall": {
+      if (c.words.length < 4) return null
+      const target = Math.floor(rand() * c.words.length)
+      const answer = c.words[target]
+      const distractors = distinctWords(pool, [answer], rand, 3)
+      if (distractors.length < 3) return null
+      const choices = shuffle([answer, ...distractors], rand)
+      let shown: string[]
+      if (kind === "hideWords") {
+        const hidden = new Set(hiddenWordIndices(c.words.length, 50))
+        hidden.add(target)
+        shown = c.words.map((w, i) => (i === target || hidden.has(i) ? "……" : w))
+      } else {
+        shown = c.words.map((w, i) => (i === target ? "……" : firstArabicLetter(w) + "…"))
+      }
+      return {
+        id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
+        prompt: { text: shown.join(" "), ref, hideIdx: target, direction: "rtl" },
+        choices, correctIndex: choices.indexOf(answer),
+        hint: kind === "hideWords"
+          ? "Several words are hidden — recover the missing one from the flow of the ayah."
+          : "Only first letters remain — use the rhythm of the ayah to recall the word.",
+        explanation: `In ${ref}, the word is: ${answer}`,
+      }
+    }
     case "nextAyah":
     case "continuePassage": {
       const next = corpus.find((x) => x.surahId === c.surahId && x.ayahNumber === c.ayahNumber + 1)
@@ -244,14 +276,20 @@ async function buildQuestion(
         audioRef: { surahId: c.surahId, ayahNumber: c.ayahNumber },
       }
     }
-    case "arrangeWords": {
-      const words = c.words.length <= 8 ? c.words : c.words.slice(0, 8)
+    case "arrangeWords":
+    case "scrabble": {
+      const words = kind === "scrabble" ? c.words : (c.words.length <= 8 ? c.words : c.words.slice(0, 8))
       if (words.length < 3) return null
-      const choices = shuffle(words, rand)
-      const correctOrder = words.map((w) => choices.indexOf(w))
+      const { choices: order, correctOrder } = scrambleWordOrder(words.length, Math.floor(rand() * 2 ** 31))
+      const choices = order.map((i) => words[i])
       return {
         id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
-        prompt: { ref, direction: "rtl", exerciseLabel: "Exercise — the verified text remains the reference, always." },
+        prompt: {
+          ref, direction: "rtl",
+          exerciseLabel: kind === "scrabble"
+            ? "Scrabble — tap the scrambled words in the correct order."
+            : "Exercise — the verified text remains the reference, always.",
+        },
         choices, correctOrder,
         hint: "Remember how the verse flows when recited aloud.",
         explanation: `The correct order from ${ref}: ${words.join(" ")}`,
@@ -263,8 +301,8 @@ async function buildQuestion(
       const corpusList = corpus.filter((x) => x.surahId === c.surahId && x.ayahNumber >= c.ayahNumber && x.ayahNumber < c.ayahNumber + 3)
       if (corpusList.length < 3) return null
       const texts = corpusList.map((x) => stripBismillahForDisplay(x.uthmani))
-      const choices = shuffle(texts, rand)
-      const correctOrder = texts.map((t) => choices.indexOf(t))
+      const { choices: order, correctOrder } = scrambleWordOrder(texts.length, Math.floor(rand() * 2 ** 31))
+      const choices = order.map((i) => texts[i])
       return {
         id: qid(kind), kind, surahId: c.surahId, ayahNumber: c.ayahNumber,
         prompt: { ref, direction: "rtl", exerciseLabel: "Exercise — restore the recitation sequence." },
@@ -412,7 +450,7 @@ export async function generateDailyReview(userId: string, count = 8): Promise<{ 
     guard += 1
     const c = cand[Math.floor(rand() * cand.length)]
     if (!c) break
-    const kinds: QuizKind[] = ["nextWord", "completeAyah", "missingWord", "nextAyah", "arrangeWords"]
+    const kinds: QuizKind[] = ["nextWord", "completeAyah", "missingWord", "nextAyah", "arrangeWords", "scrabble", "hideWords", "recall"]
     const q = await buildQuestion(kinds[questions.length % kinds.length], c, cand, { kind: "mixed", scope: "all", difficulty: "intermediate", count, guest: false }, rand)
     if (q) questions.push(q)
   }

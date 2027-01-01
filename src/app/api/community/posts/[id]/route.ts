@@ -142,13 +142,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       })
       const existingMedia = edit.removeMedia || !post.media[0]
         ? null
-        : { kind: post.media[0].kind, mimeType: post.media[0].mimeType, sizeBytes: post.media[0].sizeBytes }
+        : { id: post.media[0].id, kind: post.media[0].kind, mimeType: post.media[0].mimeType, sizeBytes: post.media[0].sizeBytes }
+      const createdMedia = newMedia
+        ? await db.postMedia.findFirst({ where: { postId: id }, select: { id: true, kind: true, mimeType: true, sizeBytes: true } })
+        : null
       return ok({
         post: {
           id, body: text, meta: nextMeta,
-          media: newMedia
-            ? { kind: newMedia.kind, mimeType: newMedia.mimeType, sizeBytes: newMedia.sizeBytes }
-            : existingMedia,
+          media: createdMedia ?? existingMedia,
         },
       })
     }

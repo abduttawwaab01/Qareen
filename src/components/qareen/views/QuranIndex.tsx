@@ -4,6 +4,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useRouter } from '../router'
 import { useApiData } from '../api'
+import { useSession } from '../store'
+import { formatReadingTime } from '@/lib/reading-progress'
 import { Spinner, EmptyState } from '../ui'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -12,10 +14,16 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type SurahMeta = { id: number; nameArabic: string; nameEnglish: string; nameTranslation: string; revelationType: string; ayahCount: number; pageStart: number }
+type ReadingSummary = {
+  surahProgress: { surahId: number; lastAyah: number; secondsSpent: number; completedAt: string | null; seenCount: number }[]
+}
 
 export default function QuranIndex() {
   const { navigate } = useRouter()
+  const { user } = useSession()
   const { data, loading, error } = useApiData<{ surahs: SurahMeta[]; juzRanges: { juz: number; from: number; to: number }[] }>('/quran/surahs')
+  const summary = useApiData<ReadingSummary>(user ? '/progress/summary' : null)
+  const progressBySurah = useMemo(() => new Map((summary.data?.surahProgress ?? []).map((p) => [p.surahId, p])), [summary.data])
   const [filter, setFilter] = useState('')
   const [juz, setJuz] = useState<number | null>(null)
   const [jump, setJump] = useState('')
@@ -99,6 +107,14 @@ export default function QuranIndex() {
                   <div className="min-w-0 flex-1">
                     <div className="font-medium truncate">{s.nameEnglish}</div>
                     <div className="text-xs text-muted-foreground truncate">{s.nameTranslation} · {s.ayahCount} ayat · {s.revelationType}</div>
+                    {progressBySurah.get(s.id) && (() => {
+                      const p = progressBySurah.get(s.id)!
+                      return (
+                        <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+                          {p.completedAt ? '✓ Completed' : `Last read ayah ${p.lastAyah}`} · {formatReadingTime(p.secondsSpent)}{p.seenCount ? ` · ${p.seenCount}/${s.ayahCount} ayat` : ''}
+                        </div>
+                      )
+                    })()}
                   </div>
                   <div dir="rtl" className="font-scheherazade text-xl text-primary shrink-0">{s.nameArabic}</div>
                 </CardContent>

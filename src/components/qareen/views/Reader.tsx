@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { quranAyahText, quranDisplayAyahText, quranDisplayText, quranDisplayWords } from '@/lib/arabic'
+import { formatReadingTime } from '@/lib/reading-progress'
 
 type Ayah = {
   number: number; globalNumber: number; juz: number; page: number; hizbQuarter: number; manzil: number
@@ -47,6 +48,29 @@ const FONTS = [
   { key: 'amiri', label: 'Amiri' },
   { key: 'amiri-quran', label: 'Amiri Quran' },
 ]
+
+type SurahProgressMeta = { lastAyah: number; secondsSpent: number; completed: boolean; completedAt: string | null }
+
+/** Isolated live reading-time readout (ticks without re-rendering the whole surah). */
+function ReadingStatus({ activeAyah, progressMeta, tracker }: {
+  activeAyah: number | null
+  progressMeta: SurahProgressMeta | null
+  tracker: { current: { pendingMs: number } }
+}) {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((v) => (v + 1) % 1_000_000), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const pendingSeconds = Math.floor(tracker.current.pendingMs / 1000)
+  if (!activeAyah && !progressMeta) return null
+  return (
+    <>
+      {activeAyah ? ` · reading ayah ${activeAyah}` : ''}
+      {progressMeta ? ` · last read ayah ${progressMeta.lastAyah} · ${formatReadingTime(progressMeta.secondsSpent + pendingSeconds)}${progressMeta.completed ? ' · completed ✓' : ''}` : ''}
+    </>
+  )
+}
 
 type TajSheetState =
   | { type: 'rule'; rule: TajweedRule; count?: number }
@@ -73,6 +97,23 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
   const [zen, setZen] = useState(false)
   const [repetition, setRepetition] = useState(3)
   const lastPosSaved = useRef(0)
+  const [restoreKey, setRestoreKey] = useState<string | null>(null)
+  const initToken = useRef(0)
+  const latestPosRequest = useRef(0)
+  const writeQueue = useRef<Promise<void>>(Promise.resolve())
+  const [activeAyah, setActiveAyah] = useState<number | null>(null)
+  const [showTopArrow, setShowTopArrow] = useState(false)
+  const [showBottomArrow, setShowBottomArrow] = useState(false)
+  const [progressMeta, setProgressMeta] = useState<SurahProgressMeta | null>(null)
+  const tracker = useRef({
+    seen: new Set<number>(),
+    sentSeen: new Set<number>(),
+    pendingMs: 0,
+    lastTick: Date.now(),
+    lastActivity: Date.now(),
+    currentAyah: 1,
+    sending: false,
+  })
 
   // tajweed: surah markup, global pref + per-verse toggles + info sheet
   const taj = useTajweedMarkup(surahId)
@@ -128,41 +169,243 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
     setMeaningFor(ayah)
   }
 
-  // focus + last-read
+  // focus + restore saved per-surah position (instant jump so restoring never
+  // marks intermediate ayat as seen)
   const focusRefCb = useCallback((el: HTMLDivElement | null) => {
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (el) el.scrollIntoView({ block: 'center' })
   }, [])
   const [focusedAyah, setFocusedAyah] = useState<number | null>(null)
-  useEffect(() => {
-    if (data && focusAyah && focusAyah >= 1 && focusAyah <= data.surah.ayahCount) setFocusedAyah(focusAyah)
-  }, [data, focusAyah])
 
-  // save last read on open (authed only)
+  const loaded = !!data && data.surah.id === surahId
+  const loadedAyahCount = loaded ? data!.surah.ayahCount : 0
+  const userId = user?.id ?? null
+  const progressKey = loaded ? `${surahId}:${userId ?? 'guest'}:${loadedAyahCount}` : ''
+  const progressReady = loaded && restoreKey === progressKey
+
+  /** Serialize progress writes so position updates and time/seen flushes never race. */
+  function queueWrite<T>(task: () => Promise<T>): Promise<T> {
+    const run = writeQueue.current.then(task, task)
+    writeQueue.current = run.then(() => undefined, () => undefined)
+    return run
+  }
+
+  // Initialize a fresh tracker for this surah and restore saved progress. A
+  // refetch of the same surah (bookmarks/notes) keeps the live tracker intact.
   useEffect(() => {
-    if (data && user) {
-      const pos = focusedAyah ?? 1
-      apiPost('/progress/reading', { surahId, ayahNumber: pos }).catch(() => {})
-      lastPosSaved.current = pos
+    if (!loaded || !data) return
+    const requestId = ++initToken.current
+    const tr = {
+      seen: new Set<number>(),
+      sentSeen: new Set<number>(),
+      pendingMs: 0,
+      lastTick: Date.now(),
+      lastActivity: Date.now(),
+      currentAyah: 1,
+      sending: false,
     }
-  }, [surahId, focusedAyah, user])
-
-  // log reading activity (debounced on ayah visibility)
-  useEffect(() => {
-    if (!user || !data) return
-    const timer = setTimeout(() => {
-      apiPatch<{ newlyUnlocked?: { title: string; detail: string; xp: number }[] }>('/progress/reading', { ayahRead: Math.min(10, Math.ceil(data.surah.ayahCount / 6)), minutesRead: 1 })
-        .then((res) => {
-          const unlocked = res.newlyUnlocked ?? []
-          if (unlocked.length) {
-            toast.success(`✨ ${unlocked[0].title} — in-app reading reward`, {
-              description: `${unlocked[0].detail} (+${unlocked[0].xp} XP, in-app only)`,
-            })
+    tracker.current = tr
+    const requested = focusAyah && focusAyah >= 1 && focusAyah <= data.surah.ayahCount ? focusAyah : null
+    tr.currentAyah = requested ?? 1
+    lastPosSaved.current = 0
+    latestPosRequest.current += 1
+    setActiveAyah(null)
+    setFocusedAyah(requested)
+    setProgressMeta(null)
+    const key = `${surahId}:${userId ?? 'guest'}:${data.surah.ayahCount}`
+    if (!userId) {
+      setRestoreKey(key)
+      return
+    }
+    setRestoreKey(null)
+    let alive = true
+    apiGet<{ surah: { lastAyah: number; seenAyahs: number[]; secondsSpent: number; completed: boolean; completedAt: string | null } | null }>(`/progress/reading?surahId=${surahId}`)
+      .then((res) => {
+        if (!alive || initToken.current !== requestId) return
+        const p = res.surah
+        if (p) {
+          const savedSeen = new Set<number>()
+          for (const n of p.seenAyahs ?? []) {
+            if (Number.isInteger(n) && n >= 1 && n <= data.surah.ayahCount) savedSeen.add(n)
           }
-        })
-        .catch(() => {})
-    }, 15000)
-    return () => clearTimeout(timer)
-  }, [surahId, user])
+          tr.seen = new Set<number>([...tr.seen, ...savedSeen])
+          tr.sentSeen = new Set<number>(savedSeen)
+          tr.currentAyah = p.lastAyah
+          setProgressMeta({ lastAyah: p.lastAyah, secondsSpent: p.secondsSpent, completed: p.completed, completedAt: p.completedAt })
+          if (!requested && p.lastAyah > 1 && p.lastAyah <= data.surah.ayahCount) setFocusedAyah(p.lastAyah)
+        }
+        setRestoreKey(key)
+      })
+      .catch(() => {
+        if (alive && initToken.current === requestId) {
+          // Do not let a failed restore overwrite a known saved position with ayah 1.
+          if (!requested) lastPosSaved.current = 1
+          setRestoreKey(key)
+        }
+      })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, surahId, loadedAyahCount, userId, focusAyah])
+
+  // Track the ayah actually visible in the reading area and remember every
+  // ayah the reader has viewed (used for completion and daily ledger).
+  useEffect(() => {
+    if (!progressReady) return
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-ayah]'))
+    if (!nodes.length) return
+    const tr = tracker.current
+    const visible = new Map<number, number>()
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement
+        const n = Number(el.dataset.ayah)
+        if (!Number.isInteger(n)) continue
+        if (entry.isIntersecting) {
+          visible.set(n, entry.intersectionRatio)
+          tr.seen.add(n)
+        } else {
+          visible.delete(n)
+        }
+      }
+      if (visible.size) {
+        const best = [...visible.entries()].sort((a, b) => b[1] - a[1])[0][0]
+        tr.currentAyah = best
+        setActiveAyah(best)
+      }
+    }, { root: null, rootMargin: '-18% 0px -38% 0px', threshold: [0, 0.2, 0.5, 0.8, 1] })
+    nodes.forEach((n) => observer.observe(n))
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressReady, progressKey])
+
+  // Save the visible ayah as the last-read position (debounced).
+  useEffect(() => {
+    const requestId = ++latestPosRequest.current
+    if (!progressReady || !userId || !activeAyah || activeAyah < 1 || activeAyah > loadedAyahCount) return
+    if (activeAyah === lastPosSaved.current) return
+    const target = activeAyah
+    const timer = window.setTimeout(async () => {
+      lastPosSaved.current = target
+      try {
+        const res = await queueWrite(() => apiPost<{ surah: { lastAyah: number; secondsSpent: number; completed: boolean; completedAt: string | null } }>('/progress/reading', { surahId, ayahNumber: target }))
+        if (latestPosRequest.current !== requestId) return
+        if (res?.surah) setProgressMeta({ lastAyah: res.surah.lastAyah, secondsSpent: res.surah.secondsSpent, completed: res.surah.completed, completedAt: res.surah.completedAt })
+      } catch {
+        if (latestPosRequest.current === requestId && lastPosSaved.current === target) lastPosSaved.current = 0
+      }
+    }, 700)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressReady, progressKey, userId, activeAyah, surahId, loadedAyahCount])
+
+  // Active reading time: only while the tab is visible and the user has
+  // interacted recently. Flushes as real seconds and completes surahs whose
+  // every ayah has actually been seen.
+  useEffect(() => {
+    if (!progressReady || !userId) return
+    const tr = tracker.current
+    const touch = () => { tr.lastActivity = Date.now() }
+    const events: (keyof WindowEventMap)[] = ['scroll', 'pointerdown', 'keydown', 'touchstart']
+    events.forEach((event) => window.addEventListener(event, touch, { passive: true }))
+
+    async function flush(beacon = false) {
+      const seconds = Math.floor(tr.pendingMs / 1000)
+      const allSeen = [...tr.seen]
+      const newSeen = allSeen.filter((n) => !tr.sentSeen.has(n))
+      if (seconds <= 0 && newSeen.length === 0) return
+      const payload = {
+        surahId,
+        elapsedSeconds: seconds,
+        seenAyahs: allSeen,
+        ayahRead: newSeen.length,
+      }
+      const sentMs = seconds * 1000
+      if (beacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const sent = navigator.sendBeacon('/api/progress/reading', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+        if (!sent) return
+        if (sentMs > 0) tr.pendingMs = Math.max(0, tr.pendingMs - sentMs)
+        newSeen.forEach((n) => tr.sentSeen.add(n))
+        return
+      }
+      if (tr.sending) return
+      tr.sending = true
+      try {
+        const res = await queueWrite(() => apiPatch<{ newlyUnlocked?: { title: string; detail: string; xp: number }[]; surah?: { lastAyah: number; secondsSpent: number; completed: boolean; completedAt: string | null } }>('/progress/reading', payload))
+        if (sentMs > 0) tr.pendingMs = Math.max(0, tr.pendingMs - sentMs)
+        if (tracker.current !== tr) return
+        newSeen.forEach((n) => tr.sentSeen.add(n))
+        if (res.surah) setProgressMeta({ lastAyah: res.surah.lastAyah, secondsSpent: res.surah.secondsSpent, completed: res.surah.completed, completedAt: res.surah.completedAt })
+        const unlocked = res.newlyUnlocked ?? []
+        if (unlocked.length) {
+          toast.success(`✨ ${unlocked[0].title} — in-app reading reward`, {
+            description: `${unlocked[0].detail} (+${unlocked[0].xp} XP, in-app only)`,
+          })
+        }
+      } catch {
+        // Leave pendingMs untouched so the next flush retries exactly the same seconds.
+      } finally {
+        tr.sending = false
+      }
+    }
+
+    tr.lastTick = Date.now()
+    tr.lastActivity = Date.now()
+    let lastFlush = Date.now()
+    const interval = window.setInterval(() => {
+      const now = Date.now()
+      const delta = Math.min(5000, Math.max(0, now - tr.lastTick))
+      tr.lastTick = now
+      const engaged = document.visibilityState === 'visible' && now - tr.lastActivity < 120_000
+      if (engaged) {
+        tr.pendingMs += delta
+      }
+      if (now - lastFlush >= 15000) {
+        lastFlush = now
+        void flush(false)
+      }
+    }, 1000)
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void flush(true)
+      } else {
+        tr.lastTick = Date.now()
+        tr.lastActivity = Date.now()
+      }
+    }
+    const onPageHide = () => { void flush(true) }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+
+    return () => {
+      window.clearInterval(interval)
+      events.forEach((event) => window.removeEventListener(event, touch))
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+      void flush(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressReady, progressKey, surahId, userId])
+
+  // Scroll-responsive top/bottom jump arrows.
+  useEffect(() => {
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const y = window.scrollY || document.documentElement.scrollTop
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      setShowTopArrow(y > 320)
+      setShowBottomArrow(max > 320 && y < max - 320)
+    }
+    const onScroll = () => { if (!raf) raf = window.requestAnimationFrame(update) }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [data, surahId])
 
   // current audio focus highlight
   const currentTrack = player.queue[player.index]
@@ -303,7 +546,10 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
               <div className="font-medium truncate text-sm">
                 {s.id}. {s.nameEnglish} <span className="text-muted-foreground">· {s.nameTranslation}</span>
               </div>
-              <div className="text-[10px] text-muted-foreground">{s.revelationType} · {s.ayahCount} ayat · starts p.{s.pageStart}</div>
+              <div className="text-[10px] text-muted-foreground">
+                {s.revelationType} · {s.ayahCount} ayat · starts p.{s.pageStart}
+                <ReadingStatus activeAyah={activeAyah} progressMeta={progressMeta} tracker={tracker} />
+              </div>
             </div>
             <button
               onClick={() => { void savePrefs({ tajweed: !prefs.tajweed }).catch(() => {}) }}
@@ -872,6 +1118,32 @@ export default function Reader({ surahId, focusAyah }: { surahId: number; focusA
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* quick top / bottom jump arrows — visible while scrolling */}
+      <div className="fixed right-4 bottom-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:bottom-28 z-40 flex flex-col gap-2" aria-label="Reading position shortcuts">
+        {showTopArrow && (
+          <button
+            type="button"
+            aria-label="Jump to the top of the surah"
+            title="Back to top"
+            onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+            className="h-11 w-11 rounded-full border bg-background/95 shadow-lg backdrop-blur flex items-center justify-center text-lg hover:bg-accent transition-colors"
+          >
+            ↑
+          </button>
+        )}
+        {showBottomArrow && (
+          <button
+            type="button"
+            aria-label="Jump to the bottom of the surah"
+            title="Go to bottom"
+            onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+            className="h-11 w-11 rounded-full border bg-background/95 shadow-lg backdrop-blur flex items-center justify-center text-lg hover:bg-accent transition-colors"
+          >
+            ↓
+          </button>
+        )}
+      </div>
 
       {/* note dialog */}
       <Dialog open={!!noteFor} onOpenChange={(o) => !o && setNoteFor(null)}>

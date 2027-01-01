@@ -50,15 +50,30 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 
 export type PushSubscriptionParts = { endpoint: string; p256dh: string; auth: string }
 
+/** Ask for notification permission while the click gesture is still active. */
+export async function requestNotificationPermission(): Promise<NotificationPermission | "unsupported"> {
+  if (typeof window === "undefined" || !("Notification" in window)) return "unsupported"
+  if (Notification.permission !== "default") return Notification.permission
+  try {
+    return await Notification.requestPermission()
+  } catch {
+    return Notification.permission
+  }
+}
+
 /** Ask for permission and subscribe this browser; resolves null when the user
- *  declines. Reuses the existing subscription when there is one. */
-export async function subscribeToPush(): Promise<PushSubscriptionParts | null> {
+ *  declines. Reuses the existing subscription when there is one. Permission is
+ *  requested before any network await so the browser keeps the click gesture. */
+export async function subscribeToPush(opts?: { requestPermission?: boolean }): Promise<PushSubscriptionParts | null> {
   if (!pushSupported()) return null
+  if (notificationPermission() !== "granted") {
+    if (opts?.requestPermission === false) return null
+    const permission = await requestNotificationPermission()
+    if (permission !== "granted") return null
+  }
   const cfg = await fetch("/api/push/config", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null)
   const key = cfg?.data?.publicKey as string | null | undefined
   if (!key) throw new Error("Device notifications are not configured on this server yet.")
-  const permission = await Notification.requestPermission()
-  if (permission !== "granted") return null
   const reg = await registerServiceWorker()
   if (!reg) return null
   let sub = await reg.pushManager.getSubscription()

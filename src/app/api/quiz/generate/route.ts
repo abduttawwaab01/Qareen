@@ -2,8 +2,9 @@ import { NextRequest } from "next/server"
 import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { generateQuiz, generateDailyReview, type QuizKind } from "@/lib/quiz-engine"
+import { QUIZ_EXERCISES } from "@/lib/exercise-catalog"
 
-const KINDS = ["mixed", "completeAyah", "nextWord", "nextAyah", "previousAyah", "continuePassage", "missingWord", "arrangeWords", "arrangeAyat", "identifySurah", "identifyJuz", "listening", "tajweed", "translationMatch", "dailyReview", "reciteAyah"]
+const KINDS = ["mixed", ...QUIZ_EXERCISES.map((e) => e.key)]
 
 export async function POST(req: NextRequest) {
   try {

@@ -3,6 +3,7 @@ import { db } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { fail, handleError, ok, readJson } from "@/lib/server-utils"
 import { getSettings } from "@/lib/settings"
+import { isSafeAdMediaUrl, resolveAdMedia } from "@/lib/ad-media"
 
 const PLACEMENTS = ["FEED", "DASHBOARD", "LEADERBOARD"]
 const STATUSES = ["DRAFT", "ACTIVE", "PAUSED"]
@@ -48,12 +49,21 @@ export async function POST(req: NextRequest) {
     if (!ends.ok) return fail(ends.error)
     if (starts.date && ends.date && ends.date.getTime() <= starts.date.getTime()) return fail("End date must be after the start date")
 
+    const mediaUrl = clean(b.mediaUrl ?? b.imageUrl, 1000) || null
+    if (mediaUrl && !isSafeAdMediaUrl(mediaUrl)) return fail("Media link must be an http(s) URL or a site path")
+    const mediaTypeRaw = String(b.mediaType ?? "")
+    const mediaType = mediaTypeRaw === "video" || mediaTypeRaw === "image" ? mediaTypeRaw : null
+    const resolved = resolveAdMedia({ mediaUrl, mediaType })
+    const imageUrl = resolved.url && resolved.kind === "image" ? resolved.url : null
+
     const campaign = await db.adCampaign.create({
       data: {
         title,
         sponsorName: clean(b.sponsorName, 120) || null,
         body: clean(b.body, 500) || null,
-        imageUrl: clean(b.imageUrl, 1000) || null,
+        imageUrl,
+        mediaUrl: resolved.url,
+        mediaType,
         targetUrl: targetUrl || null,
         placement,
         status,
@@ -85,7 +95,7 @@ export async function PATCH(req: NextRequest) {
     if (!existing) return fail("Campaign not found", 404)
 
     const data: {
-      title?: string; sponsorName?: string | null; body?: string | null; imageUrl?: string | null; targetUrl?: string | null
+      title?: string; sponsorName?: string | null; body?: string | null; imageUrl?: string | null; mediaUrl?: string | null; mediaType?: string | null; targetUrl?: string | null
       placement?: string; status?: string; priority?: number; startsAt?: Date | null; endsAt?: Date | null
     } = {}
     const changed: string[] = []
@@ -98,7 +108,18 @@ export async function PATCH(req: NextRequest) {
     }
     if (has("sponsorName")) { data.sponsorName = clean(b.sponsorName, 120) || null; changed.push("sponsorName") }
     if (has("body")) { data.body = clean(b.body, 500) || null; changed.push("body") }
-    if (has("imageUrl")) { data.imageUrl = clean(b.imageUrl, 1000) || null; changed.push("imageUrl") }
+    if (has("imageUrl") || has("mediaUrl") || has("mediaType")) {
+      const rawUrl = has("mediaUrl") ? b.mediaUrl : has("imageUrl") ? b.imageUrl : (existing.mediaUrl || existing.imageUrl || "")
+      const mediaUrl = clean(rawUrl, 1000) || null
+      if (mediaUrl && !isSafeAdMediaUrl(mediaUrl)) return fail("Media link must be an http(s) URL or a site path")
+      const rawType = has("mediaType") ? String(b.mediaType ?? "") : (existing.mediaType ?? "")
+      const mediaType = rawType === "video" || rawType === "image" ? rawType : null
+      const resolved = resolveAdMedia({ mediaUrl, mediaType })
+      data.mediaUrl = resolved.url
+      data.mediaType = mediaType
+      data.imageUrl = resolved.url && resolved.kind === "image" ? resolved.url : null
+      changed.push("mediaUrl")
+    }
     if (has("targetUrl")) {
       const targetUrl = clean(b.targetUrl, 1000)
       if (targetUrl && !/^https?:\/\//i.test(targetUrl)) return fail("Target URL must start with http(s)")

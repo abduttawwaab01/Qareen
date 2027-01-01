@@ -17,6 +17,8 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import type { ReciteScore } from '@/lib/recite-check'
 import { ReciteCheck } from '../ReciteCheck'
+import { ScrabbleDrill } from '../ScrabbleDrill'
+import { QUIZ_EXERCISES } from '@/lib/exercise-catalog'
 
 type Question = {
   id: string
@@ -35,20 +37,7 @@ type GenResponse = { questions: Question[]; count: number; source?: string; note
 
 const KINDS = [
   { key: 'mixed', label: 'Mixed practice', desc: 'A gentle blend of everything' },
-  { key: 'completeAyah', label: 'Complete the ayah', desc: 'Choose how the verse continues' },
-  { key: 'nextWord', label: 'Choose the next word', desc: 'From the verified text' },
-  { key: 'nextAyah', label: 'Choose the next ayah', desc: 'Sequence recall' },
-  { key: 'previousAyah', label: 'Choose the previous ayah', desc: 'Backward recall' },
-  { key: 'missingWord', label: 'Missing word', desc: 'Fill the blank' },
-  { key: 'arrangeWords', label: 'Arrange the words', desc: 'Restore the word order (an exercise, not the muṣḥaf)' },
-  { key: 'arrangeAyat', label: 'Arrange the ayat', desc: 'Restore the verse order' },
-  { key: 'identifySurah', label: 'Identify the surah', desc: 'Where does this verse live?' },
-  { key: 'identifyJuz', label: 'Identify the juz’', desc: 'Which part of 30?' },
-  { key: 'listening', label: 'Listening quiz', desc: 'Hear it, then choose what follows' },
-  { key: 'reciteAyah', label: 'Spoken recitation check', desc: 'Recite aloud — every word flagged until tally ✅' },
-  { key: 'tajweed', label: 'Tajweed challenge', desc: 'Name the rule in the example' },
-  { key: 'translationMatch', label: 'Translation quiz', desc: 'Match meaning (Saheeh Int’l)' },
-  { key: 'dailyReview', label: 'Daily review challenge', desc: 'From your own hifz passages' },
+  ...QUIZ_EXERCISES.map((e) => ({ key: e.key, label: e.label, desc: e.desc })),
 ]
 
 type QuizConfig = { kind: string; scope: string; difficulty: string; count: number; ayah?: number }
@@ -415,8 +404,9 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
     )
   }
 
-  const isArrange = !!q.correctOrder
-  const p = q.prompt as { question?: string; head?: string; text?: string; ref?: string; direction?: string; passage?: string[]; hideIdx?: number; source?: string; words?: string[] }
+  const isScrabble = q.kind === 'scrabble'
+  const isArrange = !!q.correctOrder && !isScrabble
+  const p = q.prompt as { question?: string; head?: string; text?: string; ref?: string; direction?: string; passage?: string[]; hideIdx?: number; source?: string; words?: string[]; exerciseLabel?: string }
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto pb-32">
@@ -443,6 +433,7 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
           )}
           {p.head && <div className="text-right"><Arabic text={p.head + ' …'} size={28} /></div>}
           {p.text && q.kind !== 'reciteAyah' && <div className="text-right"><Arabic text={p.text} size={28} /></div>}
+          {p.exerciseLabel && <p className="text-xs text-muted-foreground text-center">{p.exerciseLabel}</p>}
           {p.question && <p className="text-sm font-medium">{p.question}</p>}
           {p.source && <Badge variant="outline" className="text-[10px]">{p.source}</Badge>}
 
@@ -473,7 +464,22 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
             </>
           )}
 
-          {!isArrange && q.kind !== 'reciteAyah' && q.choices.map((choice, i) => {
+          {isScrabble && (
+            <ScrabbleDrill
+              key={q.id}
+              words={[]}
+              choices={q.choices}
+              correctOrder={q.correctOrder}
+              allowRetry={false}
+              disabled={!!answered}
+              onCheck={(res, order) => {
+                if (answered) return
+                logAnswer(res.passed, order, Date.now() - startedAt.current)
+              }}
+            />
+          )}
+
+          {!isArrange && !isScrabble && q.kind !== 'reciteAyah' && q.choices.map((choice, i) => {
             const isArabic = /[\u0600-\u06FF]/.test(choice)
             const revealed = !!answered
             const isCorrect = i === q.correctIndex
@@ -536,6 +542,14 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
                     </div>
                   ) : q.kind === 'reciteAyah' ? (
                     <span dir="rtl" className="quran-text font-scheherazade block text-right text-xl">{p.text}</span>
+                  ) : isScrabble ? (
+                    <div className="flex flex-wrap gap-1.5" dir="rtl">
+                      {q.correctOrder!.map((ci) => (
+                        <span key={ci} className="rounded-lg bg-background px-2 py-1">
+                          <span dir="rtl" className="quran-text font-scheherazade">{q.choices[ci]}</span>
+                        </span>
+                      ))}
+                    </div>
                   ) : (
                     <span dir="rtl" className="quran-text font-scheherazade block text-right text-xl">{q.choices[q.correctIndex]}</span>
                   )}
@@ -555,8 +569,6 @@ function QuizRun({ session, config, onExit }: { session: GenResponse; config: { 
 }
 
 const KIND_LABEL: Record<string, string> = {
-  completeAyah: 'Complete the ayah', nextWord: 'Next word', nextAyah: 'Next ayah', previousAyah: 'Previous ayah',
-  continuePassage: 'Continue the passage', missingWord: 'Missing word', arrangeWords: 'Arrange words',
-  arrangeAyat: 'Arrange ayat', identifySurah: 'Identify surah', identifyJuz: 'Identify juz', listening: 'Listening',
-  tajweed: 'Tajweed challenge', translationMatch: 'Translation match', dailyReview: 'Daily review', reciteAyah: 'Spoken recitation', mixed: 'Mixed',
+  ...Object.fromEntries(QUIZ_EXERCISES.map((e) => [e.key, e.label])),
+  mixed: 'Mixed',
 }
